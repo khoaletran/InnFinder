@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, Spinner } from '@heroui/react';
-import { CheckCircle2, Clock, Compass, XCircle, Eye, MapPin, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Clock, Compass, Eye, EyeOff, MapPin, RotateCcw, Search, ShieldCheck, Trash2, X, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { adminService } from '@/services/admin.service';
 import { tour360Service } from '@/services/tour360.service';
 import { Modal } from '@/components/common/Modal';
 import { Tour360ViewerModal } from '@/components/tour360/Tour360ViewerModal';
 import { StatusTabBar } from '@/components/common/StatusTabBar';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import {
   AdminErrorState,
   AdminTableSkeleton,
@@ -20,11 +21,16 @@ export const PostsPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<TrangThaiPhongTro>('CHO_DUYET');
   const [page, setPage] = useState(0);
+  const [searchKeyword, setSearchKeyword] = useState('');
   const [previewRoom, setPreviewRoom] = useState<AdminPostItem | null>(null);
   const [tour360Open, setTour360Open] = useState(false);
 
-  const [rejectingRoomId, setRejectingRoomId] = useState<string | null>(null);
-  const [rejectReason, setRejectReason] = useState('');
+  const [actionModal, setActionModal] = useState<{
+    mode: 'reject' | 'hide' | 'delete';
+    roomId: string;
+    roomLabel: string;
+  } | null>(null);
+  const [actionReason, setActionReason] = useState('');
 
   const { data: previewRoomTour } = useQuery({
     queryKey: ['rooms', 'tour-360', previewRoom?.maPhongTro],
@@ -43,12 +49,19 @@ export const PostsPage: React.FC = () => {
     refetch,
   } = useQuery({
     queryKey: ['admin', 'rooms', 'paged', statusFilter, page],
-    queryFn: () => adminService.getRoomsPaged(statusFilter, page, 15),
+    queryFn: () => adminService.getRoomsPaged(statusFilter, page, 15, false),
     placeholderData: keepPreviousData,
+  });
+
+  const { data: roomStatusCounts, refetch: refetchCounts } = useQuery({
+    queryKey: ['admin', 'rooms', 'counts'],
+    queryFn: () => adminService.getRoomStatusCounts(),
+    staleTime: 45_000,
   });
 
   const handleRefresh = () => {
     void refetch();
+    void refetchCounts();
   };
 
   const approveMutation = useMutation({
@@ -69,8 +82,8 @@ export const PostsPage: React.FC = () => {
       adminService.rejectRoom(id, reason),
     onSuccess: () => {
       toast.success('Đã từ chối bài đăng và gửi thông báo tới Chủ trọ');
-      setRejectingRoomId(null);
-      setRejectReason('');
+      setActionModal(null);
+      setActionReason('');
       setPreviewRoom(null);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'rooms'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard-stats'] });
@@ -80,50 +93,88 @@ export const PostsPage: React.FC = () => {
     },
   });
 
-  const handleConfirmReject = () => {
-    if (!rejectingRoomId) return;
-    const reason =
-      rejectReason.trim() ||
-      'Thông tin phòng hoặc hình ảnh không đáp ứng tiêu chuẩn kiểm duyệt của sàn';
-    rejectMutation.mutate({ id: rejectingRoomId, reason });
+  const hideMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      adminService.hideRoom(id, reason),
+    onSuccess: () => {
+      toast.success('Đã ẩn bài đăng khỏi danh sách công khai');
+      setActionModal(null);
+      setActionReason('');
+      setPreviewRoom(null);
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'rooms'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard-stats'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Lỗi ẩn bài đăng');
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      adminService.deleteRoom(id, reason),
+    onSuccess: () => {
+      toast.success('Đã xóa/gỡ bài đăng khỏi hệ thống');
+      setActionModal(null);
+      setActionReason('');
+      setPreviewRoom(null);
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'rooms'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard-stats'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Lỗi xóa bài đăng');
+    },
+  });
+
+  const openReasonModal = (mode: 'reject' | 'hide' | 'delete', room: AdminPostItem) => {
+    setActionModal({
+      mode,
+      roomId: room.maPhongTro,
+      roomLabel: room.tieuDe || `Phòng #${room.maPhongTro}`,
+    });
+    setActionReason('');
   };
 
-  const renderRoomStatusChip = (status: TrangThaiPhongTro) => {
-    switch (status) {
-      case 'CHO_DUYET':
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap bg-warning-bg text-warning-text">
-            Chờ duyệt
-          </span>
-        );
-      case 'DA_DUYET':
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap bg-success-bg text-success-text">
-            Đã duyệt
-          </span>
-        );
-      case 'HOAN_THANH':
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap bg-accent-soft text-accent">
-            Đã thuê
-          </span>
-        );
-      case 'HUY':
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap bg-danger-bg text-danger-text">
-            Đã hủy / Từ chối
-          </span>
-        );
+  const handleConfirmAction = () => {
+    if (!actionModal) return;
+    const defaultReasons: Record<'reject' | 'hide' | 'delete', string> = {
+      reject: 'Thông tin phòng hoặc hình ảnh không đáp ứng tiêu chuẩn kiểm duyệt của sàn',
+      hide: 'Bài đăng bị ẩn sau hậu kiểm do nội dung hoặc trạng thái phòng không còn phù hợp',
+      delete: 'Admin gỡ bỏ bài đăng vi phạm quy định của sàn',
+    };
+    const reason = actionReason.trim() || defaultReasons[actionModal.mode];
+    if (actionModal.mode === 'reject') {
+      rejectMutation.mutate({ id: actionModal.roomId, reason });
+    } else if (actionModal.mode === 'hide') {
+      hideMutation.mutate({ id: actionModal.roomId, reason });
+    } else {
+      deleteMutation.mutate({ id: actionModal.roomId, reason });
     }
   };
 
-  const statusCounts = roomsPage?.statusCounts ?? {
+  const isActionPending =
+    rejectMutation.isPending || hideMutation.isPending || deleteMutation.isPending;
+
+  const statusCounts = roomStatusCounts ?? {
     CHO_DUYET: 0,
     DA_DUYET: 0,
     HOAN_THANH: 0,
     HUY: 0,
   };
-  const currentList = roomsPage?.content ?? [];
+  const rawList = roomsPage?.content ?? [];
+  const normalizedKw = searchKeyword.trim().toLowerCase();
+  const currentList = normalizedKw
+    ? rawList.filter((r) => {
+        const fields = [
+          r.maPhongTro,
+          r.tieuDe,
+          r.diaChi,
+          r.tenChuTro,
+          r.maChuTro,
+          r.sdtChuTro,
+        ];
+        return fields.some((f) => f && f.toLowerCase().includes(normalizedKw));
+      })
+    : rawList;
   const totalPages = Math.max(roomsPage?.totalPages ?? 1, 1);
 
   return (
@@ -168,6 +219,31 @@ export const PostsPage: React.FC = () => {
         />
       ) : (
         <Card className="bg-surface rounded-xl border border-border overflow-hidden p-0">
+          <Card.Header className="p-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative w-full sm:max-w-md">
+              <Search className="w-4 h-4 text-text-subtle absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchKeyword}
+                onChange={(e) => setSearchKeyword(e.target.value)}
+                placeholder="Tìm theo mã phòng, tiêu đề, địa chỉ, chủ trọ hoặc SĐT…"
+                className="w-full pl-9 pr-8 py-2 rounded-lg bg-surface-subtle border border-border text-xs text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-surface focus:border-accent"
+              />
+              {searchKeyword && (
+                <button
+                  type="button"
+                  onClick={() => setSearchKeyword('')}
+                  aria-label="Xóa từ khóa tìm kiếm"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-subtle hover:text-text cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <span className="text-xs text-text-muted shrink-0 tabular-nums">
+              Hiển thị <strong className="text-text">{currentList.length}</strong> bài đăng
+            </span>
+          </Card.Header>
           <Card.Content className="p-0 overflow-x-auto">
             <table aria-label="Kiểm duyệt phòng" className="w-full text-left text-xs">
               <thead className="bg-surface-subtle border-b border-border text-[11px] font-medium text-text-muted uppercase tracking-wider">
@@ -260,16 +336,44 @@ export const PostsPage: React.FC = () => {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    setRejectingRoomId(room.maPhongTro);
-                                    setRejectReason('');
-                                  }}
+                                  onClick={() => openReasonModal('reject', room)}
                                   title="Từ chối duyệt"
                                   className="p-1.5 text-danger-text hover:bg-danger-bg rounded-lg transition-colors cursor-pointer"
                                 >
                                   <XCircle className="w-4 h-4" />
                                 </button>
                               </>
+                            )}
+                            {room.trangThai === 'DA_DUYET' && (
+                              <button
+                                type="button"
+                                onClick={() => openReasonModal('hide', room)}
+                                title="Ẩn bài"
+                                className="p-1.5 text-tone-amber-strong hover:bg-tone-amber-soft rounded-lg transition-colors cursor-pointer"
+                              >
+                                <EyeOff className="w-4 h-4" />
+                              </button>
+                            )}
+                            {room.trangThai === 'HUY' && (
+                              <button
+                                type="button"
+                                disabled={approveMutation.isPending}
+                                onClick={() => approveMutation.mutate(room.maPhongTro)}
+                                title="Khôi phục hiển thị"
+                                className="p-1.5 text-success-text hover:bg-success-bg rounded-lg transition-colors cursor-pointer"
+                              >
+                                <RotateCcw className="w-4 h-4" />
+                              </button>
+                            )}
+                            {room.trangThai !== 'HOAN_THANH' && (
+                              <button
+                                type="button"
+                                onClick={() => openReasonModal('delete', room)}
+                                title="Xóa bài đăng"
+                                className="p-1.5 text-danger-text hover:bg-danger-bg rounded-lg transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
                             )}
                           </div>
                         </td>
@@ -324,10 +428,7 @@ export const PostsPage: React.FC = () => {
             <>
               <button
                 type="button"
-                onClick={() => {
-                  setRejectingRoomId(previewRoom.maPhongTro);
-                  setRejectReason('');
-                }}
+                onClick={() => openReasonModal('reject', previewRoom)}
                 className="px-4 py-2 rounded-lg border border-danger-border bg-surface text-danger-text hover:bg-danger-bg text-xs font-medium cursor-pointer transition-colors"
               >
                 Từ chối duyệt bài
@@ -340,6 +441,49 @@ export const PostsPage: React.FC = () => {
               >
                 {approveMutation.isPending && <Spinner size="sm" color="current" />}
                 Phê duyệt hiển thị
+              </button>
+            </>
+          ) : previewRoom?.trangThai === 'DA_DUYET' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => openReasonModal('delete', previewRoom)}
+                className="px-4 py-2 rounded-lg border border-danger-border bg-surface text-danger-text hover:bg-danger-bg text-xs font-medium cursor-pointer transition-colors"
+              >
+                Xóa bài
+              </button>
+              <button
+                type="button"
+                onClick={() => openReasonModal('hide', previewRoom)}
+                className="px-4 py-2 rounded-lg bg-tone-amber-soft text-tone-amber-strong hover:opacity-90 text-xs font-semibold cursor-pointer transition-opacity"
+              >
+                Ẩn bài
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewRoom(null)}
+                className="px-4 py-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-text-secondary text-xs font-medium cursor-pointer transition-colors"
+              >
+                Đóng
+              </button>
+            </>
+          ) : previewRoom?.trangThai === 'HUY' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => openReasonModal('delete', previewRoom)}
+                className="px-4 py-2 rounded-lg border border-danger-border bg-surface text-danger-text hover:bg-danger-bg text-xs font-medium cursor-pointer transition-colors"
+              >
+                Xóa bài
+              </button>
+              <button
+                type="button"
+                disabled={approveMutation.isPending}
+                onClick={() => approveMutation.mutate(previewRoom.maPhongTro)}
+                className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                {approveMutation.isPending && <Spinner size="sm" color="current" />}
+                Khôi phục hiển thị
               </button>
             </>
           ) : (
@@ -440,46 +584,64 @@ export const PostsPage: React.FC = () => {
                   <div className="text-text-muted text-[11px]">{previewRoom.sdtChuTro}</div>
                 </div>
               </div>
-              {renderRoomStatusChip(previewRoom.trangThai)}
+              <StatusBadge status={previewRoom.trangThai} domain="room" />
             </div>
           </div>
         )}
       </Modal>
 
-      {/* MODAL TỪ CHỐI BÀI ĐĂNG KÈM LÝ DO */}
+      {/* MODAL TỪ CHỐI / ẨN / XÓA BÀI ĐĂNG KÈM LÝ DO */}
       <Modal
-        isOpen={!!rejectingRoomId}
-        onClose={() => setRejectingRoomId(null)}
-        title="Từ chối bài đăng phòng trọ"
-        subtitle="Bài đăng sẽ chuyển sang trạng thái đã từ chối và gửi thông báo tới Chủ trọ."
+        isOpen={!!actionModal}
+        onClose={() => setActionModal(null)}
+        title={
+          actionModal?.mode === 'reject'
+            ? 'Từ chối bài đăng phòng trọ'
+            : actionModal?.mode === 'hide'
+              ? 'Ẩn bài đăng'
+              : 'Xóa bài đăng phòng trọ'
+        }
+        subtitle={
+          actionModal?.mode === 'reject'
+            ? `${actionModal.roomLabel} — Bài đăng sẽ chuyển sang trạng thái đã hủy/từ chối.`
+            : actionModal?.mode === 'hide'
+              ? `${actionModal.roomLabel} — Bài đăng sẽ tạm ẩn khỏi kết quả tìm kiếm công khai.`
+              : `${actionModal?.roomLabel ?? ''} — Xóa vĩnh viễn bài chưa phát sinh lịch hẹn/đánh giá, hoặc gỡ khỏi tìm kiếm nếu đã có giao dịch.`
+        }
         maxWidth="sm"
         footer={
           <>
             <button
               type="button"
-              onClick={() => setRejectingRoomId(null)}
+              onClick={() => setActionModal(null)}
               className="px-4 py-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-xs font-medium text-text-secondary cursor-pointer transition-colors"
             >
               Hủy
             </button>
             <button
               type="button"
-              disabled={rejectMutation.isPending}
-              onClick={handleConfirmReject}
-              className="px-4 py-2 rounded-lg bg-danger-text hover:opacity-90 text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-opacity"
+              disabled={isActionPending}
+              onClick={handleConfirmAction}
+              className={`px-4 py-2 rounded-lg text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-opacity hover:opacity-90 ${
+                actionModal?.mode === 'hide' ? 'bg-amber-600' : 'bg-danger-text'
+              }`}
             >
-              {rejectMutation.isPending && <Spinner size="sm" color="current" />}
-              Xác nhận từ chối
+              {isActionPending && <Spinner size="sm" color="current" />}
+              {actionModal?.mode === 'reject'
+                ? 'Xác nhận từ chối'
+                : actionModal?.mode === 'hide'
+                  ? 'Xác nhận ẩn bài'
+                  : 'Xác nhận xóa bài'}
             </button>
           </>
         }
       >
         <textarea
           rows={3}
-          placeholder="VD: Giá thuê không nhất quán, hình ảnh chụp bị mờ, địa chỉ không rõ ràng..."
-          value={rejectReason}
-          onChange={(e) => setRejectReason(e.target.value)}
-          className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text placeholder:text-text-subtle focus:outline-none focus:border-danger-text"
+          placeholder="Nhập lý do xử lý (VD: Thông tin sai thực tế, phòng đã ngừng cho thuê, hình ảnh vi phạm)…"
+          value={actionReason}
+          onChange={(e) => setActionReason(e.target.value)}
+          className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-danger-text"
         />
       </Modal>
 

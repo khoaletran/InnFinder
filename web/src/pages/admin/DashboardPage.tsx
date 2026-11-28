@@ -100,7 +100,7 @@ export const DashboardPage: React.FC = () => {
         <Card className="min-w-0 rounded-xl border border-border border-t-[3px] border-t-tone-teal-base bg-surface p-4 shadow-[var(--shadow-card)]">
           <Card.Header className="flex flex-wrap items-start justify-between gap-3 p-0">
             <div className="min-w-0">
-              <Card.Title className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.04em] text-text-muted">
+              <Card.Title className="flex items-center gap-2 text-xs font-semibold text-text-muted">
                 <span className="grid size-7 place-items-center rounded-lg bg-tone-teal-soft text-tone-teal-base"><Wallet aria-hidden="true" className="size-3.5" /></span>
                 Ngân khố hệ thống
               </Card.Title>
@@ -186,7 +186,7 @@ export const DashboardPage: React.FC = () => {
           { label: 'Doanh thu hoa hồng', value: formatVND(treasury?.tongDoanhThu), Icon: CircleDollarSign, iconClass: 'bg-tone-green-soft text-tone-green-base', valueClass: 'text-tone-green-strong', borderClass: '' },
           { label: 'Khiếu nại chờ duyệt', value: String(stats?.khieuNai.total ?? 0), Icon: AlertTriangle, iconClass: (stats?.khieuNai.total ?? 0) > 0 ? 'bg-tone-red-soft text-tone-red-base' : 'bg-tone-slate-soft text-tone-slate-base', valueClass: (stats?.khieuNai.total ?? 0) > 0 ? 'text-tone-red-strong' : 'text-text', borderClass: (stats?.khieuNai.total ?? 0) > 0 ? 'border-l-[3px] border-l-tone-red-base' : '' },
         ].map(({ label, value, Icon, iconClass, valueClass, borderClass }) => (
-          <div key={label} className={`relative rounded-xl border border-border bg-surface p-3.5 pr-13 transition-all hover:border-border-strong hover:shadow-[var(--shadow-card-hover)] ${borderClass}`}>
+          <div key={label} className={`relative rounded-xl border border-border bg-surface p-3.5 pr-13 transition-[background-color,border-color,color,box-shadow,transform] hover:border-border-strong hover:shadow-[var(--shadow-card-hover)] ${borderClass}`}>
             <dt className="text-xs font-medium text-text-muted flex items-center gap-1.5">
               <span>{label}</span>
               {label === 'Khiếu nại chờ duyệt' && (stats?.khieuNai.total ?? 0) > 0 && (

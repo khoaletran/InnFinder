@@ -34,7 +34,7 @@ export function AddBankAccountModal({ onClose, onSave, loading }: {
         <input value={holder} maxLength={100} onChange={(e) => setHolder(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 p-3" />
       </label>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      <button disabled={loading} className="rounded-xl bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{loading ? 'Đang lưu...' : 'Liên kết ngân hàng'}</button>
+      <button disabled={loading} className="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{loading ? 'Đang lưu…' : 'Liên kết ngân hàng'}</button>
     </form>
   </Modal>;
 }

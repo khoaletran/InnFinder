@@ -63,6 +63,15 @@ public class AppointmentController {
         return ApiResponse.ok(response, "Lấy danh sách lịch hẹn thành công");
     }
 
+    @GetMapping("/my-appointments/paged")
+    @Operation(summary = "Khách hàng xem danh sách lịch hẹn có phân trang (mới nhất trước)")
+    public ApiResponse<org.springframework.data.domain.Slice<AppointmentResponse>> layLichHenCuaToiPaged(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size) {
+        String username = getCurrentUsername();
+        return ApiResponse.ok(appointmentService.layLichHenCuaToiPaged(username, page, size), "Lấy danh sách lịch hẹn thành công");
+    }
+
     @PatchMapping("/{id}/cancel")
     @Operation(summary = "Hủy lịch hẹn xem phòng (kèm lý do hủy)")
     public ApiResponse<String> huyLichHen(
@@ -133,5 +142,15 @@ public class AppointmentController {
         String username = getCurrentUsername();
         appointmentService.khachBaoCaoNoShow(maDatLich, username);
         return ApiResponse.ok(null, "Đã ghi nhận báo cáo chủ trọ vắng mặt. Yêu cầu hoàn cọc đang được xử lý.");
+    }
+
+    @PostMapping("/{id}/request-refund")
+    @Operation(summary = "Khách hàng gửi yêu cầu hoàn cọc hoặc cập nhật STK nhận hoàn cọc cho lịch hẹn")
+    public ApiResponse<String> khachYeuCauHoanCoc(
+            @PathVariable("id") String maDatLich,
+            @Valid @RequestBody com.innfinder.backend.dto.appointment.RetryRefundRequest request) {
+        String username = getCurrentUsername();
+        appointmentService.khachYeuCauHoanCoc(maDatLich, username, request);
+        return ApiResponse.ok(null, "Đã gửi yêu cầu hoàn cọc. Ban Quản Trị sẽ đối soát và chuyển khoản.");
     }
 }

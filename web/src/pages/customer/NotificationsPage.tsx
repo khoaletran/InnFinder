@@ -88,7 +88,7 @@ export const NotificationsPage: React.FC = () => {
                 type="button"
                 key={tab.key}
                 onClick={() => setFilterType(tab.key)}
-                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-[background-color,border-color,color,box-shadow,transform] whitespace-nowrap cursor-pointer ${
                   isActive
                     ? 'bg-teal-600 text-white shadow-xs font-bold'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -129,7 +129,7 @@ export const NotificationsPage: React.FC = () => {
             <div
               key={notif.id}
               onClick={() => handleNotificationClick(notif)}
-              className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-start gap-4 ${
+              className={`p-4 rounded-2xl border transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer flex items-start gap-4 ${
                 notif.read
                   ? 'bg-white border-slate-200 hover:border-slate-300 shadow-xs'
                   : 'bg-teal-50/40 border-teal-200 shadow-xs ring-1 ring-teal-200/50'

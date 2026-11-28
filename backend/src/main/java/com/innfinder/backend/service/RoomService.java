@@ -33,6 +33,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -47,11 +48,15 @@ public class RoomService {
     private final CloudinaryService cloudinaryService;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private HinhAnhRepository hinhAnhRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private RealtimePublisher realtimePublisher;
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private AiTrackingService aiTrackingService;
-    // Định dạng sinh mã phòng: PTDDMMYYHHmmSS (14 ký tự)
-    private static final DateTimeFormatter ROOM_CODE_FORMATTER = DateTimeFormatter.ofPattern("ddMMyyHHmmss");
+    // Định dạng sinh mã phòng chuẩn: PT + ddMMyyyy + 4 số thứ tự = đúng 14 ký tự (^PT\d{12}$)
+    private static final DateTimeFormatter ROOM_DATE_FORMATTER = DateTimeFormatter.ofPattern("ddMMyyyy");
 
     @Transactional(readOnly = true)
     public List<PopularAreaResponse> getPopularAreas() {
@@ -113,7 +118,19 @@ public class RoomService {
         RoomFilterRequest effectiveFilter = NaturalQueryParser.parse(filter);
         Specification<PhongTro> spec = PhongTroSpecification.buildFilter(effectiveFilter);
         Page<PhongTro> roomPage = phongTroRepository.findAll(spec, pageable);
-        return roomPage.map(RoomSummaryResponse::fromEntity);
+        return mapRoomPageWithCovers(roomPage);
+    }
+
+    private Page<RoomSummaryResponse> mapRoomPageWithCovers(Page<PhongTro> roomPage) {
+        if (hinhAnhRepository == null || roomPage.isEmpty()) {
+            return roomPage.map(RoomSummaryResponse::fromEntity);
+        }
+        List<String> roomIds = roomPage.getContent().stream()
+                .map(PhongTro::getMaPhongTro)
+                .filter(Objects::nonNull)
+                .toList();
+        Map<String, String> coverMap = hinhAnhRepository.findCoverImagesByRoomIds(roomIds);
+        return roomPage.map(room -> RoomSummaryResponse.fromEntity(room, coverMap.get(room.getMaPhongTro())));
     }
 
     private String resolveSortField(String rawSortBy) {
@@ -406,6 +423,15 @@ public class RoomService {
                 .map(RoomSummaryResponse::fromEntity)
                 .toList();
     }
+
+    @Transactional(readOnly = true)
+    public Page<RoomSummaryResponse> getMyRoomsPaged(int page, int size) {
+        ChuTro currentLandlord = getAuthenticatedLandlord();
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 50));
+        Page<PhongTro> roomPage = phongTroRepository
+                .findByChuPhongTro_MaChuTroOrderByThoiGianDangDesc(currentLandlord.getMaChuTro(), pageable);
+        return mapRoomPageWithCovers(roomPage);
+    }
     /* ==============================================================
      * CÁC HÀM TIỆN ÍCH RIÊNG (PRIVATE HELPERS)
      * ============================================================== */
@@ -459,16 +485,26 @@ public class RoomService {
         }
     }
     /**
-     * Tự động sinh mã phòng định dạng: PTDDMMYYHHmmSS (14 ký tự)
+     * Tự động sinh mã phòng chuẩn: PT + ddMMyyyy + 4 số thứ tự (14 ký tự, ^PT\d{12}$)
      */
     private synchronized String generateRoomCode() {
-        LocalDateTime now = LocalDateTime.now();
-        String code = "PT" + now.format(ROOM_CODE_FORMATTER);
-        int addedSeconds = 1;
-        while (phongTroRepository.existsById(code)) {
-            code = "PT" + now.plusSeconds(addedSeconds).format(ROOM_CODE_FORMATTER);
-            addedSeconds++;
+        String prefix = "PT" + LocalDate.now().format(ROOM_DATE_FORMATTER);
+        String maxId = phongTroRepository.findMaxMaPhongTroByPrefix(prefix);
+
+        int nextSequence = 1;
+        if (maxId != null && maxId.length() == 14 && maxId.startsWith(prefix)) {
+            try {
+                nextSequence = Integer.parseInt(maxId.substring(10)) + 1;
+            } catch (NumberFormatException ignored) {
+                nextSequence = 1;
+            }
         }
-        return code;
+
+        String candidate = String.format("%s%04d", prefix, nextSequence);
+        while (phongTroRepository.existsById(candidate)) {
+            nextSequence++;
+            candidate = String.format("%s%04d", prefix, nextSequence);
+        }
+        return candidate;
     }
 }

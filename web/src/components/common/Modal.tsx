@@ -75,7 +75,7 @@ export const Modal: React.FC<ModalProps> = ({
           </button>
         </Card.Header>
 
-        <Card.Content className="px-6 py-5 max-h-[78vh] overflow-y-auto">{children}</Card.Content>
+        <Card.Content className="px-6 py-5 max-h-[78vh] overflow-y-auto overscroll-contain">{children}</Card.Content>
 
         {footer && (
           <Card.Footer className="px-6 py-3.5 border-t border-border bg-surface-subtle flex items-center justify-end gap-3">

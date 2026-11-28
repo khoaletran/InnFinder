@@ -315,7 +315,7 @@ export const Tour360EditorModal: React.FC<Tour360EditorModalProps> = ({
                     ) : (
                       <UploadCloud className="w-3.5 h-3.5" />
                     )}
-                    <span>{uploading ? 'Đang tải...' : 'Thêm ảnh 360°'}</span>
+                    <span>{uploading ? 'Đang tải…' : 'Thêm ảnh 360°'}</span>
                   </button>
                 </div>
               </div>
@@ -350,7 +350,7 @@ export const Tour360EditorModal: React.FC<Tour360EditorModalProps> = ({
                             value={node.name}
                             onClick={(e) => e.stopPropagation()}
                             onChange={(e) => handleRenameNode(node.id, e.target.value)}
-                            className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-teal-500"
+                            className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-500"
                           />
                           <button
                             type="button"
@@ -459,7 +459,7 @@ export const Tour360EditorModal: React.FC<Tour360EditorModalProps> = ({
                     value={markerLabel}
                     onChange={(e) => setMarkerLabel(e.target.value)}
                     placeholder="VD: Máy lạnh Inverter"
-                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-teal-500"
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-500"
                   />
                   <button
                     type="button"

@@ -150,7 +150,7 @@ export const AdminProfileInfoTab: React.FC = () => {
                 aria-invalid={Boolean(errors.hoVaTen)}
                 aria-describedby={errors.hoVaTen ? `${fullNameId}-error` : undefined}
                 {...register('hoVaTen')}
-                className={`w-full h-11 pl-10 pr-3 rounded-lg border bg-surface text-sm text-text focus:outline-none transition-colors ${
+                className={`w-full h-11 pl-10 pr-3 rounded-lg border bg-surface text-sm text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 transition-colors ${
                   errors.hoVaTen
                     ? 'border-danger-text focus:border-danger-text'
                     : 'border-border focus:border-accent'
@@ -178,7 +178,7 @@ export const AdminProfileInfoTab: React.FC = () => {
                 aria-invalid={Boolean(errors.email)}
                 aria-describedby={errors.email ? `${emailId}-error` : undefined}
                 {...register('email')}
-                className={`w-full h-11 pl-10 pr-3 rounded-lg border bg-surface text-sm text-text focus:outline-none transition-colors ${
+                className={`w-full h-11 pl-10 pr-3 rounded-lg border bg-surface text-sm text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 transition-colors ${
                   errors.email
                     ? 'border-danger-text focus:border-danger-text'
                     : 'border-border focus:border-accent'
@@ -207,7 +207,7 @@ export const AdminProfileInfoTab: React.FC = () => {
                 aria-invalid={Boolean(errors.sdt)}
                 aria-describedby={errors.sdt ? `${phoneId}-error` : undefined}
                 {...register('sdt')}
-                className={`w-full h-11 pl-10 pr-3 rounded-lg border bg-surface text-sm text-text focus:outline-none transition-colors ${
+                className={`w-full h-11 pl-10 pr-3 rounded-lg border bg-surface text-sm text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 transition-colors ${
                   errors.sdt
                     ? 'border-danger-text focus:border-danger-text'
                     : 'border-border focus:border-accent'

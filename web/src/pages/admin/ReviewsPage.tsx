@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useState } from 'react';
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, Spinner } from '@heroui/react';
 import { Star, Trash2, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
@@ -18,17 +18,31 @@ type StarTabKey = '5' | '4' | '3' | '2' | '1';
 export const ReviewsPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [ratingFilter, setRatingFilter] = useState<StarTabKey>('5');
+  const [page, setPage] = useState(0);
   const [deletingReview, setDeletingReview] = useState<AdminReviewItem | null>(null);
 
   const {
-    data: reviews = [],
+    data: reviewsPage,
     isLoading,
     isError,
     error,
     refetch,
   } = useQuery({
-    queryKey: ['admin', 'reviews'],
-    queryFn: () => adminService.getAllRoomReviews(),
+    queryKey: ['admin', 'reviews-paged', ratingFilter, page],
+    queryFn: () =>
+      adminService.getReviewsPaged({
+        diem: Number(ratingFilter),
+        page,
+        size: 15,
+        includeCounts: false,
+      }),
+    placeholderData: keepPreviousData,
+  });
+
+  const { data: reviewStarCounts } = useQuery({
+    queryKey: ['admin', 'reviews', 'counts'],
+    queryFn: () => adminService.getReviewStarCounts(),
+    staleTime: 45_000,
   });
 
   const deleteReviewMutation = useMutation({
@@ -36,6 +50,7 @@ export const ReviewsPage: React.FC = () => {
     onSuccess: () => {
       toast.success('Đã xóa đánh giá vi phạm tiêu chuẩn cộng đồng');
       setDeletingReview(null);
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'reviews-paged'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'reviews'] });
     },
     onError: (err: unknown) => {
@@ -43,24 +58,17 @@ export const ReviewsPage: React.FC = () => {
     },
   });
 
-  const starCounts = useMemo(() => {
-    const counts: Record<StarTabKey, number> = {
-      '5': 0,
-      '4': 0,
-      '3': 0,
-      '2': 0,
-      '1': 0,
-    };
-    for (const r of reviews) {
-      const k = String(r.diem) as StarTabKey;
-      if (k in counts) {
-        counts[k]++;
-      }
-    }
-    return counts;
-  }, [reviews]);
+  const starCounts: Record<StarTabKey, number> = {
+    '5': reviewStarCounts?.['5'] ?? 0,
+    '4': reviewStarCounts?.['4'] ?? 0,
+    '3': reviewStarCounts?.['3'] ?? 0,
+    '2': reviewStarCounts?.['2'] ?? 0,
+    '1': reviewStarCounts?.['1'] ?? 0,
+  };
 
-  const filteredReviews = reviews.filter((r) => r.diem === Number(ratingFilter));
+  const filteredReviews = reviewsPage?.content ?? [];
+  const totalPages = Math.max(1, reviewsPage?.totalPages ?? 1);
+  const totalElements = reviewsPage?.totalElements ?? 0;
 
   return (
     <div className="mx-auto max-w-[1280px] space-y-6">
@@ -68,7 +76,10 @@ export const ReviewsPage: React.FC = () => {
       <StatusTabBar
         ariaLabel="Lọc đánh giá theo số sao"
         activeKey={ratingFilter}
-        onChange={setRatingFilter}
+        onChange={(next) => {
+          setPage(0);
+          setRatingFilter(next);
+        }}
         tabs={(['5', '4', '3', '2', '1'] as const).map((star) => ({
           key: star,
           label: `${star} sao`,
@@ -90,7 +101,7 @@ export const ReviewsPage: React.FC = () => {
         <Card className="bg-surface rounded-xl border border-border overflow-hidden p-0">
           <Card.Header className="p-4 border-b border-border flex flex-row items-center justify-between">
             <Card.Title className="text-sm font-semibold text-text">
-              Danh sách đánh giá ({filteredReviews.length})
+              Danh sách đánh giá ({totalElements})
             </Card.Title>
           </Card.Header>
 
@@ -159,6 +170,29 @@ export const ReviewsPage: React.FC = () => {
               );
             })}
           </Card.Content>
+          {totalPages > 1 && (
+            <Card.Footer className="p-4 border-t border-border flex items-center justify-between text-xs">
+              <button
+                type="button"
+                disabled={page === 0}
+                onClick={() => setPage((p) => Math.max(p - 1, 0))}
+                className="px-3 py-1.5 rounded-lg border border-border bg-surface text-text-secondary hover:bg-surface-subtle disabled:opacity-40 cursor-pointer transition-colors"
+              >
+                Trang trước
+              </button>
+              <span className="text-text-muted font-medium tabular-nums">
+                Trang {page + 1} / {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page >= totalPages - 1}
+                onClick={() => setPage((p) => p + 1)}
+                className="px-3 py-1.5 rounded-lg border border-border bg-surface text-text-secondary hover:bg-surface-subtle disabled:opacity-40 cursor-pointer transition-colors"
+              >
+                Trang sau
+              </button>
+            </Card.Footer>
+          )}
         </Card>
       ) : (
         <EmptyState

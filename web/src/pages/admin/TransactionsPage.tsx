@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, Spinner } from '@heroui/react';
 import {
   Copy,
-  Info,
   Eye,
   ExternalLink,
   CheckCircle2,
@@ -16,6 +15,7 @@ import {
 import { toast } from 'sonner';
 import { useSearchParams } from 'react-router-dom';
 import { adminService } from '@/services/admin.service';
+import { InfoHint } from '@/components/common/InfoHint';
 import { Modal } from '@/components/common/Modal';
 import { VIETNAM_BANKS } from '@/constants/banks';
 import { RowActions, StatusBadge, TableCell } from '@/components/common/TableParts';
@@ -72,8 +72,15 @@ export const TransactionsPage: React.FC = () => {
   const [submittedKeyword, setSubmittedKeyword] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
   const type = searchParams.get('type');
-  const filterType = type === 'withdrawal' ? 'WITHDRAWAL' : type === 'deposit' ? 'DEPOSIT' : 'ALL';
-  const setFilterType = (filter: 'ALL' | 'WITHDRAWAL' | 'DEPOSIT') => {
+  const filterType =
+    type === 'withdrawal'
+      ? 'WITHDRAWAL'
+      : type === 'refund'
+        ? 'REFUND'
+        : type === 'deposit'
+          ? 'DEPOSIT'
+          : 'ALL';
+  const setFilterType = (filter: 'ALL' | 'WITHDRAWAL' | 'REFUND' | 'DEPOSIT') => {
     setSearchParams((params) => {
       if (filter === 'ALL') params.delete('type');
       else params.set('type', filter.toLowerCase());
@@ -118,9 +125,34 @@ export const TransactionsPage: React.FC = () => {
         trangThai: statusFilter,
         page,
         size: 20,
+        includeCounts: false,
       }),
     placeholderData: keepPreviousData,
   });
+
+  const { data: txStatusCounts } = useQuery({
+    queryKey: ['admin', 'transactions', 'counts', submittedKeyword, filterType],
+    queryFn: () =>
+      adminService.getTransactionStatusCounts({
+        keyword: submittedKeyword || undefined,
+        filterType,
+      }),
+    staleTime: 45_000,
+  });
+
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed.length > 0 && trimmed.length < 3) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (trimmed !== submittedKeyword) {
+        setPage(0);
+        setSubmittedKeyword(trimmed);
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [searchInput, submittedKeyword]);
 
   const {
     data: treasury,
@@ -165,8 +197,13 @@ export const TransactionsPage: React.FC = () => {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmed = searchInput.trim();
+    if (trimmed.length > 0 && trimmed.length < 3) {
+      toast.info('Vui lòng nhập ít nhất 3 ký tự để tìm kiếm');
+      return;
+    }
     setPage(0);
-    setSubmittedKeyword(searchInput.trim());
+    setSubmittedKeyword(trimmed);
   };
 
   const handleConfirmRejectWithdrawal = () => {
@@ -189,7 +226,7 @@ export const TransactionsPage: React.FC = () => {
     return <StatusBadge className={tone.bg + ' ' + tone.text} dotClass={tone.dot}>{badge.label}</StatusBadge>;
   };
 
-  const statusCounts = txPage?.statusCounts ?? {
+  const statusCounts = txStatusCounts ?? {
     CHO_THANH_TOAN: 0,
     THANH_CONG: 0,
     HOAN_TIEN: 0,
@@ -205,92 +242,147 @@ export const TransactionsPage: React.FC = () => {
   const quyChoRut = treasury?.quyChoRut ?? 0;
   const soLenhRutChoDuyet = treasury?.soLenhRutChoDuyet ?? 0;
 
+  const tongQuyThucTe = treasury?.tongQuyThucTe ?? 0;
+  const tongQuyHeThong = treasury?.tongQuyHeThong ?? 0;
+  const companySharePct =
+    tongQuyThucTe > 0 ? Math.min(100, Math.max(0, Math.round((tongDoanhThu * 100) / tongQuyThucTe))) : 0;
+
   return (
-    <div className="mx-auto max-w-[1280px] space-y-7">
+    <div className="mx-auto max-w-[1280px] space-y-6">
       <Card className="rounded-xl border border-border border-t-[3px] border-t-tone-teal-base bg-surface p-4 sm:p-5">
-        <Card.Header className="p-0">
-          <Card.Title className="flex items-center gap-2 text-[13px] font-semibold text-text-muted">
-            <Wallet aria-hidden="true" className="size-4 text-accent" />
-            Tổng tiền thực tế trong ngân khố
-          </Card.Title>
-          {isTreasuryLoading ? (
-            <span className="mt-1 h-10 w-40 animate-pulse rounded bg-surface-muted" />
-          ) : (
-            <MoneyText amount={treasury?.tongQuyThucTe} className="mt-1 block text-[40px] font-bold leading-none text-text" unitClassName="ml-1 text-base text-text-muted" />
+        <Card.Header className="p-0 space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <Card.Title className="flex items-center gap-2 text-[13px] font-semibold text-text-muted">
+                <Wallet aria-hidden="true" className="size-4 text-accent" />
+                <span>Tổng tiền thực tế trong ngân khố</span>
+                <InfoHint text="Tổng số tiền hiện có trong tài khoản ngân khố của sàn = Doanh thu hoa hồng của công ty + Quỹ đang giữ hộ (cọc tạm giữ, số dư ví chủ trọ, lệnh rút chờ chi trả)." />
+              </Card.Title>
+              {isTreasuryLoading ? (
+                <span className="mt-1.5 block h-10 w-44 animate-pulse rounded bg-surface-muted" />
+              ) : (
+                <MoneyText
+                  amount={treasury?.tongQuyThucTe}
+                  className="mt-1 block text-[36px] sm:text-[40px] font-bold leading-none text-text"
+                  unitClassName="ml-1 text-base text-text-muted"
+                />
+              )}
+            </div>
+
+            {!isTreasuryLoading && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-muted tabular-nums">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-accent" />
+                  <span>Tiền của sàn: <strong className="text-text">{formatVND(tongDoanhThu)}</strong></span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-slate-400" />
+                  <span>Quỹ giữ hộ: <strong className="text-text">{formatVND(tongQuyHeThong)}</strong></span>
+                </span>
+              </div>
+            )}
+          </div>
+
+          {!isTreasuryLoading && (
+            <div className="h-2 w-full rounded-full bg-slate-200 overflow-hidden flex">
+              <div
+                className="h-full bg-accent transition-[width] duration-300"
+                style={{ width: `${companySharePct}%` }}
+                title={`Tiền của sàn: ${companySharePct}%`}
+              />
+            </div>
           )}
-          <p className="mt-1 text-[13px] text-text-muted">
-            Tiền của công ty + quỹ đang giữ hộ{treasury && (' (' + formatVND(treasury.tongQuyHeThong) + ')')}
-          </p>
         </Card.Header>
-        <Card.Content className="mt-3 p-0">
-          <dl className="grid grid-cols-2 gap-3 border-t border-border pt-3 lg:grid-cols-4">
-            {[
-              { label: 'Tiền của công ty', amount: tongDoanhThu, color: 'text-accent', help: 'Doanh thu từ phí hoa hồng lịch hẹn hoàn tất' },
-              { label: 'Cọc tạm giữ', amount: quyTamGiuCoc, color: 'text-text', help: 'Tiền cọc lịch hẹn đang chờ xem phòng' },
-              { label: 'Số dư ví chủ trọ', amount: tongSoDuViChuTro, color: 'text-text', help: 'Số dư khả dụng để rút về ngân hàng' },
-              { label: 'Tiền chờ chi trả', amount: quyChoRut, color: quyChoRut > 0 ? 'text-tone-amber-strong' : 'text-text-muted', help: 'Khoản rút tiền đang chờ duyệt', withdrawal: true },
-            ].map(({ label, amount, color, help, withdrawal }) => (
-              <div key={label} className="min-w-0">
-                <dt className="flex items-center gap-1 text-[13px] text-text-muted">
-                  {label}
-                  <span title={help} aria-label={help} role="img" tabIndex={0} className="shrink-0"><Info aria-hidden="true" className="size-3.5" /></span>
-                </dt>
-                <dd className="mt-1">
-                  {isTreasuryLoading ? <div className="h-7 w-24 animate-pulse rounded bg-surface-muted" /> :
-                    <MoneyText amount={amount} className={'text-2xl font-semibold leading-none ' + color} />}
-                </dd>
-                {withdrawal && soLenhRutChoDuyet > 0 && (
-                  <dd><button type="button" className="mt-1 text-left text-[13px] font-semibold text-tone-amber-strong hover:underline"
-                    onClick={() => { setFilterType('WITHDRAWAL'); setStatusFilter('CHO_THANH_TOAN'); }}>
-                    {soLenhRutChoDuyet} lệnh chờ duyệt →
-                  </button></dd>
+
+        <Card.Content className="mt-4 p-0">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 border-t border-border pt-3.5">
+            {/* Cụm 1: Tiền của công ty */}
+            <div className="lg:col-span-4 rounded-xl bg-teal-50/55 border border-teal-200/80 p-3.5 flex flex-col justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
+                <span>Doanh thu sàn (Hoa hồng)</span>
+                <InfoHint text="Phần doanh thu thuộc về công ty InnFinder, được trích từ phí hoa hồng của các lịch hẹn đã chốt thuê thành công." />
+              </div>
+              <div className="mt-2">
+                {isTreasuryLoading ? (
+                  <div className="h-7 w-28 animate-pulse rounded bg-teal-100" />
+                ) : (
+                  <MoneyText amount={tongDoanhThu} className="text-2xl font-bold leading-none text-accent" />
                 )}
               </div>
-            ))}
-          </dl>
+              <p className="mt-2 text-[11px] text-teal-800/80">
+                Thuộc sở hữu của sàn · Chiếm {companySharePct}% ngân khố
+              </p>
+            </div>
+
+            {/* Cụm 2: Quỹ đang giữ hộ (3 khoản cấu thành) */}
+            <div className="lg:col-span-8 rounded-xl bg-surface-subtle border border-border p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-text-secondary inline-flex items-center gap-1.5">
+                  <span>Quỹ đang giữ hộ (Khách &amp; Chủ trọ)</span>
+                  <InfoHint text="Tiền sàn đang giữ hộ cho khách thuê và chủ trọ (không phải doanh thu của sàn) = Cọc tạm giữ + Số dư ví chủ trọ + Chờ chi trả rút tiền." />
+                </span>
+                <span className="font-bold text-text tabular-nums">
+                  Tổng: {formatVND(tongQuyHeThong)}
+                </span>
+              </div>
+
+              <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-border/70">
+                {[
+                  {
+                    label: 'Cọc tạm giữ',
+                    amount: quyTamGiuCoc,
+                    color: 'text-text',
+                    help: 'Tiền cọc giữ chân của các lịch hẹn đang chờ xem phòng hoặc chờ xác nhận.',
+                  },
+                  {
+                    label: 'Số dư ví chủ trọ',
+                    amount: tongSoDuViChuTro,
+                    color: 'text-text',
+                    help: 'Tổng số dư khả dụng trong ví của các chủ trọ, sẵn sàng rút về ngân hàng.',
+                  },
+                  {
+                    label: 'Chờ chi trả rút tiền',
+                    amount: quyChoRut,
+                    color: quyChoRut > 0 ? 'text-tone-amber-strong' : 'text-text-muted',
+                    help: 'Tổng tiền của các lệnh rút tiền đã tạo và đang chờ Admin duyệt chuyển khoản.',
+                    withdrawal: true,
+                  },
+                ].map(({ label, amount, color, help, withdrawal }) => (
+                  <div key={label} className="min-w-0">
+                    <dt className="flex items-center gap-1 text-xs text-text-muted">
+                      <span className="truncate">{label}</span>
+                      <InfoHint text={help} />
+                    </dt>
+                    <dd className="mt-1">
+                      {isTreasuryLoading ? (
+                        <div className="h-6 w-24 animate-pulse rounded bg-surface-muted" />
+                      ) : (
+                        <MoneyText amount={amount} className={'text-lg font-bold leading-none ' + color} />
+                      )}
+                    </dd>
+                    {withdrawal && soLenhRutChoDuyet > 0 && (
+                      <dd>
+                        <button
+                          type="button"
+                          className="mt-1 text-left text-xs font-semibold text-tone-amber-strong hover:underline cursor-pointer"
+                          onClick={() => {
+                            setFilterType('WITHDRAWAL');
+                            setStatusFilter('CHO_THANH_TOAN');
+                          }}
+                        >
+                          {soLenhRutChoDuyet} lệnh chờ duyệt →
+                        </button>
+                      </dd>
+                    )}
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </div>
         </Card.Content>
       </Card>
 
-      <section className="space-y-3" aria-label="Bộ lọc và danh sách giao dịch">
-      {/* Filter Tabs & Search */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap rounded-lg bg-surface-muted p-1 gap-1 text-xs">
-          {[
-            { key: 'ALL' as const, label: 'Tất cả biến động sổ cái' },
-            { key: 'WITHDRAWAL' as const, label: 'Lệnh rút tiền về ngân hàng' },
-            { key: 'DEPOSIT' as const, label: 'Giao dịch cọc giữ chân' },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => {
-                setPage(0);
-                setFilterType(tab.key);
-              }}
-              className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
-                filterType === tab.key
-                  ? 'bg-surface text-tone-teal-strong font-semibold shadow-[var(--shadow-tab-active)]'
-                  : 'text-text-muted hover:text-text font-medium'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <form onSubmit={handleSearch} className="relative w-full lg:w-72">
-          <Search className="w-4 h-4 text-text-subtle absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            aria-label="Tìm giao dịch"
-            placeholder="Tìm mã giao dịch, người thực hiện..."
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className="w-full pl-9 pr-4 py-1.5 rounded-lg bg-surface border border-border text-xs text-text placeholder:text-text-subtle focus:outline-none focus:border-accent"
-          />
-        </form>
-      </div>
-
+      <section className="space-y-4" aria-label="Bộ lọc và danh sách giao dịch">
       <StatusTabBar
         ariaLabel="Lọc giao dịch theo trạng thái"
         activeKey={statusFilter}
@@ -314,22 +406,57 @@ export const TransactionsPage: React.FC = () => {
           onRetry={() => void refetch()}
         />
       ) : (
-        <div className="ledger-results rounded-xl border border-border bg-surface">
-          <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-3">
-            <h2 id="ledger-results-title" className="text-sm font-semibold text-text">Danh sách giao dịch</h2>
-            <span aria-live="polite" className="text-[13px] text-text-muted">
-              {isLoading && !txPage ? 'Đang tải…' : totalElements.toLocaleString('vi-VN') + ' giao dịch'}
-            </span>
+        <div className="ledger-results rounded-xl border border-border bg-surface overflow-hidden">
+          <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-border px-4 py-3.5">
+            <div className="flex items-baseline gap-2.5">
+              <h2 id="ledger-results-title" className="text-sm font-semibold text-text">Danh sách giao dịch</h2>
+              <span aria-live="polite" className="text-xs text-text-muted tabular-nums">
+                {isLoading && !txPage ? 'Đang tải…' : totalElements.toLocaleString('vi-VN') + ' giao dịch'}
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <select
+                aria-label="Lọc theo loại giao dịch"
+                value={filterType}
+                onChange={(e) => {
+                  setPage(0);
+                  setFilterType(e.target.value as typeof filterType);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-surface-subtle border border-border text-xs font-medium text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
+              >
+                <option value="ALL">Tất cả biến động sổ cái</option>
+                <option value="WITHDRAWAL">Lệnh rút tiền về ngân hàng</option>
+                <option value="REFUND">Yêu cầu hoàn cọc</option>
+                <option value="DEPOSIT">Giao dịch cọc giữ chân</option>
+              </select>
+
+              <form onSubmit={handleSearch} className="relative w-full sm:w-72">
+                <Search className="w-4 h-4 text-text-subtle absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  aria-label="Tìm giao dịch"
+                  placeholder="Tìm mã GD, SĐT, email (tối thiểu 3 ký tự)…"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-surface-subtle border border-border text-xs text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-surface focus:border-accent"
+                />
+                {searchInput.trim().length > 0 && searchInput.trim().length < 3 && (
+                  <p className="mt-1 text-[11px] text-amber-600">Nhập ít nhất 3 ký tự để tìm kiếm</p>
+                )}
+              </form>
+            </div>
           </header>
-          <table className="ledger-table text-left" aria-labelledby="ledger-results-title" role="table">
+          <div className="overflow-x-auto">
+          <table className="ledger-table w-full text-left" aria-labelledby="ledger-results-title" role="table">
             <colgroup>
-              {[10, 20, 13, 14, 12, 9, 13, 9].map((width, index) => <col key={index} style={{ width: width + '%' }} />)}
+              {[13, 19, 11, 13, 11, 10, 12, 11].map((width, index) => <col key={index} style={{ width: width + '%' }} />)}
             </colgroup>
-            <thead>
+            <thead className="bg-surface-subtle border-b border-border text-[11px] font-medium text-text-muted uppercase tracking-wider">
               <tr>
-                {['Mã GD', 'Loại giao dịch', 'Số tiền', 'Người thực hiện', 'Ngân hàng', 'Thời gian', 'Trạng thái', ''].map((label, index) => (
-                  <th key={label} scope="col" className={'py-3 ' + (index === 2 ? 'text-right' : '')}>
-                    {label || <span className="sr-only">Thao tác</span>}
+                {['Mã GD', 'Loại giao dịch', 'Số tiền', 'Người thực hiện', 'Ngân hàng', 'Thời gian', 'Trạng thái', 'Thao tác'].map((label, index) => (
+                  <th key={label} scope="col" className={'py-3 whitespace-nowrap ' + (index === 2 || index === 7 ? 'text-right' : '')}>
+                    {label}
                   </th>
                 ))}
               </tr>
@@ -352,7 +479,7 @@ export const TransactionsPage: React.FC = () => {
                   <tr key={tx.maGiaoDich} role="row" className="group hover:bg-surface-subtle">
                     <TableCell label="Mã GD">
                       <div className="flex items-center gap-1">
-                        <code className="truncate text-[13px] text-text-muted" title={tx.maGiaoDich}>{tx.maGiaoDich}</code>
+                        <code className="whitespace-nowrap text-[12.5px] font-mono text-text-muted" title={tx.maGiaoDich}>{tx.maGiaoDich}</code>
                         <button type="button" aria-label={'Sao chép mã ' + tx.maGiaoDich}
                           className="grid size-6 shrink-0 place-items-center rounded text-text-muted hover:bg-surface-muted focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                           onClick={() => {
@@ -405,6 +532,7 @@ export const TransactionsPage: React.FC = () => {
               )}
             </tbody>
           </table>
+          </div>
           {totalPages > 1 && (
             <div className="p-4 border-t border-border flex items-center justify-between text-xs">
               <button
@@ -691,7 +819,7 @@ export const TransactionsPage: React.FC = () => {
             {/* Ô nhập mã tham chiếu ngân hàng */}
             <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Mã tham chiếu ngân hàng (Mã FT / SePay Ref):
+                Mã tham chiếu ngân hàng (Mã giao dịch ngân hàng):
               </label>
               <input
                 type="text"
@@ -754,7 +882,7 @@ export const TransactionsPage: React.FC = () => {
           placeholder="Nhập lý do từ chối (VD: Tên chủ tài khoản không khớp CCCD...)"
           value={rejectReason}
           onChange={(e) => setRejectReason(e.target.value)}
-          className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text placeholder:text-text-subtle focus:outline-none focus:border-danger-text"
+          className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-danger-text"
         />
       </Modal>
     </div>

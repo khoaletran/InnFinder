@@ -33,6 +33,15 @@ public class TransactionController {
         return ApiResponse.ok(response, "Lấy lịch sử giao dịch thành công");
     }
 
+    @GetMapping("/api/transactions/my-history/paged")
+    @Operation(summary = "Xem lịch sử giao dịch có phân trang (mới nhất trước)")
+    public ApiResponse<org.springframework.data.domain.Slice<TransactionResponse>> layLichSuGiaoDichPaged(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "15") int size) {
+        String username = getCurrentUsername();
+        return ApiResponse.ok(transactionService.layLichSuGiaoDichPaged(username, page, size), "Lấy lịch sử giao dịch thành công");
+    }
+
     @GetMapping("/api/landlord/wallet")
     @Operation(summary = "Lấy thông tin ví của chủ trọ (Số dư, điểm uy tín, danh sách ngân hàng)")
     public ApiResponse<LandlordWalletResponse> getLandlordWallet() {

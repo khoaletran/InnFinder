@@ -1,102 +1,128 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useIsFetching } from '@tanstack/react-query';
-import { useLocation } from 'react-router-dom';
 import { MapJourneyLoader } from './MapJourneyLoader';
 
 interface RouteLoadingOverlayProps {
   message?: string;
 }
 
-const ROUTE_SETTLE_GRACE_MS = 120;
-const SAFETY_READY_TIMEOUT_MS = 10000;
-const FADE_OUT_MS = 220;
+const PROGRESS_DELAY_MS = 250;
+const COLD_START_DELAY_MS = 1500;
+const COMPLETE_FADE_MS = 220;
 
-const RouteLoadingSession: React.FC<{ message?: string }> = ({ message }) => {
-  const isFetching = useIsFetching();
-  const [visible, setVisible] = useState(true);
-  const [gracePassed, setGracePassed] = useState(false);
-  const [forcedReady, setForcedReady] = useState(false);
-  const [isFadingOut, setIsFadingOut] = useState(false);
+const BACKGROUND_QUERY_ROOTS = new Set(['notifications', 'chat', 'landlord-notifications']);
+
+let initialAppBootSettled = false;
+
+export const RouteLoadingOverlay: React.FC<RouteLoadingOverlayProps> = ({ message }) => {
+  const activeFetches = useIsFetching({
+    predicate: (query) => {
+      if (query.state.fetchStatus !== 'fetching') return false;
+      const rootKey = String(query.queryKey[0] ?? '');
+      const secondKey = String(query.queryKey[1] ?? '');
+      if (BACKGROUND_QUERY_ROOTS.has(rootKey)) return false;
+      if (secondKey === 'notifications-feed' || secondKey === 'unread-count') return false;
+      return true;
+    },
+  });
+
+  const isFetching = activeFetches > 0;
+  const [barVisible, setBarVisible] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [showColdStart, setShowColdStart] = useState(false);
+
+  const delayTimerRef = useRef<number | null>(null);
+  const trickleTimerRef = useRef<number | null>(null);
   const fadeTimerRef = useRef<number | null>(null);
+  const coldStartTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const graceTimer = window.setTimeout(() => {
-      setGracePassed(true);
-    }, ROUTE_SETTLE_GRACE_MS);
-
-    const safetyTimer = window.setTimeout(() => {
-      setForcedReady(true);
-    }, SAFETY_READY_TIMEOUT_MS);
-
-    return () => {
-      window.clearTimeout(graceTimer);
-      window.clearTimeout(safetyTimer);
+    const clearTimers = () => {
+      if (delayTimerRef.current !== null) {
+        window.clearTimeout(delayTimerRef.current);
+        delayTimerRef.current = null;
+      }
+      if (trickleTimerRef.current !== null) {
+        window.clearInterval(trickleTimerRef.current);
+        trickleTimerRef.current = null;
+      }
       if (fadeTimerRef.current !== null) {
         window.clearTimeout(fadeTimerRef.current);
+        fadeTimerRef.current = null;
+      }
+      if (coldStartTimerRef.current !== null) {
+        window.clearTimeout(coldStartTimerRef.current);
+        coldStartTimerRef.current = null;
       }
     };
-  }, []);
 
-  const isDataReady = forcedReady || (gracePassed && isFetching === 0);
+    clearTimers();
 
-  const handleComplete = useCallback(() => {
-    setIsFadingOut(true);
-    fadeTimerRef.current = window.setTimeout(() => {
-      setVisible(false);
-      setIsFadingOut(false);
-    }, FADE_OUT_MS);
-  }, []);
+    if (isFetching) {
+      delayTimerRef.current = window.setTimeout(() => {
+        setBarVisible(true);
+        setProgress(28);
+        trickleTimerRef.current = window.setInterval(() => {
+          setProgress((prev) => (prev >= 86 ? prev : prev + Math.max(2, (88 - prev) * 0.18)));
+        }, 280);
+      }, PROGRESS_DELAY_MS);
 
-  if (!visible) return null;
+      if (!initialAppBootSettled) {
+        coldStartTimerRef.current = window.setTimeout(() => {
+          if (!initialAppBootSettled) {
+            setShowColdStart(true);
+          }
+        }, COLD_START_DELAY_MS);
+      }
+    } else {
+      initialAppBootSettled = true;
+      setShowColdStart(false);
+      setBarVisible((wasVisible) => {
+        if (!wasVisible) return false;
+        setProgress(100);
+        fadeTimerRef.current = window.setTimeout(() => {
+          setBarVisible(false);
+          setProgress(0);
+        }, COMPLETE_FADE_MS);
+        return true;
+      });
+    }
+
+    return clearTimers;
+  }, [isFetching]);
 
   return (
-    <div
-      className={`absolute inset-0 z-30 bg-bg/65 backdrop-blur-sm flex items-start justify-center pt-12 sm:pt-20 transition-opacity duration-150 ${
-        isFadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
-      }`}
-    >
-      <div className="sticky top-24 w-full flex justify-center">
-        <MapJourneyLoader
-          isDataReady={isDataReady}
-          onComplete={handleComplete}
-          message={message}
-        />
-      </div>
-    </div>
-  );
-};
+    <>
+      {barVisible && (
+        <div
+          aria-hidden="true"
+          className="fixed top-0 inset-x-0 z-[70] h-[2.5px] pointer-events-none bg-transparent"
+        >
+          <div
+            className="h-full bg-accent shadow-[0_0_8px_rgba(13,148,136,0.45)] transition-[width,opacity] duration-200 ease-out"
+            style={{
+              width: `${Math.min(100, Math.max(0, progress))}%`,
+              opacity: progress >= 100 ? 0 : 1,
+            }}
+          />
+        </div>
+      )}
 
-const HEAVY_ROUTE_MESSAGES: Array<{ match: (path: string) => boolean; message: string }> = [
-  // Admin Console — các trang tổng hợp đa bảng / sổ cái / dữ liệu lớn
-  { match: (p) => p === '/admin/dashboard', message: 'Đang tải tổng quan quản trị & ngân khố...' },
-  { match: (p) => p === '/admin/statistics', message: 'Đang tổng hợp dữ liệu thống kê sàn...' },
-  { match: (p) => p === '/admin/posts', message: 'Đang tải danh sách bài đăng phòng trọ...' },
-  { match: (p) => p.startsWith('/admin/users'), message: 'Đang tải dữ liệu người dùng & hồ sơ...' },
-  { match: (p) => p === '/admin/transactions', message: 'Đang tải sổ cái giao dịch & ngân khố...' },
-
-  // Landlord Portal — các trang tổng hợp nhiều nguồn / biểu đồ phân tích
-  { match: (p) => p === '/landlord/dashboard', message: 'Đang tải bảng điều khiển chủ trọ...' },
-  { match: (p) => p === '/landlord/statistics', message: 'Đang phân tích hiệu quả & dòng tiền...' },
-
-  // Customer Portal — các trang bản đồ nặng hoặc đọc RTDB
-  { match: (p) => p === '/search/map', message: 'Đang tải bản đồ & vị trí phòng trọ...' },
-  { match: (p) => p.startsWith('/roommates'), message: 'Đang tải dữ liệu ở ghép...' },
-];
-
-function resolveHeavyRouteMessage(pathname: string): string | null {
-  const found = HEAVY_ROUTE_MESSAGES.find((entry) => entry.match(pathname));
-  return found ? found.message : null;
-}
-
-export const RouteLoadingOverlay: React.FC<RouteLoadingOverlayProps> = ({
-  message,
-}) => {
-  const location = useLocation();
-  const routeMessage = resolveHeavyRouteMessage(location.pathname);
-  return (
-    <RouteLoadingSession
-      key={location.pathname}
-      message={message ?? routeMessage ?? 'Đang tải dữ liệu trang...'}
-    />
+      {showColdStart && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-0 z-[65] bg-bg/70 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="rounded-2xl bg-white/95 border border-slate-200 shadow-xl px-5 py-4">
+            <MapJourneyLoader
+              compact
+              isDataReady={!isFetching}
+              message={message ?? 'Đang kết nối máy chủ InnFinder…'}
+            />
+          </div>
+        </div>
+      )}
+    </>
   );
 };

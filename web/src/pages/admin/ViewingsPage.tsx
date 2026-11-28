@@ -1,45 +1,69 @@
-import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useEffect, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Card, Chip, Spinner } from '@heroui/react';
-import { Eye, Clock, MapPin, CalendarCheck, Search } from 'lucide-react';
+import { Eye, Clock, MapPin, CalendarCheck, Search, CheckCircle2, ShieldCheck, XCircle } from 'lucide-react';
+import { toast } from 'sonner';
 import { adminService } from '@/services/admin.service';
 import { Modal } from '@/components/common/Modal';
+import { StatusTabBar } from '@/components/common/StatusTabBar';
 import { formatVND, formatDateTime } from '@/utils/formatters';
 import type { AdminAppointmentItem } from '@/types/admin.types';
 import type { TrangThaiDatLich } from '@/types/booking.types';
-
-const FILTER_TABS: Array<{ key: 'ALL' | TrangThaiDatLich; label: string }> = [
-  { key: 'ALL', label: 'Tất cả lịch xem' },
-  { key: 'CHO_XAC_NHAN', label: 'Chờ chủ xác nhận' },
-  { key: 'XAC_NHAN', label: 'Đã xác nhận hẹn' },
-  { key: 'HOAN_THANH', label: 'Đã hoàn tất thuê' },
-  { key: 'HUY', label: 'Đã hủy' },
-];
 
 export const ViewingsPage: React.FC = () => {
   const [selectedViewing, setSelectedViewing] = useState<AdminAppointmentItem | null>(null);
   const [statusFilter, setStatusFilter] = useState<'ALL' | TrangThaiDatLich>('ALL');
   const [searchInput, setSearchInput] = useState('');
   const [submittedKeyword, setSubmittedKeyword] = useState('');
-
-  const hasSearchQuery = submittedKeyword.trim().length > 0;
+  const [page, setPage] = useState(0);
 
   const {
-    data: appointments = [],
+    data: appointmentsPage,
     isLoading,
   } = useQuery({
-    queryKey: ['admin', 'monitored-viewings', submittedKeyword],
-    queryFn: () => adminService.getMonitoredViewings(submittedKeyword),
-    enabled: hasSearchQuery,
+    queryKey: ['admin', 'monitored-viewings-paged', submittedKeyword, statusFilter, page],
+    queryFn: () =>
+      adminService.getMonitoredViewingsPaged({
+        keyword: submittedKeyword,
+        trangThai: statusFilter === 'ALL' ? undefined : statusFilter,
+        page,
+        size: 20,
+      }),
+    placeholderData: keepPreviousData,
   });
+
+  const appointments = appointmentsPage?.content ?? [];
+  const totalPages = Math.max(1, appointmentsPage?.totalPages ?? 1);
+  const totalElements = appointmentsPage?.totalElements ?? 0;
+
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed.length > 0 && trimmed.length < 3) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (trimmed !== submittedKeyword) {
+        setPage(0);
+        setSubmittedKeyword(trimmed);
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [searchInput, submittedKeyword]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmittedKeyword(searchInput.trim());
+    const trimmed = searchInput.trim();
+    if (trimmed.length > 0 && trimmed.length < 3) {
+      toast.info('Vui lòng nhập ít nhất 3 ký tự để tìm kiếm');
+      return;
+    }
+    setPage(0);
+    setSubmittedKeyword(trimmed);
   };
 
   const handleClearSearch = () => {
     setSearchInput('');
+    setPage(0);
     setSubmittedKeyword('');
   };
 
@@ -52,25 +76,25 @@ export const ViewingsPage: React.FC = () => {
     switch (status) {
       case 'CHO_XAC_NHAN':
         return (
-          <Chip size="sm" variant="soft" color="warning" className="font-bold">
+          <Chip size="sm" variant="soft" color="warning" className="font-bold whitespace-nowrap">
             Chờ xác nhận
           </Chip>
         );
       case 'XAC_NHAN':
         return (
-          <Chip size="sm" variant="soft" color="accent" className="font-bold">
+          <Chip size="sm" variant="soft" color="accent" className="font-bold whitespace-nowrap">
             Đã xác nhận hẹn
           </Chip>
         );
       case 'HOAN_THANH':
         return (
-          <Chip size="sm" variant="soft" color="success" className="font-bold">
-            Hoàn tất xem & thuê
+          <Chip size="sm" variant="soft" color="success" className="font-bold whitespace-nowrap">
+            Hoàn tất xem &amp; thuê
           </Chip>
         );
       case 'HUY':
         return (
-          <Chip size="sm" variant="soft" color="danger" className="font-bold">
+          <Chip size="sm" variant="soft" color="danger" className="font-bold whitespace-nowrap">
             Đã hủy
           </Chip>
         );
@@ -78,81 +102,72 @@ export const ViewingsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Search & Filter */}
+    <div className="space-y-4">
+      <StatusTabBar
+        ariaLabel="Lọc lịch xem phòng theo trạng thái"
+        activeKey={statusFilter}
+        onChange={(next) => {
+          setPage(0);
+          setStatusFilter(next);
+        }}
+        tabs={[
+          { key: 'ALL', label: 'Tất cả', count: statusFilter === 'ALL' ? totalElements : undefined, icon: CalendarCheck },
+          { key: 'CHO_XAC_NHAN', label: 'Chờ xác nhận', count: statusFilter === 'CHO_XAC_NHAN' ? totalElements : undefined, icon: Clock },
+          { key: 'XAC_NHAN', label: 'Đã xác nhận', count: statusFilter === 'XAC_NHAN' ? totalElements : undefined, icon: CheckCircle2 },
+          { key: 'HOAN_THANH', label: 'Đã thuê', count: statusFilter === 'HOAN_THANH' ? totalElements : undefined, icon: ShieldCheck },
+          { key: 'HUY', label: 'Đã hủy', count: statusFilter === 'HUY' ? totalElements : undefined, icon: XCircle },
+        ]}
+      />
+
+      {/* Main Table Card */}
       <Card className="bg-surface rounded-xl border border-border overflow-hidden p-0">
-        <Card.Header className="p-4 border-b border-border flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <form onSubmit={handleSearch} className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-            <div className="relative flex-1 sm:flex-none sm:w-[420px] min-w-[240px]">
+        <Card.Header className="p-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <form onSubmit={handleSearch} className="flex flex-wrap items-center gap-2 w-full sm:max-w-lg">
+            <div className="relative flex-1 min-w-[220px]">
               <Search className="w-4 h-4 text-text-subtle absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Nhập mã hẹn, mã phòng, mã người thuê, mã chủ trọ hoặc SĐT 2 bên..."
+                placeholder="Nhập mã hẹn, mã phòng, mã người dùng hoặc SĐT (tối thiểu 3 ký tự)…"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface-subtle border border-border text-xs text-text placeholder:text-text-subtle focus:outline-none focus:bg-surface focus:border-accent"
+                className="w-full pl-9 pr-3 py-2 rounded-lg bg-surface-subtle border border-border text-xs text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-surface focus:border-accent"
               />
+              {searchInput.trim().length > 0 && searchInput.trim().length < 3 && (
+                <p className="mt-1 text-[11px] text-amber-600">Nhập ít nhất 3 ký tự để tìm kiếm</p>
+              )}
             </div>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-medium transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
             >
               Tìm kiếm
             </button>
-            {(searchInput || hasSearchQuery) && (
+            {(searchInput || submittedKeyword.trim().length > 0) && (
               <button
                 type="button"
                 onClick={handleClearSearch}
-                className="px-3 py-2 rounded-lg border border-border bg-surface text-xs font-medium text-text-secondary hover:bg-surface-subtle transition-colors cursor-pointer"
+                className="px-3 py-2 rounded-lg border border-border bg-surface text-xs font-medium text-text-secondary hover:bg-surface-subtle transition-colors cursor-pointer shrink-0"
               >
                 Xóa
               </button>
             )}
           </form>
-
-          {hasSearchQuery && (
-            <div className="flex flex-wrap gap-1.5">
-              {FILTER_TABS.map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setStatusFilter(tab.key)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    statusFilter === tab.key
-                      ? 'bg-accent text-white'
-                      : 'bg-surface-subtle text-text-secondary hover:bg-surface-muted border border-border'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          )}
+          <span className="text-xs text-text-muted shrink-0 tabular-nums">
+            Hiển thị <strong className="text-text">{filtered.length}</strong> / {totalElements} lịch xem
+          </span>
         </Card.Header>
-
         <Card.Content className="p-0 overflow-x-auto">
-          {!hasSearchQuery ? (
-            <div className="py-16 px-4 text-center">
-              <Search className="w-9 h-9 mx-auto mb-3 text-slate-300" />
-              <p className="text-sm font-semibold text-slate-800">
-                Nhập mã hoặc SĐT để tra cứu lịch xem phòng
-              </p>
-              <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                Hệ thống bảo mật thông tin lịch hẹn — chỉ hiển thị kết quả khi nhập đúng mã hẹn, mã phòng, mã người thuê, mã chủ trọ hoặc số điện thoại của 2 bên.
-              </p>
-            </div>
-          ) : (
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              <thead className="bg-surface-subtle border-b border-border text-[11px] font-medium text-text-muted uppercase tracking-wider">
                 <tr>
-                  <th className="py-3 px-4">Mã lịch hẹn</th>
-                  <th className="py-3 px-4">Phòng trọ</th>
-                  <th className="py-3 px-4">Khách thuê</th>
-                  <th className="py-3 px-4">Chủ trọ</th>
-                  <th className="py-3 px-4">Thời gian hẹn</th>
-                  <th className="py-3 px-4">Cọc giữ chân</th>
-                  <th className="py-3 px-4">Trạng thái</th>
-                  <th className="py-3 px-4 text-right">Chi tiết</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Mã lịch hẹn</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Phòng trọ</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Khách thuê</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Chủ trọ</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Thời gian hẹn</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Cọc giữ chân</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Trạng thái</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Chi tiết</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -160,7 +175,7 @@ export const ViewingsPage: React.FC = () => {
                   <tr>
                     <td colSpan={8} className="py-12 text-center text-slate-400">
                       <Spinner size="md" className="mx-auto mb-2" />
-                      <div className="mt-2">Đang tra cứu lịch hẹn xem phòng...</div>
+                      <div className="mt-2">Đang tra cứu lịch hẹn xem phòng…</div>
                     </td>
                   </tr>
                 ) : filtered.length > 0 ? (
@@ -216,15 +231,40 @@ export const ViewingsPage: React.FC = () => {
                   <tr>
                     <td colSpan={8} className="py-12 text-center text-slate-400">
                       <CalendarCheck className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                      Không tìm thấy phiếu đặt lịch nào khớp với "{submittedKeyword}".
+                      {submittedKeyword
+                        ? `Không tìm thấy phiếu đặt lịch nào khớp với "${submittedKeyword}".`
+                        : 'Chưa có phiếu đặt lịch nào.'}
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
-          )}
         </Card.Content>
       </Card>
+
+      <div className="flex items-center justify-between px-4 py-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-700">
+        <span>
+          Trang <strong>{page + 1}</strong> / {totalPages} · Tổng {totalElements} lịch xem (20 dòng/trang)
+        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={page <= 0}
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 cursor-pointer font-semibold"
+          >
+            Trước
+          </button>
+          <button
+            type="button"
+            disabled={page + 1 >= totalPages}
+            onClick={() => setPage((p) => p + 1)}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 cursor-pointer font-semibold"
+          >
+            Sau
+          </button>
+        </div>
+      </div>
 
       {/* MODAL CHI TIẾT LỊCH XEM */}
       <Modal
@@ -277,8 +317,8 @@ export const ViewingsPage: React.FC = () => {
                 <div className="text-slate-500">{selectedViewing.sdtKhachHang}</div>
               </div>
 
-              <div className="p-3 bg-indigo-50/50 border border-indigo-100 rounded-xl">
-                <span className="text-[10px] text-indigo-600 font-bold block mb-1">
+              <div className="p-3 bg-blue-50/50 border border-blue-100 rounded-xl">
+                <span className="text-[10px] text-blue-600 font-bold block mb-1">
                   Chủ trọ dẫn xem
                 </span>
                 <div className="font-bold text-slate-900">{selectedViewing.tenChuTro}</div>

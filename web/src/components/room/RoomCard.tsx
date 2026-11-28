@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Card } from '@heroui/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Calendar, Heart, MapPin, ShieldCheck, Users } from 'lucide-react';
@@ -14,6 +14,7 @@ import {
   formatVNDShort,
   formatWaterPrice,
 } from '@/utils/formatters';
+import { navigateWithViewTransition } from '@/utils/viewTransition';
 
 const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
 
@@ -51,7 +52,9 @@ export const RoomCard: React.FC<RoomCardProps> = ({
 }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const [nowMs] = useState(() => Date.now());
+  const [heartTick, setHeartTick] = useState(0);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const { isFavorite, toggleFavorite } = useFavoriteStore();
   const favorited = isFavorite(room.maPhongTro);
@@ -79,9 +82,12 @@ export const RoomCard: React.FC<RoomCardProps> = ({
     room.tieuDe ||
     `${room.tenLoaiPhong || 'Phòng trọ tiện nghi'} - ${room.diaChi.split(',')[0] || ''}`;
 
+  const detailUrl = `/room/${room.maPhongTro}`;
+
   const handleFavoriteClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    setHeartTick((t) => t + 1);
     if (showRemoveFavoriteButton && onRemoveFavorite) {
       onRemoveFavorite(room.maPhongTro);
       toast.success('Đã bỏ lưu phòng khỏi danh sách yêu thích');
@@ -96,39 +102,43 @@ export const RoomCard: React.FC<RoomCardProps> = ({
     }
   };
 
-  const handleCardClick = () => {
-    if (onSelect) {
-      onSelect(room);
+  const openRoomDetail = (e?: React.MouseEvent) => {
+    onSelect?.(room);
+    if (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
     }
-    navigate(`/room/${room.maPhongTro}`);
+    navigateWithViewTransition(navigate, detailUrl, undefined, imgRef.current);
   };
 
   const activeRingClass =
     isHighlighted || isSelected
-      ? 'border-teal-600 ring-2 ring-teal-500/30 bg-teal-50/20'
-      : 'border-slate-200 hover:border-slate-300';
+      ? 'border-accent ring-2 ring-accent/25 bg-accent-soft/20'
+      : 'border-border hover:border-border-strong hover:shadow-[var(--shadow-card-hover)]';
 
   if (layout === 'horizontal') {
     return (
       <Card
-        onClick={handleCardClick}
+        onClick={() => openRoomDetail()}
         onMouseEnter={() => {
           onHoverChange?.(room.maPhongTro);
           prefetchRoomDetail();
         }}
         onFocus={prefetchRoomDetail}
         onMouseLeave={() => onHoverChange?.(null)}
-        className={`group bg-white rounded-2xl border shadow-xs transition-all duration-200 cursor-pointer overflow-hidden flex flex-col sm:flex-row p-4 gap-4 ${activeRingClass}`}
+        className={`group bg-surface rounded-[var(--radius-card)] border shadow-[var(--shadow-card)] transition-[background-color,border-color,box-shadow] duration-[var(--dur-fast)] cursor-pointer overflow-hidden flex flex-col sm:flex-row p-4 gap-4 ${activeRingClass}`}
       >
-        <div className="relative w-full sm:w-52 h-44 sm:h-40 rounded-xl overflow-hidden bg-slate-100 shrink-0">
+        <div className="relative w-full sm:w-52 h-44 sm:h-40 rounded-[var(--radius-control)] overflow-hidden bg-surface-muted shrink-0">
           <img
+            ref={imgRef}
             src={primaryImage}
             alt={roomTitle}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            className="w-full h-full object-cover"
             loading="lazy"
           />
           {isNewRoom && (
-            <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-teal-600 text-white text-xs font-semibold shadow-xs">
+            <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-[var(--radius-badge)] bg-accent text-white text-xs font-semibold shadow-xs">
               Mới
             </span>
           )}
@@ -136,12 +146,14 @@ export const RoomCard: React.FC<RoomCardProps> = ({
           <button
             type="button"
             onClick={handleFavoriteClick}
-            className="absolute top-2.5 right-2.5 w-9 h-9 rounded-full bg-white/95 flex items-center justify-center shadow-xs hover:scale-105 transition-transform cursor-pointer"
+            className="absolute top-2.5 right-2.5 w-9 h-9 rounded-full bg-surface/95 flex items-center justify-center shadow-xs hover:bg-surface active:scale-95 transition-[background-color,transform] duration-[var(--dur-instant)] cursor-pointer"
             title={favorited ? 'Bỏ yêu thích' : 'Yêu thích'}
+            aria-label={favorited ? 'Bỏ yêu thích' : 'Yêu thích'}
           >
             <Heart
-              className={`w-4 h-4 ${
-                favorited ? 'fill-red-500 text-red-500' : 'text-slate-700'
+              key={heartTick}
+              className={`w-4 h-4 ${heartTick > 0 ? 'animate-heart-pop' : ''} ${
+                favorited ? 'fill-danger-text text-danger-text' : 'text-text-secondary'
               }`}
             />
           </button>
@@ -150,29 +162,30 @@ export const RoomCard: React.FC<RoomCardProps> = ({
         <Card.Content className="flex-1 flex flex-col justify-between p-0 min-w-0">
           <div className="space-y-1.5">
             <div className="flex items-start justify-between gap-2">
-              <h3 className="font-bold text-slate-900 text-base line-clamp-1 group-hover:text-teal-700 transition-colors">
+              <h3 className="font-bold text-text text-base line-clamp-1 group-hover:text-accent transition-colors">
                 {roomTitle}
               </h3>
-              <span className="text-xs font-semibold text-slate-600 shrink-0">
+              <span className="text-xs font-semibold text-text-muted shrink-0 tabular-nums">
                 {room.dienTich} m²
               </span>
             </div>
 
-            <div className="text-lg font-extrabold text-teal-700 tracking-tight">
+            <div className="text-lg font-extrabold text-accent tracking-tight tabular-nums">
               {formatPrice(room.giaThue)}
             </div>
 
-            <p className="text-xs text-slate-600 font-medium truncate">
-              Điện: {formatElectricityPrice(room.giaDien)} · Nước: {formatWaterPrice(room.giaNuoc)}
-            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-text-secondary font-medium">
+              <span>Điện {formatElectricityPrice(room.giaDien)}</span>
+              <span>Nước {formatWaterPrice(room.giaNuoc)}</span>
+            </div>
 
-            <div className="flex items-center justify-between gap-2 text-sm text-slate-600">
+            <div className="flex items-center justify-between gap-2 text-sm text-text-secondary">
               <div className="flex items-center gap-1.5 min-w-0">
-                <MapPin className="w-4 h-4 text-slate-500 shrink-0" />
+                <MapPin className="w-4 h-4 text-text-muted shrink-0" />
                 <span className="truncate">{room.diaChi}</span>
               </div>
               {distanceInKm !== undefined && distanceInKm !== null && (
-                <span className="shrink-0 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-full">
+                <span className="shrink-0 text-xs font-semibold text-accent bg-accent-soft border border-accent-border px-2 py-0.5 rounded-[var(--radius-badge)] tabular-nums">
                   {distanceInKm < 1
                     ? `${Math.round(distanceInKm * 1000)} m`
                     : `${distanceInKm.toFixed(1)} km`}
@@ -181,21 +194,32 @@ export const RoomCard: React.FC<RoomCardProps> = ({
             </div>
 
             {room.dsTienIch && room.dsTienIch.length > 0 && (
-              <p className="text-xs text-slate-600 line-clamp-1 pt-0.5">
-                {room.dsTienIch.slice(0, 3).join(' · ')}
-                {room.dsTienIch.length > 3 && ` · +${room.dsTienIch.length - 3}`}
-              </p>
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {room.dsTienIch.slice(0, 3).map((amenity) => (
+                  <span
+                    key={amenity}
+                    className="rounded-[var(--radius-badge)] bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-text-secondary"
+                  >
+                    {amenity}
+                  </span>
+                ))}
+                {room.dsTienIch.length > 3 && (
+                  <span className="text-[11px] font-medium text-text-muted">
+                    +{room.dsTienIch.length - 3}
+                  </span>
+                )}
+              </div>
             )}
           </div>
 
-          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
-            <span className="text-slate-600 font-medium">
+          <div className="mt-3 pt-2.5 border-t border-border flex items-center justify-between text-xs">
+            <span className="text-text-muted font-medium">
               {room.tenLoaiPhong || 'Phòng trọ'}
             </span>
             <Link
-              to={`/room/${room.maPhongTro}`}
-              className="text-sm font-semibold text-teal-700 hover:text-teal-800 flex items-center gap-1"
-              onClick={(e) => e.stopPropagation()}
+              to={detailUrl}
+              onClick={openRoomDetail}
+              className="text-sm font-semibold text-accent hover:text-accent-hover flex items-center gap-1"
             >
               Xem chi tiết <ArrowRight className="w-4 h-4" />
             </Link>
@@ -206,31 +230,66 @@ export const RoomCard: React.FC<RoomCardProps> = ({
   }
 
   if (homeCompact) {
-    const details = '/room/' + room.maPhongTro;
     const booking = '/appointments/schedule/' + room.maPhongTro;
     return (
       <article
         onMouseEnter={prefetchRoomDetail}
         onFocus={prefetchRoomDetail}
-        className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs"
+        className="flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-[var(--shadow-card)] hover:border-border-strong hover:shadow-[var(--shadow-card-hover)] transition-[border-color,box-shadow] duration-[var(--dur-fast)]"
       >
-        <div className="relative aspect-square bg-slate-100">
-          <Link to={details} className="block h-full"><img src={primaryImage} alt={roomTitle} loading="lazy" className="h-full w-full object-cover" /></Link>
-          <button type="button" onClick={handleFavoriteClick} aria-label={favorited ? 'Bỏ yêu thích' : 'Yêu thích'} aria-pressed={favorited} className="absolute right-2 top-2 grid size-9 place-items-center rounded-full bg-white text-slate-700">
-            <Heart aria-hidden="true" className={favorited ? 'size-4 fill-red-600 text-red-600' : 'size-4'} />
+        <div className="relative aspect-square bg-surface-muted">
+          <Link to={detailUrl} onClick={openRoomDetail} className="block h-full">
+            <img ref={imgRef} src={primaryImage} alt={roomTitle} loading="lazy" className="h-full w-full object-cover" />
+          </Link>
+          <button
+            type="button"
+            onClick={handleFavoriteClick}
+            aria-label={favorited ? 'Bỏ yêu thích' : 'Yêu thích'}
+            aria-pressed={favorited}
+            className="absolute right-2 top-2 grid size-9 place-items-center rounded-full bg-surface/95 text-text-secondary shadow-xs cursor-pointer"
+          >
+            <Heart
+              key={heartTick}
+              aria-hidden="true"
+              className={`${heartTick > 0 ? 'animate-heart-pop' : ''} ${
+                favorited ? 'size-4 fill-danger-text text-danger-text' : 'size-4'
+              }`}
+            />
           </button>
-          {(room.thoiGianDang || !!room.hinhAnh?.length) && <span className="absolute bottom-2 left-2 rounded bg-slate-950/80 px-1.5 py-0.5 text-xs text-white">{[room.thoiGianDang && formatRelativeTime(room.thoiGianDang), room.hinhAnh?.length && room.hinhAnh.length + ' ảnh'].filter(Boolean).join(' · ')}</span>}
+          {(room.thoiGianDang || !!room.hinhAnh?.length) && (
+            <span className="absolute bottom-2 left-2 rounded-[var(--radius-badge)] bg-sidebar-bg/85 px-2 py-0.5 text-xs text-white tabular-nums">
+              {[room.thoiGianDang && formatRelativeTime(room.thoiGianDang), room.hinhAnh?.length && room.hinhAnh.length + ' ảnh']
+                .filter(Boolean)
+                .join(' • ')}
+            </span>
+          )}
         </div>
-        <div className="flex flex-1 flex-col gap-1.5 p-2.5">
-          <Link to={details} className="line-clamp-2 min-h-10 text-sm font-semibold text-slate-900 hover:text-teal-800">{roomTitle}</Link>
-          <p className="text-sm font-bold text-orange-800">{formatPrice(room.giaThue)}</p>
-          <p className="truncate text-[11px] font-medium text-slate-600">
-            Điện: {formatElectricityPrice(room.giaDien)} · Nước: {formatWaterPrice(room.giaNuoc)}
+        <div className="flex flex-1 flex-col gap-1.5 p-3">
+          <Link to={detailUrl} onClick={openRoomDetail} className="line-clamp-2 min-h-10 text-sm font-semibold text-text hover:text-accent">
+            {roomTitle}
+          </Link>
+          <p className="text-sm font-bold text-accent tabular-nums">{formatPrice(room.giaThue)}</p>
+          <div className="flex flex-wrap gap-x-2.5 text-[11px] font-medium text-text-muted">
+            <span>Điện {formatElectricityPrice(room.giaDien)}</span>
+            <span>Nước {formatWaterPrice(room.giaNuoc)}</span>
+          </div>
+          <p className="truncate text-xs text-text-secondary" title={room.diaChi}>
+            {room.dienTich} m² — {room.tenLoaiPhong || 'Phòng trọ'} — {room.diaChi}
           </p>
-          <p className="truncate text-xs text-slate-600" title={room.diaChi}>{room.dienTich} m² · {room.tenLoaiPhong || 'Phòng trọ'} · {room.diaChi}</p>
-          <span className="flex items-center gap-1 text-xs font-semibold text-teal-800"><ShieldCheck aria-hidden="true" className="size-3.5" /> Đã kiểm duyệt</span>
-          {typeof room.diemUyTinChuTro === 'number' && <span className="text-xs text-slate-700">Uy tín {room.diemUyTinChuTro}/100</span>}
-          <Link to={isAuthenticated ? booking : '/login?returnUrl=' + encodeURIComponent(booking)} className="mt-auto flex min-h-8 items-center justify-center gap-1 rounded-lg bg-teal-50 px-1 text-center text-xs font-semibold text-teal-800 hover:bg-teal-100"><Calendar aria-hidden="true" className="size-3.5" /> Đặt lịch xem</Link>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="flex items-center gap-1 font-semibold text-accent">
+              <ShieldCheck aria-hidden="true" className="size-3.5" /> Đã kiểm duyệt
+            </span>
+            {typeof room.diemUyTinChuTro === 'number' && (
+              <span className="text-highlight font-semibold tabular-nums">Uy tín {room.diemUyTinChuTro}/100</span>
+            )}
+          </div>
+          <Link
+            to={isAuthenticated ? booking : '/login?returnUrl=' + encodeURIComponent(booking)}
+            className="mt-auto flex min-h-9 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-accent-soft px-2 text-center text-xs font-semibold text-accent hover:bg-accent hover:text-white transition-colors"
+          >
+            <Calendar aria-hidden="true" className="size-3.5" /> Đặt lịch xem
+          </Link>
         </div>
       </article>
     );
@@ -238,26 +297,27 @@ export const RoomCard: React.FC<RoomCardProps> = ({
 
   return (
     <Card
-      onClick={handleCardClick}
+      onClick={() => openRoomDetail()}
       onMouseEnter={() => {
         onHoverChange?.(room.maPhongTro);
         prefetchRoomDetail();
       }}
       onFocus={prefetchRoomDetail}
       onMouseLeave={() => onHoverChange?.(null)}
-      className={`group bg-white rounded-2xl border shadow-xs overflow-hidden transition-all duration-200 flex flex-col justify-between p-0 cursor-pointer ${activeRingClass}`}
+      className={`group bg-surface rounded-[var(--radius-card)] border shadow-[var(--shadow-card)] overflow-hidden transition-[background-color,border-color,box-shadow] duration-[var(--dur-fast)] flex flex-col justify-between p-0 cursor-pointer ${activeRingClass}`}
     >
       <div>
-        <div className="relative aspect-4/3 w-full bg-slate-100 overflow-hidden">
+        <div className="relative aspect-[16/10] w-full bg-surface-muted overflow-hidden">
           <img
+            ref={imgRef}
             src={primaryImage}
             alt={roomTitle}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            className="w-full h-full object-cover"
             loading="lazy"
           />
 
           {isNewRoom && (
-            <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-teal-600 text-white text-xs font-semibold shadow-xs">
+            <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-[var(--radius-badge)] bg-accent text-white text-[11px] font-semibold shadow-xs">
               Mới
             </span>
           )}
@@ -265,89 +325,95 @@ export const RoomCard: React.FC<RoomCardProps> = ({
           <button
             type="button"
             onClick={handleFavoriteClick}
-            className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/95 flex items-center justify-center shadow-xs hover:scale-105 transition-transform cursor-pointer"
+            className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-surface/95 flex items-center justify-center shadow-xs hover:bg-surface active:scale-95 transition-[background-color,transform] duration-[var(--dur-instant)] cursor-pointer"
             title={favorited ? 'Bỏ yêu thích' : 'Yêu thích'}
+            aria-label={favorited ? 'Bỏ yêu thích' : 'Yêu thích'}
           >
             <Heart
-              className={`w-4 h-4 ${
-                favorited ? 'fill-red-500 text-red-500' : 'text-slate-700'
+              key={heartTick}
+              className={`w-3.5 h-3.5 ${heartTick > 0 ? 'animate-heart-pop' : ''} ${
+                favorited ? 'fill-danger-text text-danger-text' : 'text-text-secondary'
               }`}
             />
           </button>
         </div>
 
-        <Card.Content className="p-4 space-y-2">
+        <Card.Content className="p-3 space-y-1.5">
           <div className="flex items-start justify-between gap-2">
             <Link
-              to={`/room/${room.maPhongTro}`}
-              onClick={(e) => e.stopPropagation()}
-              className="font-bold text-slate-900 text-base line-clamp-1 group-hover:text-teal-700 transition-colors"
+              to={detailUrl}
+              onClick={openRoomDetail}
+              className="font-bold text-text text-sm line-clamp-1 group-hover:text-accent transition-colors"
             >
               {roomTitle}
             </Link>
-            <span className="text-xs font-semibold text-slate-600 shrink-0">
+            <span className="text-[11px] font-semibold text-text-muted shrink-0 tabular-nums">
               {room.dienTich} m²
             </span>
           </div>
 
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-lg font-extrabold text-teal-700 tracking-tight">
+            <span className="text-base font-extrabold text-accent tracking-tight tabular-nums">
               {formatPrice(room.giaThue)}
             </span>
             {distanceInKm !== undefined && distanceInKm !== null ? (
-              <span className="text-xs font-semibold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-full">
+              <span className="text-[11px] font-semibold text-accent bg-accent-soft px-1.5 py-0.5 rounded-[var(--radius-badge)] tabular-nums">
                 {distanceInKm < 1
                   ? `${Math.round(distanceInKm * 1000)} m`
                   : `${distanceInKm.toFixed(1)} km`}
               </span>
             ) : room.soNguoi ? (
-              <span className="text-xs text-slate-600 flex items-center gap-1">
-                <Users className="w-3.5 h-3.5" />
+              <span className="text-[11px] text-text-muted flex items-center gap-1 tabular-nums">
+                <Users className="w-3 h-3" />
                 {room.soNguoi} người
               </span>
             ) : null}
           </div>
 
-          <div className="flex items-center gap-1.5 text-sm text-slate-600">
-            <MapPin className="w-4 h-4 text-slate-500 shrink-0" />
+          <div className="flex items-center gap-1 text-xs text-text-secondary">
+            <MapPin className="w-3.5 h-3.5 text-text-muted shrink-0" />
             <span className="truncate">{room.diaChi}</span>
           </div>
 
-          <p className="text-xs text-slate-600 font-medium truncate">
-            Điện: {formatElectricityPrice(room.giaDien)} · Nước: {formatWaterPrice(room.giaNuoc)}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-text-muted font-medium">
+            <span>Điện {formatElectricityPrice(room.giaDien)}</span>
+            <span>Nước {formatWaterPrice(room.giaNuoc)}</span>
+          </div>
 
           {room.dsTienIch && room.dsTienIch.length > 0 && (
-            <p className="text-xs text-slate-600 line-clamp-1">
-              {room.dsTienIch.slice(0, 3).join(' · ')}
-              {room.dsTienIch.length > 3 && ` · +${room.dsTienIch.length - 3}`}
-            </p>
+            <div className="flex flex-wrap items-center gap-1 pt-0.5">
+              {room.dsTienIch.slice(0, 2).map((amenity) => (
+                <span
+                  key={amenity}
+                  className="rounded-[var(--radius-badge)] bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-text-secondary"
+                >
+                  {amenity}
+                </span>
+              ))}
+              {room.dsTienIch.length > 2 && (
+                <span className="text-[10px] font-medium text-text-muted">
+                  +{room.dsTienIch.length - 2}
+                </span>
+              )}
+            </div>
           )}
         </Card.Content>
       </div>
 
-      <Card.Footer className="px-4 pb-4 pt-2.5 flex items-center justify-between border-t border-slate-100">
+      <Card.Footer className="px-3 pb-3 pt-2 flex items-center justify-between border-t border-border">
         {showRemoveFavoriteButton ? (
           <button
             type="button"
             onClick={handleFavoriteClick}
-            className="text-xs font-semibold text-red-700 hover:text-red-800 transition-colors py-1 cursor-pointer"
+            className="text-[11px] font-semibold text-danger-text hover:opacity-80 transition-opacity py-0.5 cursor-pointer"
           >
             Bỏ yêu thích
           </button>
         ) : (
-          <span className="text-xs font-medium text-slate-600">
+          <span className="text-[11px] font-medium text-text-muted truncate pr-2">
             {room.tenLoaiPhong || 'Phòng trọ'}
           </span>
         )}
-
-        <Link
-          to={`/room/${room.maPhongTro}`}
-          onClick={(e) => e.stopPropagation()}
-          className="text-sm font-semibold text-teal-700 hover:text-teal-800 flex items-center gap-1 py-1"
-        >
-          Xem chi tiết <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
       </Card.Footer>
     </Card>
   );

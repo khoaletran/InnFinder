@@ -178,7 +178,7 @@ export const LinkBankAccountModal: React.FC<LinkBankAccountModalProps> = ({
                   setIsBankVerified(false);
                   setBankVerificationMsg(null);
                 }}
-                className="flex-1 h-10 px-3 rounded-xl border border-slate-200 text-sm font-mono text-slate-900 focus:outline-none focus:border-teal-600"
+                className="flex-1 h-10 px-3 rounded-xl border border-slate-200 text-sm font-mono text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-600"
               />
               <AppButton
                 type="button"
@@ -213,7 +213,7 @@ export const LinkBankAccountModal: React.FC<LinkBankAccountModalProps> = ({
               value={accountHolder}
               readOnly={isBankVerified}
               onChange={(e) => setAccountHolder(e.target.value)}
-              className={`w-full h-10 px-3 rounded-xl border border-slate-200 text-sm uppercase font-semibold text-slate-900 focus:outline-none focus:border-teal-600 ${
+              className={`w-full h-10 px-3 rounded-xl border border-slate-200 text-sm uppercase font-semibold text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-600 ${
                 isBankVerified ? 'bg-slate-100 text-slate-700 cursor-not-allowed' : ''
               }`}
             />

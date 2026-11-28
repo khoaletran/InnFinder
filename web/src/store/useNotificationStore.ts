@@ -192,10 +192,15 @@ export const useNotificationStore = create<NotificationState>()(
 
         set({ isLoading: true });
         try {
-          const data = await axiosClient.get<unknown, RawAppointment[]>(
-            '/api/appointments/my-appointments',
+          const data = await axiosClient.get<unknown, { content?: RawAppointment[] } | RawAppointment[]>(
+            '/api/appointments/my-appointments/paged',
+            { params: { page: 0, size: 20 } },
           );
-          const list = Array.isArray(data) ? data : [];
+          const list = Array.isArray(data)
+            ? data
+            : Array.isArray(data?.content)
+              ? data.content
+              : [];
           const readSet = new Set(get().readIdsByUser[userId] || []);
           const mapped = mapAppointmentsToNotifications(list, readSet);
           set({

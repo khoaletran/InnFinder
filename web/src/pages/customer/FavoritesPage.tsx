@@ -410,7 +410,7 @@ export const FavoritesPage: React.FC = () => {
       {rooms.length > 0 && (
         <div
           ref={popoverBarRef}
-          className="bg-white/95 backdrop-blur-md rounded-2xl p-3 border border-slate-200 shadow-xs sticky top-[104px] z-30 flex flex-col lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between gap-2"
+          className="bg-surface rounded-[var(--radius-card)] p-3 border border-border shadow-[var(--shadow-card)] flex flex-col lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between gap-2"
         >
           <div className="flex flex-col lg:flex-row lg:flex-nowrap lg:items-center gap-1.5 w-full lg:flex-1 lg:min-w-0">
             <form
@@ -423,7 +423,7 @@ export const FavoritesPage: React.FC = () => {
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   placeholder="Mô tả phòng cần tìm"
-                  className="w-full h-9 pl-3.5 pr-9 bg-slate-50 focus:bg-white text-xs sm:text-sm text-slate-900 rounded-xl border border-slate-200 focus:border-teal-600 outline-none transition-colors placeholder:text-slate-500"
+                  className="w-full h-9 pl-3.5 pr-9 bg-slate-50 focus:bg-white text-xs sm:text-sm text-slate-900 rounded-xl border border-slate-200 focus:border-teal-600 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 transition-colors placeholder:text-slate-500"
                 />
                 <button
                   type="submit"
@@ -723,8 +723,8 @@ export const FavoritesPage: React.FC = () => {
                     type="text"
                     value={provinceSearch}
                     onChange={(e) => setProvinceSearch(e.target.value)}
-                    placeholder="Tìm tỉnh, thành phố..."
-                    className="w-full h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 outline-none focus:border-teal-500"
+                    placeholder="Tìm tỉnh, thành phố…"
+                    className="w-full h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-500"
                   />
                   <div className="max-h-60 overflow-y-auto space-y-1">
                     <button

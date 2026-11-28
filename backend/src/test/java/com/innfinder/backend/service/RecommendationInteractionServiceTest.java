@@ -53,4 +53,21 @@ class RecommendationInteractionServiceTest {
         assertEquals(List.of("RECOMMEND_IMPRESSION", "RECOMMEND_CLICK"),
                 events.getAllValues().stream().map(AiUsageLog::getFeature).toList());
     }
+
+    @Test void acceptsElevenDigitRoomIdsForImpressionAndClick() {
+        var discovery = mock(RoomDiscoveryService.class);
+        var tracking = mock(AiTrackingService.class);
+        String elevenDigitRoom = "PT01112600006";
+        when(discovery.findByIds(List.of(elevenDigitRoom))).thenReturn(List.of(new RoomDiscoveryService.Document(
+                RoomSummaryResponse.builder().maPhongTro(elevenDigitRoom).build(), null, "eleven digit room")));
+        var service = new RecommendationInteractionService(discovery, tracking);
+
+        String ticket = service.impression(List.of(elevenDigitRoom), "home_personalized", "127.0.0.1");
+        service.click(ticket, elevenDigitRoom);
+
+        var events = ArgumentCaptor.forClass(AiUsageLog.class);
+        verify(tracking, times(2)).recordAsync(events.capture());
+        assertEquals(List.of("RECOMMEND_IMPRESSION", "RECOMMEND_CLICK"),
+                events.getAllValues().stream().map(AiUsageLog::getFeature).toList());
+    }
 }

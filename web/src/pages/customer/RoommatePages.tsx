@@ -261,9 +261,9 @@ export function RoommateListPage() {
       {/* HEADER BỘ LỌC & CHUYỂN CHẾ ĐỘ CỐ ĐỊNH 2 DÒNG */}
       <section
         ref={popoverBarRef}
-        className="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-[100px] z-30 shrink-0"
+        className="bg-surface border-b border-border shrink-0"
       >
-        <div className="max-w-[1360px] w-full mx-auto px-4 sm:px-6 divide-y divide-slate-100">
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 divide-y divide-slate-100">
           {/* Dòng 1: Tabs ngữ cảnh + Tạo bài + Chế độ Danh sách / Bản đồ */}
           <div className="py-2.5 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -272,7 +272,7 @@ export function RoommateListPage() {
                   <button
                     type="button"
                     onClick={() => setActiveTab('ALL')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer whitespace-nowrap ${
                       effectiveTab === 'ALL'
                         ? 'bg-white text-teal-800 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -284,7 +284,7 @@ export function RoommateListPage() {
                   <button
                     type="button"
                     onClick={() => setActiveTab('MINE')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer whitespace-nowrap ${
                       effectiveTab === 'MINE'
                         ? 'bg-white text-teal-800 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -323,7 +323,7 @@ export function RoommateListPage() {
                   <button
                     type="button"
                     onClick={() => setViewMode('grid')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer whitespace-nowrap ${
                       viewMode === 'grid'
                         ? 'bg-white text-teal-800 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -335,7 +335,7 @@ export function RoommateListPage() {
                   <button
                     type="button"
                     onClick={() => setViewMode('map')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer whitespace-nowrap ${
                       viewMode === 'map'
                         ? 'bg-white text-teal-800 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -363,8 +363,8 @@ export function RoommateListPage() {
                     maxLength={100}
                     value={areaInput}
                     onChange={(e) => setAreaInput(e.target.value)}
-                    placeholder="Tìm khu vực, tên đường..."
-                    className="w-full h-9 pl-3.5 pr-10 bg-slate-50 focus:bg-white text-xs sm:text-sm text-slate-900 rounded-xl border border-slate-200 focus:border-teal-600 outline-none transition-colors placeholder:text-slate-500"
+                    placeholder="Tìm khu vực, tên đường…"
+                    className="w-full h-9 pl-3.5 pr-10 bg-slate-50 focus:bg-white text-xs sm:text-sm text-slate-900 rounded-xl border border-slate-200 focus:border-teal-600 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 transition-colors placeholder:text-slate-500"
                   />
                   <button
                     type="submit"
@@ -574,7 +574,7 @@ export function RoommateListPage() {
       </section>
 
       {/* KHU VỰC KẾT QUẢ */}
-      <div className="max-w-[1360px] w-full mx-auto px-4 sm:px-6 pt-5 pb-10 space-y-5 flex-1">
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-10 space-y-5 flex-1">
         {effectiveTab === 'ALL' && (
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
             <p>
@@ -651,7 +651,7 @@ export function RoommateListPage() {
                         onMouseEnter={() => setHoveredPostId(post.id)}
                         onMouseLeave={() => setHoveredPostId(null)}
                         onClick={() => setSelectedPostId(post.id)}
-                        className={`rounded-2xl border p-3.5 bg-white transition-all cursor-pointer ${
+                        className={`rounded-2xl border p-3.5 bg-white transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer ${
                           isSelected
                             ? 'border-teal-700 ring-2 ring-teal-700/15 shadow-sm'
                             : 'border-slate-200/80 hover:border-teal-600/40'
@@ -743,7 +743,7 @@ export function RoommateListPage() {
                   isDisabled={listQuery.isFetchingNextPage}
                   onPress={() => void listQuery.fetchNextPage()}
                 >
-                  {listQuery.isFetchingNextPage ? 'Đang tải...' : 'Xem thêm bài'}
+                  {listQuery.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm bài'}
                 </Button>
               </div>
             )}
@@ -753,7 +753,7 @@ export function RoommateListPage() {
         {/* Nội dung Tab Đơn của tôi */}
         {effectiveTab === 'APPLICATIONS' && (
           <div className="space-y-4">
-            {myAppsQuery.isPending && <LoadingSpinner label="Đang tải đơn đăng ký của bạn..." />}
+            {myAppsQuery.isPending && <LoadingSpinner label="Đang tải đơn đăng ký của bạn…" />}
 
             {myAppsQuery.error && (
               <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-700">
@@ -872,7 +872,7 @@ export function RoommateListPage() {
               </div>
 
               {completedBookingsQuery.isPending ? (
-                <LoadingSpinner label="Đang tải phiếu thuê của bạn..." />
+                <LoadingSpinner label="Đang tải phiếu thuê của bạn…" />
               ) : completedBookings.length === 0 ? (
                 <div className="rounded-2xl border border-slate-100 bg-slate-50 p-5 text-center space-y-3">
                   <p className="text-xs text-slate-600 leading-relaxed">
@@ -1013,8 +1013,8 @@ export function RoommateMyApplicationsPage() {
   return (
     <div className="flex-1 bg-slate-50">
       <main className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 space-y-4">
-        <Card className="bg-surface rounded-xl border border-border overflow-x-clip p-0">
-          <Card.Header className="p-0 border-b border-border sticky top-[100px] z-30 bg-white/95 backdrop-blur-md rounded-t-xl">
+        <Card className="bg-surface rounded-[var(--radius-card)] border border-border overflow-x-clip p-0">
+          <Card.Header className="p-0 border-b border-border sticky top-16 z-30 bg-surface/95 backdrop-blur-md rounded-t-[var(--radius-card)]">
             {/* Hàng 1: Chuyển Đơn đã gửi / Đơn nhận được + Tìm kiếm + Sort + Làm mới + Thêm */}
             <div className="p-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
@@ -1022,7 +1022,7 @@ export function RoommateMyApplicationsPage() {
                   <button
                     type="button"
                     onClick={() => setBoxMode('SENT')}
-                    className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer whitespace-nowrap ${
                       effectiveMode === 'SENT'
                         ? 'bg-white text-teal-800 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -1033,7 +1033,7 @@ export function RoommateMyApplicationsPage() {
                   <button
                     type="button"
                     onClick={() => setBoxMode('RECEIVED')}
-                    className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer whitespace-nowrap ${
                       effectiveMode === 'RECEIVED'
                         ? 'bg-white text-teal-800 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -1054,7 +1054,7 @@ export function RoommateMyApplicationsPage() {
                     }
                     value={searchKeyword}
                     onChange={(e) => setSearchKeyword(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface-subtle border border-border text-xs text-text placeholder:text-text-subtle focus:outline-none focus:bg-surface focus:border-accent"
+                    className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface-subtle border border-border text-xs text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-surface focus:border-accent"
                   />
                 </div>
 
@@ -1149,7 +1149,7 @@ export function RoommateMyApplicationsPage() {
           <Card.Content className="p-0 overflow-x-auto">
             {activeQuery.isPending ? (
               <div className="p-6">
-                <LoadingSpinner label="Đang tải đơn đăng ký..." />
+                <LoadingSpinner label="Đang tải đơn đăng ký…" />
               </div>
             ) : activeQuery.error ? (
               <div className="p-4 m-4 rounded-xl border border-rose-200 bg-rose-50 text-xs font-medium text-rose-700">
@@ -1606,7 +1606,7 @@ function RoommateForm({
           required
           maxLength={1500}
           defaultValue={initial?.moTa}
-          placeholder="Chia sẻ thêm về giờ giấc sinh hoạt, chia tiền điện nước, tính cách bạn ở ghép mong muốn..."
+          placeholder="Chia sẻ thêm về giờ giấc sinh hoạt, chia tiền điện nước, tính cách bạn ở ghép mong muốn…"
           className={inputClass}
         />
       </label>
@@ -1622,7 +1622,7 @@ function RoommateForm({
         isDisabled={pending}
         className="rounded-xl bg-teal-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-teal-800"
       >
-        {pending ? 'Đang lưu...' : initial ? 'Lưu thay đổi' : 'Đăng bài tìm bạn ở ghép'}
+        {pending ? 'Đang lưu…' : initial ? 'Lưu thay đổi' : 'Đăng bài tìm bạn ở ghép'}
       </Button>
     </form>
   );
@@ -1669,7 +1669,7 @@ export function RoommateCreatePage() {
   return (
     <div className="flex-1 bg-slate-50">
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
-        {booking.isPending && <LoadingSpinner label="Đang xác minh phiếu thuê..." />}
+        {booking.isPending && <LoadingSpinner label="Đang xác minh phiếu thuê…" />}
 
         {booking.error && (
           <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm font-medium text-rose-700">
@@ -1749,6 +1749,8 @@ export function RoommateDetailPage() {
   const [rejectTarget, setRejectTarget] = useState<RoommateApplication | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [appFilter, setAppFilter] = useState<'ALL' | 'CHO_DUYET' | 'DA_DUYET'>('ALL');
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('');
 
   const [comment, setComment] = useState('');
   const [commentError, setCommentError] = useState('');
@@ -1922,6 +1924,16 @@ export function RoommateDetailPage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const reportMutation = useMutation({
+    mutationFn: (reason: string) => roommateService.report(id, reason),
+    onSuccess: () => {
+      toast.success('Đã gửi báo cáo vi phạm tới Ban Quản Trị để xem xét xử lý.');
+      setReportOpen(false);
+      setReportReason('');
+    },
+    onError: (err: Error) => toast.error(err.message || 'Không thể gửi báo cáo'),
+  });
+
   const sendComment = useMutation({
     mutationFn: ({ body, parentId }: { body: string; parentId?: string | null }) =>
       roommateService.comment(id, body, parentId),
@@ -1961,7 +1973,7 @@ export function RoommateDetailPage() {
   return (
     <div className="flex-1 bg-slate-50">
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        {detail.isPending && <LoadingSpinner fullHeight label="Đang tải bài ở ghép..." />}
+        {detail.isPending && <LoadingSpinner fullHeight label="Đang tải bài ở ghép…" />}
 
         {detail.error && (
           <EmptyState
@@ -1999,7 +2011,7 @@ export function RoommateDetailPage() {
                             key={imgUrl}
                             type="button"
                             onClick={() => setSelectedPhotoIdx(idx)}
-                            className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition-all cursor-pointer ${
+                            className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer ${
                               idx === selectedPhotoIdx
                                 ? 'border-teal-700 ring-2 ring-teal-700/20'
                                 : 'border-transparent opacity-70 hover:opacity-100'
@@ -2093,7 +2105,7 @@ export function RoommateDetailPage() {
                   {/* Tiêu chí / Thói quen */}
                   {post.tieuChi && post.tieuChi.length > 0 && (
                     <div className="space-y-2">
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      <h2 className="text-xs font-semibold text-slate-500">
                         Tiêu chí & thói quen sinh hoạt
                       </h2>
                       <div className="flex flex-wrap gap-2">
@@ -2112,7 +2124,7 @@ export function RoommateDetailPage() {
 
                   {/* Mô tả */}
                   <div className="space-y-2">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <h2 className="text-xs font-semibold text-slate-500">
                       Mô tả chi tiết
                     </h2>
                     <p className="whitespace-pre-wrap wrap-break-word text-sm leading-relaxed text-slate-700">
@@ -2172,7 +2184,7 @@ export function RoommateDetailPage() {
                         rows={3}
                         value={comment}
                         onChange={(event) => setComment(event.target.value)}
-                        placeholder="Đặt câu hỏi về giờ giấc, tiền điện nước hoặc điều kiện ở ghép..."
+                        placeholder="Đặt câu hỏi về giờ giấc, tiền điện nước hoặc điều kiện ở ghép…"
                         className={inputClass}
                       />
                       {(commentError || sendComment.error) && (
@@ -2185,7 +2197,7 @@ export function RoommateDetailPage() {
                         isDisabled={sendComment.isPending}
                         className="rounded-xl bg-teal-700 px-5 py-2 text-xs font-bold text-white hover:bg-teal-800"
                       >
-                        {sendComment.isPending ? 'Đang gửi...' : 'Gửi bình luận'}
+                        {sendComment.isPending ? 'Đang gửi…' : 'Gửi bình luận'}
                       </Button>
                     </form>
                   ) : (
@@ -2198,7 +2210,7 @@ export function RoommateDetailPage() {
                     </Link>
                   ))}
 
-                {comments.isPending && <LoadingSpinner label="Đang tải bình luận..." />}
+                {comments.isPending && <LoadingSpinner label="Đang tải bình luận…" />}
                 {comments.error && (
                   <p className="text-xs font-semibold text-rose-600">{comments.error.message}</p>
                 )}
@@ -2296,7 +2308,7 @@ export function RoommateDetailPage() {
                               rows={2}
                               value={replyText}
                               onChange={(event) => setReplyText(event.target.value)}
-                              placeholder="Nhập câu trả lời..."
+                              placeholder="Nhập câu trả lời…"
                               className={inputClass}
                             />
                             {(replyError || sendComment.error) && (
@@ -2408,7 +2420,7 @@ export function RoommateDetailPage() {
                             onClick={() => cancelAppMutation.mutate(myApp.id)}
                             className="w-full rounded-xl border border-rose-200 bg-rose-50 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
                           >
-                            {cancelAppMutation.isPending ? 'Đang hủy...' : 'Hủy đơn đăng ký'}
+                            {cancelAppMutation.isPending ? 'Đang hủy…' : 'Hủy đơn đăng ký'}
                           </button>
                         )}
 
@@ -2454,6 +2466,19 @@ export function RoommateDetailPage() {
                       <p className="rounded-xl bg-slate-100 p-3 text-xs font-semibold text-slate-600">
                         Bài đăng này đã đủ người ở ghép.
                       </p>
+                    )}
+
+                    {userId && (
+                      <div className="pt-3 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => setReportOpen(true)}
+                          className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer transition-colors"
+                        >
+                          <AlertCircle className="h-3.5 w-3.5" />
+                          <span>Báo cáo người đăng bài</span>
+                        </button>
+                      </div>
                     )}
                   </Card>
                 )}
@@ -2524,7 +2549,7 @@ export function RoommateDetailPage() {
                         ))}
                       </div>
 
-                      {hostAppsQuery.isPending && <LoadingSpinner label="Đang tải đơn..." />}
+                      {hostAppsQuery.isPending && <LoadingSpinner label="Đang tải đơn…" />}
 
                       {hostAppsQuery.isSuccess && filteredHostApps.length === 0 && (
                         <p className="py-4 text-center text-xs text-slate-500">
@@ -2683,7 +2708,7 @@ export function RoommateDetailPage() {
                   rows={3}
                   value={applyNote}
                   onChange={(e) => setApplyNote(e.target.value)}
-                  placeholder="Thói quen sinh hoạt, thời gian dự kiến dọn vào..."
+                  placeholder="Thói quen sinh hoạt, thời gian dự kiến dọn vào…"
                   maxLength={500}
                   className={inputClass}
                 />
@@ -2708,7 +2733,7 @@ export function RoommateDetailPage() {
                   disabled={applyMutation.isPending}
                   className="flex-1 rounded-xl bg-teal-700 py-2.5 text-xs font-bold text-white hover:bg-teal-800 disabled:opacity-50 cursor-pointer"
                 >
-                  {applyMutation.isPending ? 'Đang gửi...' : 'Gửi đơn đăng ký'}
+                  {applyMutation.isPending ? 'Đang gửi…' : 'Gửi đơn đăng ký'}
                 </button>
               </div>
             </form>
@@ -2727,7 +2752,7 @@ export function RoommateDetailPage() {
               rows={3}
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="Nhập lý do từ chối (tùy chọn)..."
+              placeholder="Nhập lý do từ chối (tùy chọn)…"
               maxLength={300}
               className={inputClass}
             />
@@ -2750,7 +2775,7 @@ export function RoommateDetailPage() {
                 }
                 className="flex-1 rounded-xl bg-rose-600 py-2.5 text-xs font-bold text-white hover:bg-rose-700 cursor-pointer"
               >
-                {rejectMutation.isPending ? 'Đang xử lý...' : 'Xác nhận từ chối'}
+                {rejectMutation.isPending ? 'Đang xử lý…' : 'Xác nhận từ chối'}
               </button>
             </div>
           </div>
@@ -2764,6 +2789,47 @@ export function RoommateDetailPage() {
         onClose={() => setChatTarget(null)}
         fallbackTitle={chatTarget?.title}
       />
+
+      {reportOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200 space-y-4">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Báo cáo người đăng bài ở ghép</h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Phản ánh thông tin sai sự thật, lừa đảo hoặc hành vi không phù hợp để Admin kiểm tra, gỡ bài hoặc khóa tài khoản vi phạm.
+              </p>
+            </div>
+            <textarea
+              rows={4}
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              placeholder="Mô tả chi tiết lý do báo cáo…"
+              maxLength={500}
+              className={inputClass}
+            />
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setReportOpen(false);
+                  setReportReason('');
+                }}
+                className="flex-1 rounded-xl bg-slate-100 py-2.5 text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={!reportReason.trim() || reportMutation.isPending}
+                onClick={() => reportMutation.mutate(reportReason.trim())}
+                className="flex-1 rounded-xl bg-rose-600 py-2.5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+              >
+                {reportMutation.isPending ? 'Đang gửi…' : 'Gửi báo cáo'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

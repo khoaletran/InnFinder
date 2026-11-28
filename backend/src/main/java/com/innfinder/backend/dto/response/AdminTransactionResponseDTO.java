@@ -42,12 +42,14 @@ public class AdminTransactionResponseDTO {
             sdt = gd.getNguoiDung().getSdt();
         }
 
-        // Tách số tài khoản, tên ngân hàng & chủ tài khoản từ nội dung
-        String tenNganHang = null;
-        String soTaiKhoan = null;
-        String tenChuTaiKhoan = hoVaTen;
+        // Ưu tiên lấy từ cột ngân hàng đã lưu; nếu trống mới tách từ nội dung
+        String tenNganHang = gd.getNganHangNhan();
+        String soTaiKhoan = gd.getTaiKhoanNhan();
+        String tenChuTaiKhoan = (gd.getTenNguoiNhan() != null && !gd.getTenNguoiNhan().isBlank())
+                ? gd.getTenNguoiNhan()
+                : hoVaTen;
 
-        if (gd.getNoiDung() != null) {
+        if ((soTaiKhoan == null || soTaiKhoan.isBlank()) && gd.getNoiDung() != null) {
             String nd = gd.getNoiDung();
             if (nd.contains("Rút tiền về tài khoản")) {
                 try {
@@ -65,11 +67,10 @@ public class AdminTransactionResponseDTO {
                     // Định dạng: "... về TK MBBank - 0939080305 (DO MINH QUAN)" hoặc "... về TK MBBank - 0939080305"
                     int start = nd.indexOf(" về TK ") + " về TK ".length();
                     String tkPart = nd.substring(start).trim();
-                    if (tkPart.contains(" [ĐÃ DUYỆT")) {
-                        tkPart = tkPart.substring(0, tkPart.indexOf(" [ĐÃ DUYỆT")).trim();
-                    }
-                    if (tkPart.contains(" [TỪ CHỐI")) {
-                        tkPart = tkPart.substring(0, tkPart.indexOf(" [TỪ CHỐI")).trim();
+                    for (String marker : new String[]{" [ĐÃ DUYỆT", " [TỪ CHỐI", " [KHÁCH ĐÃ CẬP NHẬT"}) {
+                        if (tkPart.contains(marker)) {
+                            tkPart = tkPart.substring(0, tkPart.indexOf(marker)).trim();
+                        }
                     }
                     if (tkPart.contains(" - ")) {
                         String[] parts = tkPart.split(" - ", 2);

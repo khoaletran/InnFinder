@@ -18,6 +18,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -176,7 +177,7 @@ public class UserService {
             throw new AppException(ErrorCode.LANDLORD_REQUEST_PENDING);
         }
 
-        String maYeuCau = "YC" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("ddMMyyyyHHmmss"));
+        String maYeuCau = generateMaYeuCau();
 
         YeuCauChuTro yeuCau = YeuCauChuTro.builder()
                 .maYeuCau(maYeuCau)
@@ -194,6 +195,27 @@ public class UserService {
         yeuCauChuTroRepository.save(yeuCau);
 
         return "Đã gửi hồ sơ lên Admin xét duyệt trở thành Chủ trọ thành công!";
+    }
+
+    private synchronized String generateMaYeuCau() {
+        String prefix = "YC" + LocalDate.now().format(DateTimeFormatter.ofPattern("ddMMyyyy"));
+        String maxId = yeuCauChuTroRepository.findMaxMaYeuCauByPrefix(prefix);
+
+        int nextSequence = 1;
+        if (maxId != null && maxId.length() == 14 && maxId.startsWith(prefix)) {
+            try {
+                nextSequence = Integer.parseInt(maxId.substring(10)) + 1;
+            } catch (NumberFormatException ignored) {
+                nextSequence = 1;
+            }
+        }
+
+        String candidate = String.format("%s%04d", prefix, nextSequence);
+        while (yeuCauChuTroRepository.existsById(candidate)) {
+            nextSequence++;
+            candidate = String.format("%s%04d", prefix, nextSequence);
+        }
+        return candidate;
     }
 
     // 6. Lấy hồ sơ đăng ký Chủ trọ gần nhất của người dùng

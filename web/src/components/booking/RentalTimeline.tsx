@@ -246,24 +246,24 @@ export const RentalTimeline: React.FC<RentalTimelineProps> = ({
           <div key={step.id} className="relative flex gap-4 items-start">
             {!isLast && (
               <div
-                className={`absolute left-[15px] top-[26px] bottom-0 w-[2px] -ml-[1px] ${
+                className={`absolute left-[15px] top-[26px] bottom-0 w-[2px] -ml-[1px] transition-colors duration-[var(--dur-base)] ${
                   step.state === 'completed'
                     ? 'bg-emerald-500'
                     : step.state === 'cancelled'
                       ? 'bg-rose-300'
-                      : 'bg-slate-200'
+                      : 'bg-border'
                 }`}
               />
             )}
 
             <div className="relative z-10 shrink-0 mt-0.5">
               {step.state === 'completed' && (
-                <div className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-xs">
+                <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs transition-transform duration-[var(--dur-fast)]">
                   <Check className="w-4 h-4 stroke-[2.5]" />
                 </div>
               )}
               {step.state === 'active' && (
-                <div className="w-8 h-8 rounded-full border-2 border-teal-600 bg-teal-50 text-teal-600 flex items-center justify-center shadow-xs animate-pulse">
+                <div className="w-8 h-8 rounded-full border-2 border-accent bg-accent-soft text-accent flex items-center justify-center shadow-xs">
                   <Clock className="w-4 h-4 stroke-[2.2]" />
                 </div>
               )}

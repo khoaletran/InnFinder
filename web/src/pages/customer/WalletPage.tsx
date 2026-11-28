@@ -17,7 +17,7 @@ import { BANKS } from '@/constants/banks';
 import { authUserService } from '@/services/authUser.service';
 import { transactionService } from '@/services/transaction.service';
 import { useAuthStore } from '@/store/useAuthStore';
-import { formatDateTime, formatVND, getTransactionStatusBadge } from '@/utils/formatters';
+import { formatDateTime, formatVND, getTransactionStatusBadge, sanitizeTransactionNote } from '@/utils/formatters';
 import { bankAccountSchema } from '@/utils/validators';
 
 export const WalletPage: React.FC = () => {
@@ -106,7 +106,7 @@ export const WalletPage: React.FC = () => {
     .reduce((sum, t) => sum + t.soTien, 0);
 
   return (
-    <div className="max-w-7xl w-full mx-auto space-y-6">
+    <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
       <div className="flex justify-end">
         <button
           type="button"
@@ -120,39 +120,39 @@ export const WalletPage: React.FC = () => {
 
       {/* Tổng quan dòng tiền */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <Card className="bg-gradient-to-br from-blue-600 to-indigo-700 text-white rounded-2xl p-6 shadow-lg">
+        <Card className="bg-sidebar-bg border border-[var(--sidebar-border)] text-white rounded-2xl p-6 shadow-sm">
           <Card.Header className="p-0 flex flex-row items-center justify-between">
-            <span className="text-xs font-semibold text-blue-100 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-teal-100">
               Tổng cọc lịch xem đã nộp
             </span>
-            <Wallet className="w-5 h-5 text-blue-200" />
+            <Wallet className="w-5 h-5 text-teal-200" />
           </Card.Header>
           <Card.Content className="p-0 mt-3">
             <div className="text-2xl font-black">{formatVND(escrowActiveTotal)}</div>
-            <p className="text-[11px] text-blue-100 mt-1">
+            <p className="text-[11px] text-teal-100 mt-1">
               Được bảo chứng 100% qua cơ chế hoàn cọc trực tiếp khi xem phòng
             </p>
           </Card.Content>
         </Card>
 
-        <Card className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs">
+        <Card className="bg-surface rounded-[var(--radius-card)] p-6 border border-border shadow-[var(--shadow-card)]">
           <Card.Header className="p-0 flex flex-row items-center justify-between">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-text-muted">
               Tổng tiền cọc đã hoàn trả
             </span>
             <ShieldCheck className="w-5 h-5 text-emerald-500" />
           </Card.Header>
           <Card.Content className="p-0 mt-3">
             <div className="text-2xl font-black text-emerald-600">{formatVND(refundedTotal)}</div>
-            <p className="text-[11px] text-slate-500 mt-1">
+            <p className="text-[11px] text-text-muted mt-1">
               Hoàn trả tự động khi hủy lịch hẹn hợp lệ trước giờ xem
             </p>
           </Card.Content>
         </Card>
 
-        <Card className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs">
+        <Card className="bg-surface rounded-[var(--radius-card)] p-6 border border-border shadow-[var(--shadow-card)]">
           <Card.Header className="p-0 flex flex-row items-center justify-between">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-text-muted">
               {isChuTro ? 'Số dư Ví Chủ trọ' : 'Tài khoản ngân hàng liên kết'}
             </span>
             <Building2 className="w-5 h-5 text-teal-600" />
@@ -197,7 +197,7 @@ export const WalletPage: React.FC = () => {
 
         <Card.Content className="p-0 pt-4">
           {loadingBanks ? (
-            <p className="text-xs text-slate-400 py-6 text-center">Đang tải danh sách ngân hàng...</p>
+            <p className="text-xs text-slate-400 py-6 text-center">Đang tải danh sách ngân hàng…</p>
           ) : bankAccounts.length === 0 ? (
             <div className="py-8 text-center text-xs text-slate-500">
               Chưa có tài khoản ngân hàng nào được liên kết.
@@ -271,7 +271,7 @@ export const WalletPage: React.FC = () => {
                     to={`/transactions/${tx.maGiaoDich}`}
                     className="font-bold text-slate-900 hover:text-blue-600"
                   >
-                    #{tx.maGiaoDich} — {tx.noiDung}
+                    #{tx.maGiaoDich} — {sanitizeTransactionNote(tx.noiDung)}
                   </Link>
                   <p className="text-[11px] text-slate-400 mt-0.5">
                     {formatDateTime(tx.ngayGiaoDich)}
@@ -351,7 +351,7 @@ export const WalletPage: React.FC = () => {
               disabled={addBankMutation.isPending}
               className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
             >
-              {addBankMutation.isPending ? 'Đang lưu...' : 'Lưu liên kết'}
+              {addBankMutation.isPending ? 'Đang lưu…' : 'Lưu liên kết'}
             </button>
           </div>
         </form>

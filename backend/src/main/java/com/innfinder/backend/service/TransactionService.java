@@ -44,7 +44,7 @@ public class TransactionService {
         String maxId = giaoDichRepository.findMaxMaGiaoDichByPrefix(prefix);
 
         int nextSequence = 1;
-        if (maxId != null && maxId.length() == 13 && maxId.startsWith(prefix)) {
+        if (maxId != null && maxId.length() >= 13 && maxId.startsWith(prefix)) {
             try {
                 String suffix = maxId.substring(10);
                 nextSequence = Integer.parseInt(suffix) + 1;
@@ -53,10 +53,10 @@ public class TransactionService {
             }
         }
 
-        String candidate = String.format("%s%03d", prefix, nextSequence);
+        String candidate = String.format("%s%04d", prefix, nextSequence);
         while (giaoDichRepository.existsById(candidate)) {
             nextSequence++;
-            candidate = String.format("%s%03d", prefix, nextSequence);
+            candidate = String.format("%s%04d", prefix, nextSequence);
         }
         return candidate;
     }
@@ -91,6 +91,17 @@ public class TransactionService {
         return dsGiaoDich.stream()
                 .map(TransactionResponse::fromEntity)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Slice<TransactionResponse> layLichSuGiaoDichPaged(String username, int page, int size) {
+        NguoiDung user = nguoiDungRepository.findByTenDangNhap(username)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                Math.max(0, page), Math.clamp(size, 1, 50));
+        return giaoDichRepository
+                .findByNguoiDung_MaNguoiDungOrderByNgayGiaoDichDesc(user.getMaNguoiDung(), pageable)
+                .map(TransactionResponse::fromEntity);
     }
 
     /**
@@ -243,6 +254,9 @@ public class TransactionService {
                 + " [KHÁCH ĐÃ CẬP NHẬT LẠI STK lúc " + timeNow + "]";
 
         gd.setNoiDung(newNote);
+        gd.setNganHangNhan(tenNganHang);
+        gd.setTaiKhoanNhan(soTaiKhoan);
+        gd.setTenNguoiNhan(tenChuTaiKhoan);
         gd.setTrangThai(TrangThaiGD.CHO_THANH_TOAN);
         gd = giaoDichRepository.save(gd);
 

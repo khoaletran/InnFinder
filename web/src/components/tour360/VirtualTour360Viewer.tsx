@@ -306,7 +306,7 @@ export const VirtualTour360Viewer: React.FC<VirtualTour360ViewerProps> = ({
       {!ready && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950/85 text-white">
           <Loader2 className="w-8 h-8 animate-spin text-teal-400 mb-2" />
-          <p className="text-xs font-semibold">Đang tải không gian 360°...</p>
+          <p className="text-xs font-semibold">Đang tải không gian 360°…</p>
         </div>
       )}
 
@@ -369,7 +369,7 @@ export const VirtualTour360Viewer: React.FC<VirtualTour360ViewerProps> = ({
                   key={node.id}
                   type="button"
                   onClick={() => handleSelectScene(node.id)}
-                  className={`flex items-center gap-2 pr-3 pl-1.5 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer shrink-0 ${
+                  className={`flex items-center gap-2 pr-3 pl-1.5 py-1 rounded-xl text-xs font-semibold transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer shrink-0 ${
                     active
                       ? 'bg-teal-600 text-white shadow-md'
                       : 'text-slate-200 hover:bg-white/15'

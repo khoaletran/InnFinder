@@ -1,7 +1,8 @@
 import React from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft } from 'lucide-react';
+import { MapJourneyLoader } from '@/components/common/MapJourneyLoader';
 import { VirtualTour360Viewer } from '@/components/tour360/VirtualTour360Viewer';
 import { tour360Service } from '@/services/tour360.service';
 
@@ -33,9 +34,10 @@ export const RoomTour360Page: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="h-screen w-screen bg-slate-950 text-white flex flex-col items-center justify-center gap-3">
-        <Loader2 className="w-8 h-8 animate-spin text-teal-400" />
-        <p className="text-sm font-medium">Đang tải không gian 360°...</p>
+      <div className="h-screen w-screen bg-slate-950 flex flex-col items-center justify-center p-4">
+        <div className="rounded-3xl bg-white/95 border border-slate-200 shadow-2xl px-6 py-5">
+          <MapJourneyLoader message="Đang tải không gian Tour 360°…" />
+        </div>
       </div>
     );
   }

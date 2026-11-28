@@ -664,7 +664,7 @@ export const RoomMap: React.FC<RoomMapProps> = ({
             disabled={isLocating}
             title="Định vị vị trí hiện tại của tôi"
             aria-label="Định vị vị trí hiện tại của tôi"
-            className="w-10 h-10 rounded-xl bg-white shadow-lg border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-teal-600 hover:bg-slate-50 transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+            className="w-10 h-10 rounded-xl bg-white shadow-lg border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-teal-600 hover:bg-slate-50 transition-[background-color,border-color,color,box-shadow,transform] active:scale-95 disabled:opacity-50 cursor-pointer"
           >
             <Locate className={`w-5 h-5 ${isLocating ? 'animate-spin text-teal-600' : ''}`} />
           </button>
@@ -697,7 +697,7 @@ export const RoomMap: React.FC<RoomMapProps> = ({
         <div className="absolute bottom-4 left-4 right-4 sm:right-auto sm:w-88 z-10 animate-in fade-in slide-in-from-bottom-3 duration-200">
           <div
             onClick={() => navigate(`/room/${selectedRoom.maPhongTro}`)}
-            className="group bg-white/95 rounded-2xl shadow-xl border border-slate-200/90 p-2.5 flex items-center gap-3 cursor-pointer hover:border-teal-500 transition-all backdrop-blur-md"
+            className="group bg-white/95 rounded-2xl shadow-xl border border-slate-200/90 p-2.5 flex items-center gap-3 cursor-pointer hover:border-teal-500 transition-[background-color,border-color,color,box-shadow,transform] backdrop-blur-md"
           >
             <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-slate-100 shrink-0">
               <img

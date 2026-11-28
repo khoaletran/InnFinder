@@ -94,6 +94,12 @@ public class RoommateController {
         return ApiResponse.ok(null, "Đã đóng bài ở ghép");
     }
 
+    @PostMapping("/{id}/report")
+    public ApiResponse<String> report(@PathVariable @Pattern(regexp = DOCUMENT_ID) String id,
+                                      @Valid @RequestBody ReportInput input) {
+        return ApiResponse.ok(service.reportPost(id, input), "Đã gửi báo cáo vi phạm tới Ban Quản Trị");
+    }
+
     @PostMapping("/{id}/comments")
     public ApiResponse<Void> comment(@PathVariable @Pattern(regexp = DOCUMENT_ID) String id,
                                      @Valid @RequestBody CommentInput input) {

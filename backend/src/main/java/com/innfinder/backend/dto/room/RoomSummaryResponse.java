@@ -44,10 +44,18 @@ public class RoomSummaryResponse {
     private TrangThaiPhongTro trangThai;
 
     public static RoomSummaryResponse fromEntity(PhongTro entity) {
+        return fromEntityInternal(entity, null, false);
+    }
+
+    public static RoomSummaryResponse fromEntity(PhongTro entity, String preloadedAnhDaiDien) {
+        return fromEntityInternal(entity, preloadedAnhDaiDien, true);
+    }
+
+    private static RoomSummaryResponse fromEntityInternal(
+            PhongTro entity, String preloadedAnhDaiDien, boolean usePreloaded) {
         if (entity == null) return null;
-        // Ưu tiên lấy ảnh đại diện (laDaiDien = true), nếu không thì lấy ảnh đầu tiên
-        String anhDaiDienUrl = null;
-        if (entity.getHinhAnh() != null && !entity.getHinhAnh().isEmpty()) {
+        String anhDaiDienUrl = preloadedAnhDaiDien;
+        if (!usePreloaded && entity.getHinhAnh() != null && !entity.getHinhAnh().isEmpty()) {
             anhDaiDienUrl = entity.getHinhAnh().stream()
                     .filter(img -> Boolean.TRUE.equals(img.getLaDaiDien()))
                     .map(HinhAnh::getUrl)

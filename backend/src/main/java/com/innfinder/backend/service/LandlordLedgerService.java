@@ -53,15 +53,15 @@ public class LandlordLedgerService {
                 });
             }
             if (search != null && !search.isBlank()) {
-                String keyword = "%" + search.trim().toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+                String keyword = search.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
                 var appointment = root.join("phieuDatLich", jakarta.persistence.criteria.JoinType.LEFT);
                 var room = appointment.join("phongTro", jakarta.persistence.criteria.JoinType.LEFT);
                 predicates.add(cb.or(
-                    cb.like(cb.lower(root.get("maGiaoDich")), keyword, '\\'),
-                    cb.like(cb.lower(root.get("noiDung")), keyword, '\\'),
-                    cb.like(cb.lower(root.get("maThamChieuNganHang")), keyword, '\\'),
-                    cb.like(cb.lower(appointment.get("maDatLich")), keyword, '\\'),
-                    cb.like(cb.lower(room.get("maPhongTro")), keyword, '\\')));
+                    cb.like(root.get("maGiaoDich"), keyword, '\\'),
+                    cb.like(root.get("noiDung"), keyword, '\\'),
+                    cb.like(root.get("maThamChieuNganHang"), keyword, '\\'),
+                    cb.like(appointment.get("maDatLich"), keyword, '\\'),
+                    cb.like(room.get("maPhongTro"), keyword, '\\')));
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };

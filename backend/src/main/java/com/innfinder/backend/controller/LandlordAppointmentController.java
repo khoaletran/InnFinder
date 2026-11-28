@@ -36,6 +36,15 @@ public class LandlordAppointmentController {
         return ApiResponse.ok(response, "Lấy danh sách lịch hẹn của chủ trọ thành công");
     }
 
+    @GetMapping("/paged")
+    @Operation(summary = "Chủ trọ xem danh sách khách hẹn có phân trang (mới nhất trước)")
+    public ApiResponse<org.springframework.data.domain.Slice<AppointmentResponse>> layLichHenChoChuTroPaged(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "15") int size) {
+        String username = getCurrentUsername();
+        return ApiResponse.ok(appointmentService.layLichHenChoChuTroPaged(username, page, size), "Lấy danh sách lịch hẹn của chủ trọ thành công");
+    }
+
     @PatchMapping("/{id}/confirm")
     @Operation(summary = "Chủ trọ xác nhận đồng ý lịch hẹn")
     public ApiResponse<String> xacNhanLichHen(@PathVariable("id") String maDatLich) {

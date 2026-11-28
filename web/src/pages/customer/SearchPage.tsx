@@ -286,9 +286,9 @@ export const SearchPage: React.FC = () => {
       {/* THANH TÌM KIẾM NGÔN NGỮ TỰ NHIÊN, BỘ LỌC & CHUYỂN CHẾ ĐỘ */}
       <section
         ref={popoverBarRef}
-        className="bg-white/95 backdrop-blur-md border-b border-slate-200 py-2.5 sticky top-[100px] z-30 shrink-0"
+        className="bg-surface border-b border-border py-2.5 shrink-0"
       >
-        <div className="max-w-[1360px] w-full mx-auto px-4 sm:px-6 flex flex-col lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between gap-2">
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 flex flex-col lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between gap-2">
           <div className="flex flex-col lg:flex-row lg:flex-nowrap lg:items-center gap-1.5 w-full lg:flex-1 lg:min-w-0">
             <form
               onSubmit={handleSearchSubmit}
@@ -300,7 +300,7 @@ export const SearchPage: React.FC = () => {
                   value={searchInput}
                   onChange={(e) => setSearchInputDraft(e.target.value)}
                   placeholder="Mô tả phòng cần tìm"
-                  className="w-full h-9 pl-3.5 pr-9 bg-slate-50 focus:bg-white text-xs sm:text-sm text-slate-900 rounded-xl border border-slate-200 focus:border-teal-600 outline-none transition-colors placeholder:text-slate-500"
+                  className="w-full h-9 pl-3.5 pr-9 bg-slate-50 focus:bg-white text-xs sm:text-sm text-slate-900 rounded-xl border border-slate-200 focus:border-teal-600 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 transition-colors placeholder:text-slate-500"
                 />
                 <button
                   type="submit"
@@ -330,7 +330,7 @@ export const SearchPage: React.FC = () => {
               </button>
 
               {activePopover === 'price' && (
-                <div className="fixed inset-x-4 mt-2 sm:inset-x-auto sm:absolute sm:left-0 sm:w-72 bg-white rounded-2xl border border-slate-200 shadow-lg p-3 z-50 space-y-1">
+                <div className="animate-popover-in fixed inset-x-4 mt-2 sm:inset-x-auto sm:absolute sm:left-0 sm:w-72 bg-surface rounded-[var(--radius-card)] border border-border shadow-lg p-3 z-50 space-y-1">
                   {priceOptions.map((option) => {
                     const selected =
                       filterStore.minPrice === option.min && filterStore.maxPrice === option.max;
@@ -398,7 +398,7 @@ export const SearchPage: React.FC = () => {
               </button>
 
               {activePopover === 'category' && (
-                <div className="fixed inset-x-4 mt-2 sm:inset-x-auto sm:absolute sm:left-0 sm:w-64 bg-white rounded-2xl border border-slate-200 shadow-lg p-3 z-50 space-y-1 max-h-72 overflow-y-auto">
+                <div className="animate-popover-in fixed inset-x-4 mt-2 sm:inset-x-auto sm:absolute sm:left-0 sm:w-64 bg-surface rounded-[var(--radius-card)] border border-border shadow-lg p-3 z-50 space-y-1 max-h-72 overflow-y-auto">
                   <button
                     type="button"
                     onClick={() => {
@@ -459,7 +459,7 @@ export const SearchPage: React.FC = () => {
               </button>
 
               {activePopover === 'area' && (
-                <div className="fixed inset-x-4 mt-2 sm:inset-x-auto sm:absolute sm:left-0 sm:w-68 bg-white rounded-2xl border border-slate-200 shadow-lg p-3 z-50 space-y-1">
+                <div className="animate-popover-in fixed inset-x-4 mt-2 sm:inset-x-auto sm:absolute sm:left-0 sm:w-68 bg-surface rounded-[var(--radius-card)] border border-border shadow-lg p-3 z-50 space-y-1">
                   {areaOptions.map((option) => {
                     const selected =
                       filterStore.minArea === option.min && filterStore.maxArea === option.max;
@@ -504,7 +504,7 @@ export const SearchPage: React.FC = () => {
                 </button>
 
                 {activePopover === 'capacity' && (
-                  <div className="fixed inset-x-4 mt-2 sm:inset-x-auto sm:absolute sm:left-0 sm:w-60 bg-white rounded-2xl border border-slate-200 shadow-lg p-3 z-50 space-y-1">
+                  <div className="animate-popover-in fixed inset-x-4 mt-2 sm:inset-x-auto sm:absolute sm:left-0 sm:w-60 bg-surface rounded-[var(--radius-card)] border border-border shadow-lg p-3 z-50 space-y-1">
                     {capacityOptions.map((option) => {
                       const selected = filterStore.capacity === option.value;
                       return (
@@ -548,7 +548,7 @@ export const SearchPage: React.FC = () => {
               </button>
 
               {activePopover === 'amenities' && (
-                <div className="fixed inset-x-4 mt-2 sm:inset-x-auto sm:absolute sm:left-0 sm:w-72 bg-white rounded-2xl border border-slate-200 shadow-lg p-3 z-50 space-y-2">
+                <div className="animate-popover-in fixed inset-x-4 mt-2 sm:inset-x-auto sm:absolute sm:left-0 sm:w-72 bg-surface rounded-[var(--radius-card)] border border-border shadow-lg p-3 z-50 space-y-2">
                   <div className="max-h-60 overflow-y-auto space-y-1">
                     {amenities.map((am) => {
                       const active = filterStore.selectedAmenities.includes(am.maTienIch);
@@ -619,13 +619,13 @@ export const SearchPage: React.FC = () => {
               </button>
 
               {activePopover === 'province' && (
-                <div className="fixed inset-x-4 mt-2 sm:inset-x-auto sm:absolute sm:left-0 sm:w-64 bg-white rounded-2xl border border-slate-200 shadow-lg p-3 z-50 space-y-2">
+                <div className="animate-popover-in fixed inset-x-4 mt-2 sm:inset-x-auto sm:absolute sm:left-0 sm:w-64 bg-surface rounded-[var(--radius-card)] border border-border shadow-lg p-3 z-50 space-y-2">
                   <input
                     type="text"
                     value={provinceSearch}
                     onChange={(e) => setProvinceSearch(e.target.value)}
-                    placeholder="Tìm tỉnh, thành phố..."
-                    className="w-full h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 outline-none focus:border-teal-500"
+                    placeholder="Tìm tỉnh, thành phố…"
+                    className="w-full h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-500"
                   />
                   <div className="max-h-60 overflow-y-auto space-y-1">
                     <button
@@ -697,7 +697,7 @@ export const SearchPage: React.FC = () => {
               })()}
 
               {activePopover === 'sort' && (
-                <div className="fixed inset-x-4 mt-2 sm:inset-x-auto sm:absolute sm:left-0 sm:w-56 bg-white rounded-2xl border border-slate-200 shadow-lg p-2 z-50 space-y-1">
+                <div className="animate-popover-in fixed inset-x-4 mt-2 sm:inset-x-auto sm:absolute sm:left-0 sm:w-56 bg-surface rounded-[var(--radius-card)] border border-border shadow-lg p-2 z-50 space-y-1">
                   {ROOM_SORT_OPTIONS.map((option) => {
                     const selected = sortBy === option.value;
                     return (
@@ -746,7 +746,7 @@ export const SearchPage: React.FC = () => {
       </section>
 
       {/* DANH SÁCH KẾT QUẢ TOÀN CHIỀU RỘNG */}
-      <div className="max-w-[1360px] mx-auto w-full px-4 sm:px-6 py-6 flex-1 flex flex-col gap-5">
+      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 flex-1 flex flex-col gap-5">
 
         {error ? (
           <div className="bg-white rounded-2xl border border-red-200 p-6 text-center space-y-3 shadow-xs">
@@ -763,11 +763,11 @@ export const SearchPage: React.FC = () => {
           <SkeletonList
             variant="cards"
             count={8}
-            columnsClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+            columnsClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
           />
         ) : rooms.length > 0 ? (
           <div
-            className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 transition-opacity duration-200 ${
+            className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 transition-opacity duration-200 ${
               isPlaceholderData && isFetching ? 'opacity-60' : 'opacity-100'
             }`}
           >

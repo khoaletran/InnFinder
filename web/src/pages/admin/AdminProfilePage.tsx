@@ -149,7 +149,7 @@ export const AdminProfilePage: React.FC = () => {
               onClick={() => fileInputRef.current?.click()}
               disabled={isUploadingAvatar}
               aria-label="Đổi ảnh đại diện"
-              className="absolute -bottom-1 -right-1 min-h-[38px] min-w-[38px] p-2 bg-accent hover:bg-accent-hover text-white rounded-full cursor-pointer transition-colors flex items-center justify-center focus:outline-none disabled:opacity-60"
+              className="absolute -bottom-1 -right-1 min-h-[38px] min-w-[38px] p-2 bg-accent hover:bg-accent-hover text-white rounded-full cursor-pointer transition-colors flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 disabled:opacity-60"
             >
               {isUploadingAvatar ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -215,7 +215,7 @@ export const AdminProfilePage: React.FC = () => {
               to={tab.to}
               end={tab.end}
               className={({ isActive }) =>
-                `inline-flex items-center gap-2 min-h-[42px] px-4 rounded-lg text-xs sm:text-sm font-medium transition-colors shrink-0 focus:outline-none ${
+                `inline-flex items-center gap-2 min-h-[42px] px-4 rounded-lg text-xs sm:text-sm font-medium transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 ${
                   isActive
                     ? 'bg-accent text-white'
                     : 'bg-surface text-text-secondary border border-border hover:bg-surface-subtle'

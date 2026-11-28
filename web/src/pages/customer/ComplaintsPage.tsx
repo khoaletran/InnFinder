@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Card } from '@heroui/react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteScrollSentinel } from '@/hooks/useInfiniteScrollSentinel';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -82,13 +83,31 @@ export const ComplaintsPage: React.FC = () => {
   const [isUploading, setIsUploading] = useState(false);
 
   const {
-    data: complaints = [],
+    data: complaintsData,
     isLoading,
     error,
     refetch,
-  } = useQuery({
-    queryKey: ['complaints', 'my-sent'],
-    queryFn: () => authUserService.getMyComplaints('SENT'),
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ['complaints', 'my-sent-paged'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => authUserService.getMyComplaintsPaged('SENT', pageParam, 10),
+    getNextPageParam: (lastPage) => (lastPage.last ? undefined : lastPage.number + 1),
+  });
+
+  const complaints = useMemo(
+    () => complaintsData?.pages.flatMap((p) => p.content || []) ?? [],
+    [complaintsData],
+  );
+  const totalComplaints = complaintsData?.pages[0]?.totalElements ?? complaints.length;
+
+  const { sentinelRef, triggerIndex } = useInfiniteScrollSentinel<HTMLDivElement>({
+    hasNextPage: Boolean(hasNextPage),
+    isFetchingNextPage,
+    fetchNextPage,
+    itemCount: complaints.length,
   });
 
   const { data: myAppointments = [] } = useQuery({
@@ -118,7 +137,7 @@ export const ComplaintsPage: React.FC = () => {
     }
 
     if (prefillType === 'noshow') {
-      setIssueType('Chủ trọ báo sai vắng mặt (No-show) / Tranh chấp cọc');
+      setIssueType('Chủ trọ báo sai vắng mặt / Tranh chấp cọc');
       setDescription((prev) =>
         prev.trim()
           ? prev
@@ -245,7 +264,7 @@ export const ComplaintsPage: React.FC = () => {
                       className={`w-full h-10 px-3 rounded-xl border border-slate-200 text-sm transition-colors ${
                         selectedAptId
                           ? 'bg-slate-100 text-slate-700 cursor-not-allowed select-none'
-                          : 'text-slate-900 bg-white focus:outline-none focus:border-teal-600'
+                          : 'text-slate-900 bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-600'
                       }`}
                     />
                     {selectedAptId && (
@@ -267,8 +286,8 @@ export const ComplaintsPage: React.FC = () => {
                       <option value="Phòng sai thực tế so với bài đăng">
                         Phòng sai thực tế so với bài đăng
                       </option>
-                      <option value="Chủ trọ báo sai vắng mặt (No-show) / Tranh chấp cọc">
-                        Chủ trọ báo sai vắng mặt (No-show) / Tranh chấp cọc
+                      <option value="Chủ trọ báo sai vắng mặt / Tranh chấp cọc">
+                        Chủ trọ báo sai vắng mặt / Tranh chấp cọc
                       </option>
                       <option value="Chủ trọ không trả lại cọc giữ chân">
                         Chủ trọ không trả lại cọc giữ chân
@@ -292,11 +311,11 @@ export const ComplaintsPage: React.FC = () => {
                   </label>
                   <textarea
                     rows={4}
-                    placeholder="Ghi rõ thời gian, địa điểm xem phòng, nội dung trao đổi và yêu cầu hỗ trợ..."
+                    placeholder="Ghi rõ thời gian, địa điểm xem phòng, nội dung trao đổi và yêu cầu hỗ trợ…"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     required
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-600"
                   />
                 </div>
 
@@ -344,7 +363,7 @@ export const ComplaintsPage: React.FC = () => {
           <Card className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden p-0">
             <Card.Header className="px-6 py-4 border-b border-slate-100">
               <Card.Title className="text-base font-bold text-slate-900">
-                Lịch sử khiếu nại đã gửi ({complaints.length})
+                Lịch sử khiếu nại đã gửi ({totalComplaints})
               </Card.Title>
             </Card.Header>
 
@@ -369,7 +388,11 @@ export const ComplaintsPage: React.FC = () => {
                     const conclusion = item.ketQua || item.ketLuan;
                     const badge = getComplaintTone(item.trangThai);
                     return (
-                      <div key={item.maKhieuNai || idx} className="p-5 space-y-2.5">
+                      <div
+                        key={item.maKhieuNai || idx}
+                        ref={idx === triggerIndex ? sentinelRef : undefined}
+                        className="p-5 space-y-2.5"
+                      >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5">
                             <span className="font-mono text-xs font-bold text-slate-800 bg-slate-100 px-2.5 py-0.5 rounded-lg">
@@ -429,6 +452,18 @@ export const ComplaintsPage: React.FC = () => {
                       </div>
                     );
                   })}
+                  {hasNextPage && (
+                    <div className="p-4 text-center">
+                      <AppButton
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void fetchNextPage()}
+                        disabled={isFetchingNextPage}
+                      >
+                        {isFetchingNextPage ? 'Đang tải thêm…' : 'Tải thêm…'}
+                      </AppButton>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="p-6">

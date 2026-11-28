@@ -8,41 +8,51 @@ import { RouteLoadingOverlay } from '@/components/common/RouteLoadingOverlay';
 
 const LandlordContent: React.FC = () => {
   const location = useLocation();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const getPageTitle = (pathname: string) => {
     if (pathname.includes('/rooms/create')) {
-      return { title: 'Đăng Phòng Trọ Mới' };
+      return { title: 'Đăng phòng trọ mới' };
     }
     if (pathname.includes('/rooms/edit')) {
-      return { title: 'Chỉnh Sửa Phòng Trọ' };
+      return { title: 'Chỉnh sửa phòng trọ' };
     }
     if (pathname.includes('/rooms')) {
-      return { title: 'Quản Lý Phòng Trọ' };
+      return { title: 'Quản lý phòng trọ' };
     }
     if (pathname.includes('/appointments')) {
-      return { title: 'Lịch Hẹn Xem Phòng' };
+      return { title: 'Lịch hẹn xem phòng' };
     }
     if (pathname.includes('/wallet')) {
-      return { title: 'Ví & Quản Lý Dòng Tiền' };
+      return { title: 'Ví & Quản lý dòng tiền' };
     }
     if (pathname.includes('/reviews')) {
-      return { title: 'Đánh Giá & Khiếu Nại' };
+      return { title: 'Đánh giá từ khách thuê' };
+    }
+    if (pathname.includes('/complaints')) {
+      return { title: 'Khiếu nại & Tranh chấp' };
     }
     if (pathname.includes('/profile')) {
-      return { title: 'Hồ Sơ Chủ Trọ' };
+      return { title: 'Hồ sơ Chủ trọ' };
     }
-    return { title: 'Tổng Quan Chủ Trọ' };
+    return { title: 'Tổng quan Chủ trọ' };
   };
 
   const { title } = getPageTitle(location.pathname);
 
   return (
-    <div className="flex min-h-screen bg-slate-50/60 font-sans">
-      <LandlordSidebar />
+    <div className="flex min-h-screen bg-bg text-text">
+      <LandlordSidebar
+        isOpen={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+      />
 
-      <div className="flex-1 flex flex-col min-w-0">
-        <LandlordHeader title={title} />
-        <main className="relative flex-1 p-6 lg:p-8 max-w-7xl w-full mx-auto">
+      <div className="flex-1 flex flex-col min-w-0 lg:ml-64">
+        <LandlordHeader
+          title={title}
+          onOpenMenu={() => setMobileNavOpen(true)}
+        />
+        <main className="relative flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto overflow-x-clip">
           <Outlet />
           <RouteLoadingOverlay />
         </main>

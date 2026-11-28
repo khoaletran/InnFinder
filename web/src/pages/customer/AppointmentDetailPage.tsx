@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
   AlertCircle,
-  ArrowLeft,
   CheckCircle2,
   Clock,
   Compass,
@@ -230,25 +229,17 @@ export const AppointmentDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-[720px] w-full mx-auto px-4 sm:px-6 py-2 space-y-4">
-      {/* 1. THANH TIÊU ĐỀ & TRẠNG THÁI GỌN */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/80">
+    <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+      {/* 1. THANH TIÊU ĐỀ & TRẠNG THÁI */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-200/80">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('/appointments')}
-            className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-            title="Quay lại danh sách"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold text-slate-900">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg font-bold text-slate-900 tracking-tight">
                 Phiếu hẹn #{item.maDatLich}
               </h1>
               <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                   item.trangThai === 'HOAN_THANH'
                     ? 'bg-emerald-100 text-emerald-800'
                     : item.trangThai === 'HUY'
@@ -268,7 +259,10 @@ export const AppointmentDetailPage: React.FC = () => {
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Hẹn xem: <strong className="text-slate-800">{formatDateTime(item.ngayHen)}</strong>
+              Gửi yêu cầu lúc{' '}
+              <span className="font-medium text-slate-700 tabular-nums">
+                {item.thoiGianDat ? formatDateTime(item.thoiGianDat) : '---'}
+              </span>
             </p>
           </div>
         </div>
@@ -278,7 +272,7 @@ export const AppointmentDetailPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setChatOpen(true)}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-teal-700 hover:bg-teal-800 px-3.5 py-1.5 rounded-xl shadow-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 px-3.5 py-2 rounded-xl shadow-xs transition-colors cursor-pointer"
             >
               <MessageCircle className="w-3.5 h-3.5" />
               <span>Nhắn tin với Chủ trọ</span>
@@ -290,7 +284,7 @@ export const AppointmentDetailPage: React.FC = () => {
               onClick={() =>
                 document.getElementById('refund-progress')?.scrollIntoView({ behavior: 'smooth' })
               }
-              className="text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 px-3 py-1.5 rounded-xl border border-teal-200 transition-colors cursor-pointer"
+              className="text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 px-3 py-2 rounded-xl border border-teal-200 transition-colors cursor-pointer"
             >
               Tiến độ hoàn tiền ↓
             </button>
@@ -306,6 +300,73 @@ export const AppointmentDetailPage: React.FC = () => {
         fallbackTitle={item.tieuDePhong}
       />
 
+      {/* 2. THẺ HẸN XEM PHÒNG (HERO APPOINTMENT PASS) */}
+      <Card className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="flex items-start sm:items-center gap-4 min-w-0 flex-1">
+            <div className="w-20 h-20 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
+              {item.hinhAnh ? (
+                <img
+                  src={item.hinhAnh}
+                  alt={item.tieuDePhong}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-slate-400">
+                  <Home className="w-6 h-6" />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <Link
+                to={`/room/${item.maPhongTro}`}
+                className="text-base font-bold text-slate-900 hover:text-teal-700 block truncate transition-colors"
+              >
+                {item.tieuDePhong || `Phòng trọ #${item.maPhongTro}`}
+              </Link>
+              <p className="text-xs text-slate-500 flex items-center gap-1.5 truncate">
+                <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span className="truncate">{item.diaChiPhong || '---'}</span>
+              </p>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs">
+                <span className="font-bold text-teal-700 tabular-nums">
+                  {formatVND(item.giaThue)}/tháng
+                </span>
+                <span className="text-slate-300">•</span>
+                <span className="text-slate-600">
+                  Chủ trọ: <strong className="text-slate-800">{item.tenChuTro || 'Chủ trọ'}</strong>
+                </span>
+                {item.sdtChuTro && (
+                  <button
+                    type="button"
+                    onClick={() => setShowContactModal(true)}
+                    className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:text-teal-800 hover:underline cursor-pointer"
+                  >
+                    <Phone className="w-3 h-3" />
+                    <span>Gọi ngay</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 lg:w-auto lg:min-w-[300px] pt-3 lg:pt-0 border-t lg:border-t-0 lg:border-l border-slate-100 lg:pl-5">
+            <div className="rounded-xl bg-slate-50 px-3.5 py-2.5 border border-slate-200/70">
+              <p className="text-[11px] font-medium text-slate-500">Giờ hẹn xem phòng</p>
+              <p className="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">
+                {formatDateTime(item.ngayHen)}
+              </p>
+            </div>
+            <div className="rounded-xl bg-emerald-50/70 px-3.5 py-2.5 border border-emerald-200/70">
+              <p className="text-[11px] font-medium text-emerald-800">Tiền cọc giữ chân</p>
+              <p className="text-sm font-bold text-emerald-900 mt-0.5 tabular-nums">
+                {(item.coc ?? 0) > 0 ? formatVND(item.coc) : 'Không yêu cầu'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </Card>
+
       {actionSuccessMessage && (
         <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2.5 text-emerald-800 text-xs font-medium">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -319,33 +380,14 @@ export const AppointmentDetailPage: React.FC = () => {
         </div>
       )}
 
-      {/* 2. TIẾN TRÌNH LỊCH HẸN (TIMELINE DỮ LIỆU THẬT) */}
-      <Card className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
-        <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4 pb-2 border-b border-slate-100">
-          Tiến trình lịch hẹn
-        </h2>
-        <RentalTimeline
-          status={item.trangThai}
-          ngayHen={item.ngayHen}
-          thoiGianDat={item.thoiGianDat}
-          daNopCoc={isDepositPaid}
-          daNhanLaiCoc={item.daNhanLaiCoc}
-          khachHangDongY={item.khachHangDongY}
-          chuTroDongY={item.chuTroDongY}
-          liDoHuy={item.liDoHuy}
-          coc={item.coc}
-          trangThaiHoanCoc={item.trangThaiHoanCoc}
-        />
-      </Card>
-
-      {/* CẢNH BÁO TRANH CHẤP NO-SHOW (NẾU CHỦ TRỌ BÁO KHÁCH VẮNG MẶT) */}
+      {/* CÁC CẢNH BÁO NGỮ CẢNH KHI HỦY / TRANH CHẤP */}
       {item.trangThai === 'HUY' && item.liDoHuy?.includes('Chủ trọ báo khách vắng mặt') && (
         <Card className="bg-amber-50 rounded-2xl p-5 border border-amber-200 shadow-xs space-y-3">
           <div className="flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <div className="space-y-1">
               <h3 className="text-sm font-bold text-amber-900">
-                Chủ trọ đã báo bạn vắng mặt (No-show)
+                Chủ trọ đã báo bạn vắng mặt
               </h3>
               <p className="text-xs text-amber-700 leading-relaxed">
                 Khoản tiền cọc đang được sàn tạm giữ đối soát trong vòng 24h trước khi giải ngân bồi thường cho Chủ trọ. Nếu bạn thực tế đã có mặt hoặc bị vu oan, vui lòng bấm nút khiếu nại bên dưới kèm ảnh chụp trước cửa nhà trọ hoặc ảnh lịch sử cuộc gọi.
@@ -363,22 +405,20 @@ export const AppointmentDetailPage: React.FC = () => {
         </Card>
       )}
 
-      {/* THÔNG BÁO BÁO CÁO CHỦ TRỌ NO-SHOW */}
       {item.trangThai === 'HUY' && item.liDoHuy?.includes('Khách báo chủ trọ vắng mặt') && (
-        <div className="bg-sky-50 rounded-2xl p-4 border border-sky-200 flex items-start gap-3">
-          <Clock className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" />
+        <div className="bg-amber-50 rounded-2xl p-4 border border-amber-200 flex items-start gap-3">
+          <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <h3 className="text-xs font-bold text-sky-900">
+            <h3 className="text-xs font-bold text-amber-900">
               Đã ghi nhận báo cáo Chủ trọ vắng mặt
             </h3>
-            <p className="text-xs text-sky-700 leading-relaxed">
+            <p className="text-xs text-amber-800 leading-relaxed">
               Hệ thống đã ghi nhận Chủ trọ không đến dẫn xem phòng. Yêu cầu hoàn lại 100% tiền cọc của bạn đang được Ban Quản Trị đối soát và hoàn tiền về số tài khoản ngân hàng liên kết.
             </p>
           </div>
         </div>
       )}
 
-      {/* THÔNG BÁO QUÁ HẠN PHẢN HỒI TỰ ĐỘNG HỦY */}
       {item.trangThai === 'HUY' && item.liDoHuy?.includes('quá hạn phản hồi') && (
         <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 flex items-start gap-3">
           <Clock className="w-5 h-5 text-slate-600 shrink-0 mt-0.5" />
@@ -393,27 +433,24 @@ export const AppointmentDetailPage: React.FC = () => {
         </div>
       )}
 
-      {/* THÔNG BÁO TÌNH TRẠNG PHÒNG ĐÃ ĐƯỢC KHÁCH XEM SỚM HƠN CHỐT THUÊ */}
       {item.trangThai === 'HUY' &&
         (item.liDoHuy?.includes('chốt thuê') ||
           item.liDoHuy?.includes('khách hẹn xem sớm hơn') ||
           item.liDoHuy?.includes('khách hàng khác chốt thuê')) && (
-          <Card className="bg-linear-to-br from-amber-50/70 via-white to-teal-50/50 rounded-2xl p-5 border border-amber-200/90 shadow-xs space-y-4">
+          <Card className="bg-amber-50/70 rounded-2xl p-5 border border-amber-200/90 shadow-xs space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                 <Mail className="w-5 h-5" />
               </div>
               <div className="space-y-1 flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-amber-800 uppercase tracking-wider">
-                    Thông báo tình trạng phòng #{item.maPhongTro}
-                  </span>
-                </div>
+                <span className="text-xs font-semibold text-amber-800">
+                  Thông báo tình trạng phòng
+                </span>
                 <h3 className="text-sm font-bold text-slate-900">
                   Chào bạn {item.tenKhachHang || 'bạn'},
                 </h3>
                 <p className="text-xs text-slate-700 leading-relaxed">
-                  Phòng trọ <strong>#{item.maPhongTro}</strong> ({item.tieuDePhong || 'Phòng trọ'}) vừa được một khách hàng hẹn xem sớm hơn chốt thuê thành công.
+                  Phòng trọ <strong>{item.tieuDePhong || 'này'}</strong> vừa được một khách hàng hẹn xem sớm hơn chốt thuê thành công.
                 </p>
                 <p className="text-xs text-slate-500 italic">
                   InnFinder xin gửi lời xin lỗi vì bạn chưa kịp trải nghiệm căn phòng này!
@@ -421,12 +458,11 @@ export const AppointmentDetailPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Khối xác nhận hoàn cọc 100% */}
             <div className="p-3.5 bg-emerald-50/90 border border-emerald-200/90 rounded-xl text-emerald-900 text-xs flex items-start gap-2.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               <div>
                 <p className="font-bold">
-                  Hệ thống đã tự động tạo lệnh HOÀN TRẢ 100% CỌC ({formatVND(item.coc)})
+                  Hệ thống đã tự động tạo lệnh hoàn trả 100% cọc ({formatVND(item.coc)})
                 </p>
                 <p className="text-[11px] text-emerald-800 mt-0.5 leading-relaxed">
                   Khoản cọc giữ chân của bạn đang được xử lý hoàn tiền về tài khoản ngân hàng để bạn không phải mất công di chuyển vào ngày hẹn.
@@ -434,7 +470,6 @@ export const AppointmentDetailPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Gợi ý phòng tương tự */}
             <div className="pt-2 border-t border-slate-100 space-y-2">
               <p className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-amber-500" />
@@ -452,7 +487,7 @@ export const AppointmentDetailPage: React.FC = () => {
                 )}
                 <Link
                   to="/search"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors shadow-2xs"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition-colors shadow-2xs"
                 >
                   <Compass className="w-3.5 h-3.5" />
                   <span>Khám phá khu vực lân cận</span>
@@ -462,343 +497,360 @@ export const AppointmentDetailPage: React.FC = () => {
           </Card>
         )}
 
-      {/* 3. KHỐI TIẾN ĐỘ HOÀN TIỀN (Chỉ hiện khi phiếu HUY, đã nộp cọc và chưa nhận lại cọc) */}
-      {shouldShowRefundProgress && (
-        <Card
-          id="refund-progress"
-          className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-3"
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-              <RefreshCw className="w-4 h-4 text-teal-600" />
-              <span>Tiến độ hoàn tiền cọc</span>
+      {/* 3. BỐ CỤC 2 CỘT: TIẾN TRÌNH (TRÁI) + VIỆC CẦN LÀM TIẾP THEO (PHẢI) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* CỘT TRÁI: TIẾN TRÌNH & HOÀN TIỀN */}
+        <div className="lg:col-span-7 space-y-4">
+          <Card className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+            <h2 className="text-[15px] font-semibold text-slate-900 mb-4 pb-2.5 border-b border-slate-100">
+              Tiến trình buổi hẹn
             </h2>
-            {refundStatus === 'THANH_CONG' ? (
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Đã hoàn tiền
-              </span>
-            ) : refundStatus === 'THAT_BAI' ? (
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700 flex items-center gap-1">
-                <XCircle className="w-3.5 h-3.5" />
-                Từ chối hoàn tiền
-              </span>
-            ) : (
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-800 flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" />
-                Đang chờ hoàn tiền
-              </span>
-            )}
-          </div>
+            <RentalTimeline
+              status={item.trangThai}
+              ngayHen={item.ngayHen}
+              thoiGianDat={item.thoiGianDat}
+              daNopCoc={isDepositPaid}
+              daNhanLaiCoc={item.daNhanLaiCoc}
+              khachHangDongY={item.khachHangDongY}
+              chuTroDongY={item.chuTroDongY}
+              liDoHuy={item.liDoHuy}
+              coc={item.coc}
+              trangThaiHoanCoc={item.trangThaiHoanCoc}
+            />
+          </Card>
 
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
-            <span className="text-slate-600 font-medium">Số tiền cọc cần hoàn:</span>
-            <span className="text-sm font-bold text-slate-900">{formatVND(item.coc)}</span>
-          </div>
-
-          {refundStatus === 'THANH_CONG' ? (
-            <p className="text-xs text-emerald-700 bg-emerald-50 p-3 rounded-xl border border-emerald-100">
-              ✓ Tiền cọc đã được chuyển hoàn về tài khoản ngân hàng của bạn
-              {item.thoiGianHoanCoc ? ` lúc ${formatDateTime(item.thoiGianHoanCoc)}` : ''}.
-            </p>
-          ) : refundStatus === 'THAT_BAI' ? (
-            <div className="p-3 bg-rose-50 rounded-xl border border-rose-100 text-xs space-y-2">
-              <p className="text-rose-700 font-medium">
-                Lý do từ chối: {item.lyDoTuChoiHoanCoc || 'Thông tin tài khoản nhận tiền chưa chính xác.'}
-              </p>
-              <div className="flex items-center gap-2 pt-1">
-                <Link
-                  to={`/transactions/${item.maGiaoDichHoanCoc || ''}`}
-                  className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs"
-                >
-                  Cập nhật lại tài khoản
-                </Link>
-                <Link
-                  to={`/complaints?appointmentId=${item.maDatLich}`}
-                  className="px-3 py-1.5 bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 font-bold rounded-lg text-xs"
-                >
-                  Gửi khiếu nại
-                </Link>
-              </div>
-            </div>
-          ) : bankAccounts.length === 0 ? (
-            <div className="p-3.5 bg-amber-50 rounded-xl border border-amber-200 text-xs space-y-2.5">
-              <div className="flex items-start gap-2 text-amber-900">
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold">Bạn chưa liên kết tài khoản ngân hàng nhận tiền!</p>
-                  <p className="text-amber-800 mt-0.5 leading-relaxed">
-                    Hệ thống đã tạo lệnh hoàn tiền nhưng chưa có số tài khoản của bạn. Vui lòng cập nhật tài khoản ngân hàng ngay để Ban Quản Trị chuyển khoản hoàn cọc.
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowLinkBankModal(true)}
-                  className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs transition-colors cursor-pointer"
-                >
-                  Liên kết &amp; cập nhật STK nhận tiền
-                </button>
-                {item.maGiaoDichHoanCoc && (
-                  <Link
-                    to={`/transactions/${item.maGiaoDichHoanCoc}`}
-                    className="px-3 py-1.5 bg-white border border-amber-300 text-amber-800 hover:bg-amber-100/60 font-bold rounded-lg text-xs transition-colors"
-                  >
-                    Xem biên nhận hoàn cọc
-                  </Link>
-                )}
-              </div>
-            </div>
-          ) : (
-            <p className="text-xs text-slate-600 bg-sky-50/70 p-3 rounded-xl border border-sky-100">
-              Hệ thống đã ghi nhận yêu cầu hoàn tiền về tài khoản{' '}
-              <strong className="text-slate-800">
-                {bankAccounts[0].tenNganHang} - {bankAccounts[0].soTaiKhoan}
-              </strong>
-              . Ban Quản Trị đang đối soát và chuyển khoản hoàn tiền cho bạn.
-            </p>
-          )}
-
-          {item.maGiaoDichHoanCoc && (
-            <div className="pt-1 text-right">
-              <Link
-                to={`/transactions/${item.maGiaoDichHoanCoc}`}
-                className="text-xs text-teal-600 hover:underline font-medium inline-flex items-center gap-1"
-              >
-                <span>Xem chi tiết giao dịch</span>
-                <ExternalLink className="w-3 h-3" />
-              </Link>
-            </div>
-          )}
-        </Card>
-      )}
-
-      {/* 4. CỤM NÚT HÀNH ĐỘNG THEO NGỮ CẢNH (Chỉ hiện khi lịch CÒN HIỆU LỰC) */}
-      {item.trangThai === 'CHO_XAC_NHAN' && (
-        <div className="space-y-2.5 pt-1">
-          {!isDepositPaid && (item.coc ?? 0) > 0 && (
-            <>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-900">
-                <div className="flex items-start gap-2.5">
-                  <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                  <div className="text-xs">
-                    <p className="font-bold text-amber-950">Chờ nộp cọc giữ chân (15 phút)</p>
-                    <p className="text-amber-800 mt-0.5">
-                      Lịch xem sẽ tự động hủy nếu không hoàn tất nộp cọc trước khi hết giờ.
-                    </p>
-                  </div>
-                </div>
-                {depositCountdown.formattedTime && (
-                  <div className="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-amber-300 shadow-2xs self-start sm:self-center">
-                    <span className="text-[11px] font-semibold text-amber-700">Còn lại:</span>
-                    <span className="font-mono text-sm font-extrabold text-rose-600">
-                      {depositCountdown.isExpired ? '00:00' : depositCountdown.formattedTime}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <Link
-                to={`/appointments/deposit/${item.maDatLich}`}
-                className="w-full py-2.5 px-4 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-xl transition-colors text-center block shadow-xs"
-              >
-                Nộp tiền cọc giữ chân ({formatVND(item.coc)})
-              </Link>
-            </>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowCancelModal(true)}
-            disabled={isActionLoading}
-            className="w-full py-2 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
-          >
-            Hủy yêu cầu đặt lịch
-          </button>
-        </div>
-      )}
-
-      {item.trangThai === 'XAC_NHAN' && (
-        <div className="space-y-2 pt-1">
-          {!isDepositPaid && (item.coc ?? 0) > 0 && (
-            <Link
-              to={`/appointments/deposit/${item.maDatLich}`}
-              className="w-full py-2.5 px-4 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-xl transition-colors text-center block shadow-xs"
+          {shouldShowRefundProgress && (
+            <Card
+              id="refund-progress"
+              className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-3"
             >
-              Nộp tiền cọc giữ chân ({formatVND(item.coc)})
-            </Link>
-          )}
+              <div className="flex items-center justify-between">
+                <h2 className="text-[15px] font-semibold text-slate-900 flex items-center gap-1.5">
+                  <RefreshCw className="w-4 h-4 text-teal-700" />
+                  <span>Tiến độ hoàn tiền cọc</span>
+                </h2>
+                {refundStatus === 'THANH_CONG' ? (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Đã hoàn tiền
+                  </span>
+                ) : refundStatus === 'THAT_BAI' ? (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 flex items-center gap-1">
+                    <XCircle className="w-3.5 h-3.5" />
+                    Từ chối hoàn tiền
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5" />
+                    Đang chờ hoàn tiền
+                  </span>
+                )}
+              </div>
 
-          {isDepositPaid && !item.daNhanLaiCoc && (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowConfirmRefundModal(true)}
-                disabled={isActionLoading}
-                className="w-full py-2.5 px-4 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all cursor-pointer shadow-xs flex items-center justify-center gap-2"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Đã nhận lại cọc từ Chủ trọ</span>
-              </button>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
+                <span className="text-slate-600 font-medium">Số tiền cọc cần hoàn:</span>
+                <span className="text-sm font-bold text-slate-900 tabular-nums">
+                  {formatVND(item.coc)}
+                </span>
+              </div>
 
-              {item.ngayHen &&
-                new Date().getTime() >= new Date(item.ngayHen).getTime() + 30 * 60 * 1000 && (
+              {refundStatus === 'THANH_CONG' ? (
+                <p className="text-xs text-emerald-700 bg-emerald-50 p-3 rounded-xl border border-emerald-100">
+                  ✓ Tiền cọc đã được chuyển hoàn về tài khoản ngân hàng của bạn
+                  {item.thoiGianHoanCoc ? ` lúc ${formatDateTime(item.thoiGianHoanCoc)}` : ''}.
+                </p>
+              ) : refundStatus === 'THAT_BAI' ? (
+                <div className="p-3 bg-rose-50 rounded-xl border border-rose-100 text-xs space-y-2">
+                  <p className="text-rose-700 font-medium">
+                    Lý do từ chối: {item.lyDoTuChoiHoanCoc || 'Thông tin tài khoản nhận tiền chưa chính xác.'}
+                  </p>
+                  <div className="flex items-center gap-2 pt-1">
+                    <Link
+                      to={`/transactions/${item.maGiaoDichHoanCoc || ''}`}
+                      className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg text-xs"
+                    >
+                      Cập nhật lại tài khoản
+                    </Link>
+                    <Link
+                      to={`/complaints?appointmentId=${item.maDatLich}`}
+                      className="px-3 py-1.5 bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 font-semibold rounded-lg text-xs"
+                    >
+                      Gửi khiếu nại
+                    </Link>
+                  </div>
+                </div>
+              ) : bankAccounts.length === 0 ? (
+                <div className="p-3.5 bg-amber-50 rounded-xl border border-amber-200 text-xs space-y-2.5">
+                  <div className="flex items-start gap-2 text-amber-900">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-bold">Bạn chưa liên kết tài khoản ngân hàng nhận tiền!</p>
+                      <p className="text-amber-800 mt-0.5 leading-relaxed">
+                        Hệ thống đã tạo lệnh hoàn tiền nhưng chưa có số tài khoản của bạn. Vui lòng cập nhật tài khoản ngân hàng ngay để Ban Quản Trị chuyển khoản hoàn cọc.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowLinkBankModal(true)}
+                      className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg text-xs transition-colors cursor-pointer"
+                    >
+                      Liên kết &amp; cập nhật STK nhận tiền
+                    </button>
+                    {item.maGiaoDichHoanCoc && (
+                      <Link
+                        to={`/transactions/${item.maGiaoDichHoanCoc}`}
+                        className="px-3 py-1.5 bg-white border border-amber-300 text-amber-800 hover:bg-amber-100/60 font-semibold rounded-lg text-xs transition-colors"
+                      >
+                        Xem biên nhận hoàn cọc
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              ) : !item.maGiaoDichHoanCoc ? (
+                <div className="p-3.5 bg-amber-50 rounded-xl border border-amber-200 text-xs space-y-2.5">
+                  <p className="text-amber-900 leading-relaxed">
+                    Lịch hẹn đã hủy và đủ điều kiện hoàn lại tiền cọc. Bấm gửi yêu cầu và xác nhận tài khoản ngân hàng nhận tiền để Ban Quản Trị chuyển hoàn.
+                  </p>
                   <button
                     type="button"
-                    onClick={() => setShowReportLandlordNoShowModal(true)}
-                    disabled={isActionLoading}
-                    className="w-full py-2.5 px-4 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-all cursor-pointer shadow-2xs flex items-center justify-center gap-2"
+                    onClick={() => setShowLinkBankModal(true)}
+                    className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg text-xs transition-colors cursor-pointer"
                   >
-                    <AlertCircle className="w-4 h-4 text-rose-600" />
-                    <span>Báo Chủ trọ vắng mặt (No-show)</span>
+                    Gửi yêu cầu hoàn cọc
                   </button>
+                </div>
+              ) : (
+                <p className="text-xs text-amber-900 bg-amber-50/70 p-3 rounded-xl border border-amber-200">
+                  Hệ thống đã ghi nhận yêu cầu hoàn tiền về tài khoản{' '}
+                  <strong className="text-slate-800">
+                    {bankAccounts[0].tenNganHang} - {bankAccounts[0].soTaiKhoan}
+                  </strong>
+                  . Ban Quản Trị đang đối soát và chuyển khoản hoàn tiền cho bạn.
+                </p>
+              )}
+
+              {item.maGiaoDichHoanCoc && (
+                <div className="pt-1 text-right">
+                  <Link
+                    to={`/transactions/${item.maGiaoDichHoanCoc}`}
+                    className="text-xs text-teal-700 hover:underline font-medium inline-flex items-center gap-1"
+                  >
+                    <span>Xem chi tiết giao dịch</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                </div>
+              )}
+            </Card>
+          )}
+        </div>
+
+        {/* CỘT PHẢI (STICKY): VIỆC CẦN LÀM TIẾP THEO */}
+        <div className="lg:col-span-5 lg:sticky lg:top-6 space-y-4">
+          <Card className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs space-y-4">
+            <div className="pb-2.5 border-b border-slate-100">
+              <h2 className="text-[15px] font-semibold text-slate-900">
+                Việc cần làm tiếp theo
+              </h2>
+            </div>
+
+            {item.trangThai === 'CHO_XAC_NHAN' && (
+              <div className="space-y-3">
+                {!isDepositPaid && (item.coc ?? 0) > 0 ? (
+                  <>
+                    <div className="p-3.5 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-900 space-y-2">
+                      <div className="flex items-start gap-2">
+                        <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <div className="text-xs">
+                          <p className="font-bold text-amber-950">Chờ nộp cọc giữ chân (15 phút)</p>
+                          <p className="text-amber-800 mt-0.5 leading-relaxed">
+                            Lịch xem sẽ tự động hủy nếu không hoàn tất nộp cọc trước khi hết giờ.
+                          </p>
+                        </div>
+                      </div>
+                      {depositCountdown.formattedTime && (
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-amber-300 shadow-2xs">
+                          <span className="text-[11px] font-semibold text-amber-700">Còn lại:</span>
+                          <span className="font-mono text-sm font-extrabold text-rose-600 tabular-nums">
+                            {depositCountdown.isExpired ? '00:00' : depositCountdown.formattedTime}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <Link
+                      to={`/appointments/deposit/${item.maDatLich}`}
+                      className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition-colors text-center block shadow-xs"
+                    >
+                      Nộp tiền cọc giữ chân ({formatVND(item.coc)})
+                    </Link>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Yêu cầu đặt lịch đã được gửi. Chủ trọ sẽ xác nhận khung giờ xem phòng trong thời gian sớm nhất.
+                  </p>
                 )}
 
-              <button
-                type="button"
-                onClick={() => setShowCancelModal(true)}
-                disabled={isActionLoading}
-                className="w-full py-2 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
-              >
-                Hủy lịch xem phòng
-              </button>
-            </>
-          )}
-
-          {item.daNhanLaiCoc &&
-            (item.khachHangDongY === null || item.khachHangDongY === undefined) && (
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmRentalModal(true)}
-                  disabled={isActionLoading}
-                  className="py-2.5 px-4 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-xl transition-all cursor-pointer shadow-xs"
-                >
-                  Xác nhận thuê
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowDeclineModal(true)}
-                  disabled={isActionLoading}
-                  className="py-2.5 px-4 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition-colors cursor-pointer"
-                >
-                  Không thuê
-                </button>
+                <div className="pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setShowCancelModal(true)}
+                    disabled={isActionLoading}
+                    className="w-full py-2 px-3 text-xs font-semibold text-rose-700 bg-rose-50/70 hover:bg-rose-100 border border-rose-200/80 rounded-xl transition-colors cursor-pointer"
+                  >
+                    Hủy yêu cầu đặt lịch
+                  </button>
+                </div>
               </div>
             )}
 
-          {item.daNhanLaiCoc && item.khachHangDongY === true && (
-            <p className="text-xs text-teal-700 bg-teal-50 p-3 rounded-xl border border-teal-100 font-medium">
-              ✓ Bạn đã chọn Đồng ý thuê. Đang chờ Chủ trọ xác nhận.
-            </p>
-          )}
-        </div>
-      )}
+            {item.trangThai === 'XAC_NHAN' && (
+              <div className="space-y-4">
+                {!isDepositPaid && (item.coc ?? 0) > 0 && (
+                  <div className="space-y-3">
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Chủ trọ đã xác nhận lịch. Hãy hoàn tất cọc giữ chân để giữ khung giờ xem phòng.
+                    </p>
+                    <Link
+                      to={`/appointments/deposit/${item.maDatLich}`}
+                      className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition-colors text-center block shadow-xs"
+                    >
+                      Nộp tiền cọc giữ chân ({formatVND(item.coc)})
+                    </Link>
+                  </div>
+                )}
 
-      {item.trangThai === 'HOAN_THANH' && (
-        <div className="grid gap-2 pt-1 sm:grid-cols-2">
-          <RoommateBookingLink id={item.maDatLich} />
-          <Link
-            to={`/reviews/create/${item.maPhongTro}?roomTitle=${encodeURIComponent(
-              item.tieuDePhong || '',
-            )}&roomAddress=${encodeURIComponent(
-              item.diaChiPhong || '',
-            )}&roomImage=${encodeURIComponent(item.hinhAnh || '')}`}
-            className="w-full py-2.5 px-4 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors text-center block shadow-xs"
-          >
-            {isReviewed ? 'Xem / Cập nhật đánh giá' : 'Đánh giá phòng ngay'}
-          </Link>
-        </div>
-      )}
+                {isDepositPaid && !item.daNhanLaiCoc && (
+                  <>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Tại buổi xem phòng, Chủ trọ sẽ hoàn trả trực tiếp{' '}
+                      <strong className="text-slate-900 tabular-nums">{formatVND(item.coc)}</strong>{' '}
+                      cho bạn. Sau khi nhận đủ tiền, hãy bấm xác nhận bên dưới.
+                    </p>
 
-      {/* 5. CARD THÔNG TIN LỊCH HẸN (ĐƠN GIẢN, RÕ RÀNG) */}
-      <Card className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-4">
-        <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider pb-2 border-b border-slate-100">
-          Thông tin lịch hẹn
-        </h2>
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmRefundModal(true)}
+                      disabled={isActionLoading}
+                      className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-colors cursor-pointer shadow-xs flex items-center justify-center gap-2"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Đã nhận lại cọc từ Chủ trọ</span>
+                    </button>
 
-        {/* Thông tin phòng trọ */}
-        <div className="flex items-center gap-3.5">
-          <div className="w-16 h-16 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
-            {item.hinhAnh ? (
-              <img
-                src={item.hinhAnh}
-                alt={item.tieuDePhong}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-slate-400">
-                <Home className="w-6 h-6" />
+                    <div className="pt-3 border-t border-slate-100 space-y-2">
+                      <p className="text-[11px] font-medium text-slate-500">
+                        Gặp sự cố hoặc thay đổi kế hoạch?
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {item.ngayHen &&
+                          new Date().getTime() >= new Date(item.ngayHen).getTime() + 30 * 60 * 1000 && (
+                            <button
+                              type="button"
+                              onClick={() => setShowReportLandlordNoShowModal(true)}
+                              disabled={isActionLoading}
+                              className="flex-1 min-w-[140px] py-2 px-3 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                            >
+                              <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                              <span>Báo Chủ trọ vắng mặt</span>
+                            </button>
+                          )}
+
+                        <button
+                          type="button"
+                          onClick={() => setShowCancelModal(true)}
+                          disabled={isActionLoading}
+                          className="flex-1 min-w-[120px] py-2 px-3 text-xs font-semibold text-slate-600 hover:text-rose-700 bg-slate-50 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-xl transition-colors cursor-pointer"
+                        >
+                          Hủy lịch xem phòng
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {item.daNhanLaiCoc &&
+                  (item.khachHangDongY === null || item.khachHangDongY === undefined) && (
+                    <div className="space-y-3">
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        Bạn đã nhận lại tiền cọc. Vui lòng chọn quyết định thuê phòng sau buổi xem thực tế:
+                      </p>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmRentalModal(true)}
+                          disabled={isActionLoading}
+                          className="py-2.5 px-4 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition-colors cursor-pointer shadow-xs"
+                        >
+                          Xác nhận thuê
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowDeclineModal(true)}
+                          disabled={isActionLoading}
+                          className="py-2.5 px-4 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors cursor-pointer"
+                        >
+                          Không thuê
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                {item.daNhanLaiCoc && item.khachHangDongY === true && (
+                  <p className="text-xs text-teal-800 bg-teal-50 p-3.5 rounded-xl border border-teal-200 font-medium leading-relaxed">
+                    ✓ Bạn đã chọn Đồng ý thuê. Đang chờ Chủ trọ xác nhận để hoàn tất giao dịch.
+                  </p>
+                )}
               </div>
             )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <Link
-              to={`/room/${item.maPhongTro}`}
-              className="text-sm font-bold text-slate-900 hover:text-teal-600 block truncate"
-            >
-              {item.tieuDePhong || `Phòng trọ #${item.maPhongTro}`}
-            </Link>
-            <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1 truncate">
-              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span className="truncate">{item.diaChiPhong || '---'}</span>
-            </p>
-            <p className="text-xs font-extrabold text-teal-700 mt-1">
-              {formatVND(item.giaThue)}/tháng
-            </p>
-          </div>
-        </div>
 
-        {/* Bảng chi tiết */}
-        <div className="pt-2 border-t border-slate-100 text-xs space-y-2">
-          <div className="flex justify-between py-1">
-            <span className="text-slate-500">Giờ hẹn xem phòng</span>
-            <span className="font-bold text-slate-800">{formatDateTime(item.ngayHen)}</span>
-          </div>
+            {item.trangThai === 'HOAN_THANH' && (
+              <div className="space-y-3">
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Chúc mừng bạn đã chốt thuê phòng thành công! Bạn có thể đánh giá trải nghiệm hoặc tìm bạn ở ghép cho phòng này.
+                </p>
+                <div className="grid gap-2">
+                  <Link
+                    to={`/reviews/create/${item.maPhongTro}?roomTitle=${encodeURIComponent(
+                      item.tieuDePhong || '',
+                    )}&roomAddress=${encodeURIComponent(
+                      item.diaChiPhong || '',
+                    )}&roomImage=${encodeURIComponent(item.hinhAnh || '')}`}
+                    className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition-colors text-center block shadow-xs"
+                  >
+                    {isReviewed ? 'Xem / Cập nhật đánh giá' : 'Đánh giá phòng ngay'}
+                  </Link>
+                  <RoommateBookingLink id={item.maDatLich} />
+                </div>
+              </div>
+            )}
 
-          <div className="flex justify-between py-1">
-            <span className="text-slate-500">Tiền cọc giữ chân</span>
-            <span className="font-bold text-slate-800">
-              {(item.coc ?? 0) > 0 ? formatVND(item.coc) : 'Không yêu cầu cọc'}
-            </span>
-          </div>
-
-          <div className="flex justify-between py-1">
-            <span className="text-slate-500">Thời gian gửi yêu cầu</span>
-            <span className="text-slate-700">
-              {item.thoiGianDat ? formatDateTime(item.thoiGianDat) : '---'}
-            </span>
-          </div>
-
-          <div className="flex justify-between items-center py-1">
-            <span className="text-slate-500">Chủ trọ</span>
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-slate-800">
-                {item.tenChuTro || 'Chủ trọ'}
-              </span>
-              {item.sdtChuTro && (
-                <button
-                  type="button"
-                  onClick={() => setShowContactModal(true)}
-                  className="text-[11px] font-semibold text-teal-600 hover:underline flex items-center gap-1 cursor-pointer"
+            {item.trangThai === 'HUY' && (
+              <div className="space-y-3">
+                {item.liDoHuy ? (
+                  <div className="text-xs">
+                    <span className="font-semibold text-rose-700 block mb-1">Lý do hủy lịch:</span>
+                    <p className="text-rose-800 bg-rose-50 p-3 rounded-xl border border-rose-100 leading-relaxed">
+                      {item.liDoHuy}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Lịch hẹn này đã kết thúc. Bạn có thể tiếp tục tìm kiếm các phòng trọ phù hợp khác trên InnFinder.
+                  </p>
+                )}
+                <Link
+                  to="/search"
+                  className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition-colors text-center block shadow-xs"
                 >
-                  <Phone className="w-3 h-3" />
-                  <span>Gọi ngay</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {item.liDoHuy && (
-            <div className="pt-2 border-t border-slate-100">
-              <span className="font-bold text-rose-600 block mb-0.5">Lý do hủy:</span>
-              <p className="text-rose-700 bg-rose-50 p-2.5 rounded-xl border border-rose-100 leading-relaxed">
-                {item.liDoHuy}
-              </p>
-            </div>
-          )}
+                  Tìm phòng trọ khác
+                </Link>
+              </div>
+            )}
+          </Card>
         </div>
-      </Card>
+      </div>
 
       {/* MODAL XÁC NHẬN ĐÃ NHẬN LẠI CỌC */}
       {showConfirmRefundModal && (
@@ -830,7 +882,7 @@ export const AppointmentDetailPage: React.FC = () => {
                 disabled={isActionLoading}
                 className="flex-1 py-2 px-3 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl cursor-pointer"
               >
-                {isActionLoading ? 'Đang xử lý...' : 'Đã nhận đủ'}
+                {isActionLoading ? 'Đang xử lý…' : 'Đã nhận đủ'}
               </button>
             </div>
           </div>
@@ -863,7 +915,7 @@ export const AppointmentDetailPage: React.FC = () => {
                 disabled={isActionLoading}
                 className="flex-1 py-2 px-3 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-xl cursor-pointer"
               >
-                {isActionLoading ? 'Đang xử lý...' : 'Đồng ý thuê'}
+                {isActionLoading ? 'Đang xử lý…' : 'Đồng ý thuê'}
               </button>
             </div>
           </div>
@@ -897,7 +949,7 @@ export const AppointmentDetailPage: React.FC = () => {
         }
         cancelButtonText={
           isActionLoading
-            ? 'Đang hủy...'
+            ? 'Đang hủy…'
             : isLateCancel
               ? 'Chấp nhận mất cọc & Hủy'
               : isDepositPaid && (item.coc || 0) > 0
@@ -968,7 +1020,7 @@ export const AppointmentDetailPage: React.FC = () => {
             <div className="w-12 h-12 rounded-full bg-rose-50 border border-rose-100 flex items-center justify-center mx-auto text-rose-600">
               <AlertCircle className="w-6 h-6 stroke-[2.2]" />
             </div>
-            <h3 className="text-base font-bold text-slate-900">Báo Chủ trọ vắng mặt (No-show)?</h3>
+            <h3 className="text-base font-bold text-slate-900">Báo Chủ trọ vắng mặt?</h3>
             <div className="text-xs text-slate-600 leading-relaxed text-left bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
               <p>Bạn đang báo cáo Chủ trọ không đến dẫn xem phòng sau 30 phút giờ hẹn:</p>
               <ul className="list-disc list-inside space-y-1 text-slate-700">
@@ -992,7 +1044,7 @@ export const AppointmentDetailPage: React.FC = () => {
                 disabled={isActionLoading}
                 className="flex-1 py-2 px-3 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl cursor-pointer"
               >
-                {isActionLoading ? 'Đang gửi...' : 'Xác nhận báo vắng mặt'}
+                {isActionLoading ? 'Đang gửi…' : 'Xác nhận báo vắng mặt'}
               </button>
             </div>
           </div>
@@ -1013,7 +1065,7 @@ export const AppointmentDetailPage: React.FC = () => {
             if (item.maGiaoDichHoanCoc) {
               await transactionService.retryRefund(item.maGiaoDichHoanCoc, payload);
             } else {
-              await authUserService.addBankAccount(payload);
+              await transactionService.requestRefund(item.maDatLich, payload);
             }
             await queryClient.invalidateQueries({ queryKey: ['users', 'bank-accounts'] });
             await queryClient.invalidateQueries({ queryKey: ['transactions', 'my-history'] });

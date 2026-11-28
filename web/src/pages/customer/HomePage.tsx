@@ -1,18 +1,17 @@
-import React from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Building2, Search } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
-import { PageContainer } from "@/components/common/PageContainer";
-import { PopularAreaCard } from "@/components/room/PopularAreaCard";
-import { RecommendedRoomsSection } from "@/components/room/RecommendedRoomsSection";
-import { DepositMechanismSection } from "@/components/room/landing/DepositMechanismSection";
-import { FaqSection } from "@/components/room/landing/FaqSection";
-import { FeaturedRoomsSection } from "@/components/room/landing/FeaturedRoomsSection";
-import { RoommateLanding } from "@/components/roommate/RoommateCards";
-import { HeroSection } from "@/components/room/landing/HeroSection";
-import { roomService } from "@/services/room.service";
-import { useAuthStore } from "@/store/useAuthStore";
-import { formatVNDShort } from "@/utils/formatters";
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowRight, Building2, Search } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { PageContainer } from '@/components/common/PageContainer';
+import { PopularAreaCard } from '@/components/room/PopularAreaCard';
+import { DepositMechanismSection } from '@/components/room/landing/DepositMechanismSection';
+import { FaqSection } from '@/components/room/landing/FaqSection';
+import { FeaturedRoomsSection } from '@/components/room/landing/FeaturedRoomsSection';
+import { RoommateLanding } from '@/components/roommate/RoommateCards';
+import { HeroSection } from '@/components/room/landing/HeroSection';
+import { roomService } from '@/services/room.service';
+import { useAuthStore } from '@/store/useAuthStore';
+import { formatVNDShort } from '@/utils/formatters';
 
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
@@ -24,7 +23,7 @@ export const HomePage: React.FC = () => {
     isError: areasError,
     refetch: refetchAreas,
   } = useQuery({
-    queryKey: ["rooms", "popular-areas"],
+    queryKey: ['rooms', 'popular-areas'],
     queryFn: roomService.getPopularAreas,
     staleTime: 5 * 60 * 1000,
     refetchInterval: 5 * 60 * 1000,
@@ -32,34 +31,46 @@ export const HomePage: React.FC = () => {
 
   const handleLandlordAction = () => {
     if (isAuthenticated && isChuTro) {
-      navigate("/landlord/rooms/create");
+      navigate('/landlord/rooms/create');
       return;
     }
     if (isAuthenticated) {
-      navigate("/profile");
+      navigate('/profile');
       return;
     }
-    navigate("/register");
+    navigate('/register');
   };
 
-  return (
-    <div className="flex-1 bg-slate-50 flex flex-col">
-      {/* 1. Hero Section + Tìm kiếm thường / AI */}
-      <HeroSection />
-      <FeaturedRoomsSection />
-      {!isChuTro && <RoommateLanding />}
+  const areasGridClass =
+    popularAreas.length <= 1
+      ? 'grid-cols-1 max-w-sm'
+      : popularAreas.length === 2
+        ? 'grid-cols-1 sm:grid-cols-2'
+        : popularAreas.length === 3
+          ? 'grid-cols-1 sm:grid-cols-3'
+          : popularAreas.length === 4
+            ? 'grid-cols-2 sm:grid-cols-4'
+            : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6';
 
-      {/* 2. Khu vực phổ biến */}
-      <PageContainer width="wide" className="py-10 space-y-6">
+  return (
+    <div className="flex-1 bg-bg flex flex-col">
+      {/* 1. Hero Section (bg-surface) */}
+      <HeroSection />
+
+      {/* 2. Khu vực phổ biến (bg-bg, co giãn theo số lượng dữ liệu) */}
+      <PageContainer width="wide" className="py-9 space-y-5">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-text tracking-tight">
               Khu vực phổ biến
             </h2>
+            <p className="text-sm text-text-muted mt-0.5">
+              Khám phá nhanh các khu vực có nhiều phòng đang mở cho thuê.
+            </p>
           </div>
           <Link
             to="/search/map"
-            className="text-sm font-semibold text-teal-700 hover:text-teal-800 flex items-center gap-1 shrink-0"
+            className="text-sm font-semibold text-accent hover:text-accent-hover flex items-center gap-1 shrink-0"
           >
             <span>Xem bản đồ</span>
             <ArrowRight className="w-4 h-4" />
@@ -75,41 +86,40 @@ export const HomePage: React.FC = () => {
             {Array.from({ length: 6 }, (_, index) => (
               <div
                 key={index}
-                className="h-44 sm:h-52 rounded-2xl bg-slate-200 animate-pulse"
+                className="h-44 sm:h-48 rounded-[var(--radius-card)] bg-surface-muted animate-pulse"
               />
             ))}
           </div>
         ) : areasError ? (
           <div
             role="alert"
-            className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600"
+            className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-sm text-text-secondary"
           >
             <p>Chưa tải được khu vực phổ biến.</p>
             <button
               type="button"
               onClick={() => void refetchAreas()}
-              className="mt-2 font-semibold text-teal-700 hover:underline cursor-pointer"
+              className="mt-2 font-semibold text-accent hover:underline cursor-pointer"
             >
               Thử lại
             </button>
           </div>
         ) : popularAreas.length === 0 ? (
-          <p className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
-            Chưa có khu vực đủ thông tin để hiển thị. Bạn có thể xem các phòng
-            đang đăng trên bản đồ.
+          <p className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-sm text-text-secondary">
+            Chưa có khu vực đủ thông tin để hiển thị. Bạn có thể xem các phòng đang đăng trên bản đồ.
           </p>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+          <div className={`grid ${areasGridClass} gap-4`}>
             {popularAreas.map((area) => (
               <PopularAreaCard
                 key={area.keyword}
                 name={area.name}
                 roomCountText={
                   area.roomCount +
-                  " phòng" +
+                  ' phòng' +
                   (area.minPrice !== null
-                    ? " · từ " + formatVNDShort(area.minPrice)
-                    : "")
+                    ? ', từ ' + formatVNDShort(area.minPrice)
+                    : '')
                 }
                 keyword={area.keyword}
                 imageUrl={area.imageUrl}
@@ -119,35 +129,37 @@ export const HomePage: React.FC = () => {
         )}
       </PageContainer>
 
-      {/* 4b. Gợi ý phòng cá nhân hóa (AI Hybrid Recommendation) */}
-      <RecommendedRoomsSection />
+      {/* 3. Phòng nổi bật (bg-surface, đã tích hợp tab Dành cho bạn / Mới nhất / Giá tốt) */}
+      <FeaturedRoomsSection />
 
-      {/* 5. Quy trình đặt lịch & Bảo chứng cọc 4 bước */}
+      {/* 4. Tìm người ở ghép (bg-bg) */}
+      {!isChuTro && <RoommateLanding />}
+
+      {/* 5. Quy trình đặt lịch & Bảo chứng cọc 4 bước (bg-surface) */}
       <div id="deposit-mechanism" className="scroll-mt-20">
         <DepositMechanismSection />
       </div>
 
-      {/* 6. Câu hỏi thường gặp */}
+      {/* 6. Câu hỏi thường gặp (bg-bg) */}
       <FaqSection />
 
-      {/* 8. Final Conversion CTA */}
-      <section className="bg-slate-900 text-white py-12 border-t border-slate-800">
+      {/* 6. Final Conversion CTA */}
+      <section className="bg-sidebar-bg text-white py-12 border-t border-[var(--sidebar-border)]">
         <PageContainer width="wide">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2 max-w-2xl">
               <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
                 Sẵn sàng tìm phòng ưng ý hoặc cho thuê phòng minh bạch?
               </h2>
-              <p className="text-sm text-slate-300">
-                Trải nghiệm tìm kiếm trên bản đồ, đặt lịch xem phòng an toàn và
-                quản lý giao dịch rõ ràng ngay hôm nay.
+              <p className="text-sm text-[var(--sidebar-text)]">
+                Trải nghiệm tìm kiếm trên bản đồ, đặt lịch xem phòng an toàn và quản lý giao dịch rõ ràng ngay hôm nay.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <button
                 type="button"
-                onClick={() => navigate("/search")}
-                className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-sm font-bold shadow-sm shadow-teal-600/25 transition-colors cursor-pointer"
+                onClick={() => navigate('/search')}
+                className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 <Search className="w-4 h-4" />
                 <span>Tìm phòng ngay</span>
@@ -155,7 +167,7 @@ export const HomePage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleLandlordAction}
-                className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/20 text-sm font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-[var(--radius-control)] bg-white/10 hover:bg-white/15 text-white border border-white/20 text-sm font-semibold transition-colors cursor-pointer"
               >
                 <Building2 className="w-4 h-4" />
                 <span>Đăng tin cho thuê</span>

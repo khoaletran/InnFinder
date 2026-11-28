@@ -287,7 +287,7 @@ export const ProfilePage: React.FC = () => {
                   type="text"
                   value={hoVaTen}
                   onChange={(e) => setHoVaTen(e.target.value)}
-                  className="w-full h-10 pl-10 pr-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                  className="w-full h-10 pl-10 pr-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-600"
                 />
               </div>
             </div>
@@ -300,7 +300,7 @@ export const ProfilePage: React.FC = () => {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full h-10 pl-10 pr-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                  className="w-full h-10 pl-10 pr-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-600"
                 />
               </div>
             </div>
@@ -316,7 +316,7 @@ export const ProfilePage: React.FC = () => {
                   value={sdt}
                   onChange={(e) => setSdt(e.target.value)}
                   maxLength={12}
-                  className="w-full h-10 pl-10 pr-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                  className="w-full h-10 pl-10 pr-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-600"
                 />
               </div>
             </div>
@@ -464,7 +464,7 @@ export const ProfilePage: React.FC = () => {
                 type="password"
                 placeholder="Nhập mật khẩu hiện tại"
                 {...registerPwd('matKhauCu')}
-                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-600"
               />
               {pwdErrors.matKhauCu && (
                 <p className="text-xs text-red-700 mt-1">{pwdErrors.matKhauCu.message}</p>
@@ -479,7 +479,7 @@ export const ProfilePage: React.FC = () => {
                 type="password"
                 placeholder="Tối thiểu 8 ký tự"
                 {...registerPwd('matKhauMoi')}
-                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-600"
               />
               {pwdErrors.matKhauMoi && (
                 <p className="text-xs text-red-700 mt-1">{pwdErrors.matKhauMoi.message}</p>
@@ -494,7 +494,7 @@ export const ProfilePage: React.FC = () => {
                 type="password"
                 placeholder="Nhập lại mật khẩu mới"
                 {...registerPwd('xacNhanMatKhauMoi')}
-                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-600"
               />
               {pwdErrors.xacNhanMatKhauMoi && (
                 <p className="text-xs text-red-700 mt-1">
@@ -549,7 +549,7 @@ export const ProfilePage: React.FC = () => {
                   placeholder="Nhập 6–20 chữ số"
                   value={newAccountNumber}
                   onChange={(e) => setNewAccountNumber(e.target.value.replace(/\D/g, ''))}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm font-mono text-slate-900 focus:outline-none focus:border-teal-600"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm font-mono text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-600"
                 />
               </div>
 
@@ -562,7 +562,7 @@ export const ProfilePage: React.FC = () => {
                   placeholder="VD: NGUYEN VAN A"
                   value={newAccountHolder}
                   onChange={(e) => setNewAccountHolder(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm uppercase text-slate-900 focus:outline-none focus:border-teal-600"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm uppercase text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-600"
                 />
               </div>
 

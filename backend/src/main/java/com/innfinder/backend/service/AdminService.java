@@ -89,6 +89,9 @@ public class AdminService {
     private LichSuBieuPhiRepository lichSuBieuPhiRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DanhGiaRepository danhGiaRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private PhieuKhieuNaiRepository phieuKhieuNaiRepository;
 
     private static final Pattern BOOKING_CODE_PATTERN = Pattern.compile("DL[A-Za-z0-9_]+");
@@ -104,11 +107,8 @@ public class AdminService {
     }
 
     @Transactional(readOnly = true)
-    public AdminRoomPageResponseDTO getRoomsPaged(TrangThaiPhongTro trangThai, Pageable pageable) {
-        Page<PhongTro> pageData = trangThai != null
-                ? phongTroRepository.findByTrangThaiOrderByThoiGianDangDesc(trangThai, pageable)
-                : phongTroRepository.findAllByOrderByThoiGianDangDesc(pageable);
-
+    @org.springframework.cache.annotation.Cacheable(value = "admin_status_counts", key = "'rooms'")
+    public Map<TrangThaiPhongTro, Long> getRoomStatusCounts() {
         Map<TrangThaiPhongTro, Long> statusCounts = new EnumMap<>(TrangThaiPhongTro.class);
         for (TrangThaiPhongTro st : TrangThaiPhongTro.values()) {
             statusCounts.put(st, 0L);
@@ -118,9 +118,43 @@ public class AdminService {
                 statusCounts.put(st, cnt.longValue());
             }
         }
+        return statusCounts;
+    }
+
+    @Transactional(readOnly = true)
+    public AdminRoomPageResponseDTO getRoomsPaged(TrangThaiPhongTro trangThai, Pageable pageable) {
+        return getRoomsPaged(trangThai, pageable, true);
+    }
+
+    @Transactional(readOnly = true)
+    public AdminRoomPageResponseDTO getRoomsPaged(TrangThaiPhongTro trangThai, Pageable pageable, boolean includeCounts) {
+        Page<PhongTro> pageData = trangThai != null
+                ? phongTroRepository.findByTrangThaiOrderByThoiGianDangDesc(trangThai, pageable)
+                : phongTroRepository.findAllByOrderByThoiGianDangDesc(pageable);
+
+        Map<TrangThaiPhongTro, Long> statusCounts = includeCounts ? getRoomStatusCounts() : null;
+
+        List<PhongTro> rooms = pageData.getContent();
+        Map<String, List<String>> imagesByRoomId = new HashMap<>();
+        if (!rooms.isEmpty() && entityManager != null) {
+            List<String> roomIds = rooms.stream().map(PhongTro::getMaPhongTro).toList();
+            List<HinhAnh> images = entityManager.createQuery(
+                            "SELECT h FROM HinhAnh h WHERE h.phongTro.maPhongTro IN :ids", HinhAnh.class)
+                    .setParameter("ids", roomIds)
+                    .getResultList();
+            for (HinhAnh ha : images) {
+                if (ha.getPhongTro() != null && ha.getPhongTro().getMaPhongTro() != null) {
+                    imagesByRoomId
+                            .computeIfAbsent(ha.getPhongTro().getMaPhongTro(), k -> new ArrayList<>())
+                            .add(ha.getUrl());
+                }
+            }
+        }
 
         return AdminRoomPageResponseDTO.builder()
-                .content(pageData.getContent().stream().map(this::toRoomResponseDTO).toList())
+                .content(rooms.stream()
+                        .map(r -> toRoomResponseDTO(r, imagesByRoomId.getOrDefault(r.getMaPhongTro(), List.of())))
+                        .toList())
                 .totalElements(pageData.getTotalElements())
                 .totalPages(Math.max(pageData.getTotalPages(), 1))
                 .size(pageData.getSize())
@@ -130,7 +164,7 @@ public class AdminService {
     }
 
     @Transactional
-    @CacheEvict(value = "admin_statistics", allEntries = true)
+    @CacheEvict(value = {"admin_statistics", "admin_status_counts"}, allEntries = true)
     public RoomResponseDTO approveRoom(String id) {
         PhongTro room = phongTroRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.ROOM_NOT_FOUND));
 
@@ -142,7 +176,7 @@ public class AdminService {
     }
 
     @Transactional
-    @CacheEvict(value = "admin_statistics", allEntries = true)
+    @CacheEvict(value = {"admin_statistics", "admin_status_counts"}, allEntries = true)
     public RoomResponseDTO rejectRoom(String id, RejectRoomRequestDTO request) {
         PhongTro room = phongTroRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.ROOM_NOT_FOUND));
 
@@ -151,6 +185,68 @@ public class AdminService {
             String moTaCu = room.getMoTa() != null ? room.getMoTa() : "";
             room.setMoTa(moTaCu + " [LÝ DO TỪ CHỐI DUYỆT: " + request.getLyDo() + "]");
         }
+        room = phongTroRepository.save(room);
+        if (realtimePublisher != null) realtimePublisher.roomUpdated(room, true);
+        return toRoomResponseDTO(room);
+    }
+
+    @Transactional
+    @CacheEvict(value = {"admin_statistics", "admin_status_counts"}, allEntries = true)
+    public RoomResponseDTO hideRoom(String id, RejectRoomRequestDTO request) {
+        PhongTro room = phongTroRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.ROOM_NOT_FOUND));
+
+        room.setTrangThai(TrangThaiPhongTro.HUY);
+        String reason = (request != null && request.getLyDo() != null && !request.getLyDo().isBlank())
+                ? request.getLyDo().trim()
+                : "Bài đăng bị ẩn sau hậu kiểm do chưa đáp ứng quy định sàn";
+        String moTaCu = room.getMoTa() != null ? room.getMoTa() : "";
+        room.setMoTa(moTaCu + " [ADMIN ẨN BÀI HẬU KIỂM: " + reason + "]");
+
+        room = phongTroRepository.save(room);
+        if (realtimePublisher != null) realtimePublisher.roomUpdated(room, true);
+        return toRoomResponseDTO(room);
+    }
+
+    @Transactional
+    @CacheEvict(value = {"admin_statistics", "admin_status_counts"}, allEntries = true)
+    public RoomResponseDTO deleteRoom(String id, String lyDo) {
+        PhongTro room = phongTroRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.ROOM_NOT_FOUND));
+
+        long bookingCount = entityManager.createQuery(
+                        "SELECT COUNT(p) FROM PhieuDatLich p WHERE p.phongTro.maPhongTro = :id", Long.class)
+                .setParameter("id", id)
+                .getSingleResult();
+        long reviewCount = entityManager.createQuery(
+                        "SELECT COUNT(d) FROM DanhGia d WHERE d.phongTro.maPhongTro = :id", Long.class)
+                .setParameter("id", id)
+                .getSingleResult();
+
+        if (bookingCount == 0 && reviewCount == 0) {
+            try {
+                entityManager.createNativeQuery("DELETE FROM phong_tro_vector WHERE ma_phong_tro = :id")
+                        .setParameter("id", id)
+                        .executeUpdate();
+                entityManager.createNativeQuery("DELETE FROM phong_yeu_thich WHERE ma_phong_tro = :id")
+                        .setParameter("id", id)
+                        .executeUpdate();
+                entityManager.createNativeQuery("DELETE FROM tien_ich_phong WHERE ma_phong_tro = :id")
+                        .setParameter("id", id)
+                        .executeUpdate();
+                RoomResponseDTO deletedDto = toRoomResponseDTO(room);
+                deletedDto.setTrangThai(TrangThaiPhongTro.HUY);
+                phongTroRepository.delete(room);
+                phongTroRepository.flush();
+                if (realtimePublisher != null) realtimePublisher.roomUpdated(room, true);
+                return deletedDto;
+            } catch (Exception ignored) {
+                // Fallback sang ẩn vĩnh viễn nếu còn ràng buộc dữ liệu khác
+            }
+        }
+
+        room.setTrangThai(TrangThaiPhongTro.HUY);
+        String reason = (lyDo != null && !lyDo.isBlank()) ? lyDo.trim() : "Admin gỡ bỏ bài đăng vi phạm";
+        String moTaCu = room.getMoTa() != null ? room.getMoTa() : "";
+        room.setMoTa(moTaCu + " [ADMIN XÓA BÀI: " + reason + "]");
         room = phongTroRepository.save(room);
         if (realtimePublisher != null) realtimePublisher.roomUpdated(room, true);
         return toRoomResponseDTO(room);
@@ -294,7 +390,7 @@ public class AdminService {
         }
 
         NguoiDung newAdmin = NguoiDung.builder()
-                .maNguoiDung(generateMaNguoiDung())
+                .maNguoiDung(AuthService.generateMaNguoiDung(nguoiDungRepository))
                 .tenDangNhap(tenDangNhap)
                 .hoVaTen(hoVaTen)
                 .matKhau(passwordEncoder.encode(request.getMatKhau()))
@@ -309,29 +405,6 @@ public class AdminService {
 
         NguoiDung saved = nguoiDungRepository.save(newAdmin);
         return toUserResponseDTO(saved);
-    }
-
-    private synchronized String generateMaNguoiDung() {
-        String datePart = LocalDate.now().format(DateTimeFormatter.ofPattern("ddMMyyyy"));
-        String prefix = "ND" + datePart;
-        String maxId = nguoiDungRepository.findMaxMaNguoiDungByPrefix(prefix);
-
-        int nextSequence = 1;
-        if (maxId != null && maxId.length() == 14 && maxId.startsWith(prefix)) {
-            try {
-                String suffix = maxId.substring(10);
-                nextSequence = Integer.parseInt(suffix) + 1;
-            } catch (NumberFormatException ignored) {
-                nextSequence = 1;
-            }
-        }
-
-        String candidate = String.format("%s%04d", prefix, nextSequence);
-        while (nguoiDungRepository.existsById(candidate)) {
-            nextSequence++;
-            candidate = String.format("%s%04d", prefix, nextSequence);
-        }
-        return candidate;
     }
 
     @Transactional(readOnly = true)
@@ -1066,6 +1139,39 @@ public class AdminService {
     // QUẢN LÝ GIAO DỊCH & DUYỆT RÚT TIỀN (NGÂN KHỐ)
     // ==========================================
 
+    private String normalizeTransactionFilter(String filterType) {
+        if ("WITHDRAWAL".equalsIgnoreCase(filterType)) {
+            return "WITHDRAWAL";
+        }
+        if ("REFUND".equalsIgnoreCase(filterType)) {
+            return "REFUND";
+        }
+        if ("DEPOSIT".equalsIgnoreCase(filterType)) {
+            return "DEPOSIT";
+        }
+        return "ALL";
+    }
+
+    @Transactional(readOnly = true)
+    @org.springframework.cache.annotation.Cacheable(
+            value = "admin_status_counts",
+            key = "'tx:' + (#filterType ?: 'ALL') + ':' + (#keyword != null ? #keyword.trim() : '')"
+    )
+    public Map<TrangThaiGD, Long> getTransactionStatusCounts(String keyword, String filterType) {
+        String trimmedKeyword = keyword != null ? keyword.trim() : "";
+        String finalFilter = normalizeTransactionFilter(filterType);
+        Map<TrangThaiGD, Long> statusCounts = new EnumMap<>(TrangThaiGD.class);
+        for (TrangThaiGD st : TrangThaiGD.values()) {
+            statusCounts.put(st, 0L);
+        }
+        for (Object[] row : giaoDichRepository.countByTrangThaiFiltered(finalFilter, trimmedKeyword)) {
+            if (row != null && row.length >= 2 && row[0] instanceof TrangThaiGD st && row[1] instanceof Number cnt) {
+                statusCounts.put(st, cnt.longValue());
+            }
+        }
+        return statusCounts;
+    }
+
     @Transactional(readOnly = true)
     public AdminTransactionPageResponseDTO getTransactionsPaged(
             String keyword,
@@ -1073,38 +1179,44 @@ public class AdminService {
             TrangThaiGD trangThai,
             Pageable pageable
     ) {
-        String trimmedKeyword = keyword != null ? keyword.trim() : "";
-        String normalizedFilter = "ALL";
-        if ("WITHDRAWAL".equalsIgnoreCase(filterType)) {
-            normalizedFilter = "WITHDRAWAL";
-        } else if ("DEPOSIT".equalsIgnoreCase(filterType)) {
-            normalizedFilter = "DEPOSIT";
-        }
+        return getTransactionsPaged(keyword, filterType, trangThai, pageable, true);
+    }
 
-        final String finalFilter = normalizedFilter;
+    @Transactional(readOnly = true)
+    public AdminTransactionPageResponseDTO getTransactionsPaged(
+            String keyword,
+            String filterType,
+            TrangThaiGD trangThai,
+            Pageable pageable,
+            boolean includeCounts
+    ) {
+        String trimmedKeyword = keyword != null ? keyword.trim() : "";
+        final String finalFilter = normalizeTransactionFilter(filterType);
         Specification<GiaoDich> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if ("WITHDRAWAL".equals(finalFilter)) {
                 predicates.add(cb.upper(cb.coalesce(root.get("loaiGiaoDich"), ""))
                         .in(List.of("YEU_CAU_RUT_TIEN", "RUT_TIEN")));
+            } else if ("REFUND".equals(finalFilter)) {
+                predicates.add(cb.equal(cb.upper(cb.coalesce(root.get("loaiGiaoDich"), "")), "HOAN_COC"));
             } else if ("DEPOSIT".equals(finalFilter)) {
                 predicates.add(cb.like(cb.upper(cb.coalesce(root.get("loaiGiaoDich"), "")), "%COC%"));
+                predicates.add(cb.notEqual(cb.upper(cb.coalesce(root.get("loaiGiaoDich"), "")), "HOAN_COC"));
             }
             if (trangThai != null) {
                 predicates.add(cb.equal(root.get("trangThai"), trangThai));
             }
             if (!trimmedKeyword.isEmpty()) {
                 Join<GiaoDich, NguoiDung> userJoin = root.join("nguoiDung", JoinType.LEFT);
-                String lowerKw = trimmedKeyword.toLowerCase(Locale.ROOT);
-                String likeKw = "%" + lowerKw + "%";
+                String prefixKw = trimmedKeyword + "%";
                 predicates.add(cb.or(
-                        cb.equal(cb.lower(cb.coalesce(userJoin.get("maNguoiDung"), "")), lowerKw),
-                        cb.equal(cb.coalesce(userJoin.get("sdt"), ""), trimmedKeyword),
-                        cb.equal(cb.lower(cb.coalesce(userJoin.get("email"), "")), lowerKw),
-                        cb.equal(cb.lower(cb.coalesce(userJoin.get("tenDangNhap"), "")), lowerKw),
-                        cb.like(cb.lower(cb.coalesce(userJoin.get("hoVaTen"), "")), likeKw),
-                        cb.equal(cb.coalesce(userJoin.get("cccd"), ""), trimmedKeyword),
-                        cb.equal(cb.lower(root.get("maGiaoDich")), lowerKw)
+                        cb.equal(userJoin.get("maNguoiDung"), trimmedKeyword),
+                        cb.equal(userJoin.get("sdt"), trimmedKeyword),
+                        cb.equal(userJoin.get("email"), trimmedKeyword),
+                        cb.equal(userJoin.get("tenDangNhap"), trimmedKeyword),
+                        cb.like(userJoin.get("hoVaTen"), prefixKw),
+                        cb.equal(userJoin.get("cccd"), trimmedKeyword),
+                        cb.like(root.get("maGiaoDich"), prefixKw)
                 ));
             }
             return cb.and(predicates.toArray(new Predicate[0]));
@@ -1117,15 +1229,9 @@ public class AdminService {
         );
         Page<GiaoDich> pageData = giaoDichRepository.findAll(spec, sortedPageable);
 
-        Map<TrangThaiGD, Long> statusCounts = new EnumMap<>(TrangThaiGD.class);
-        for (TrangThaiGD st : TrangThaiGD.values()) {
-            statusCounts.put(st, 0L);
-        }
-        for (Object[] row : giaoDichRepository.countByTrangThaiFiltered(finalFilter, trimmedKeyword)) {
-            if (row != null && row.length >= 2 && row[0] instanceof TrangThaiGD st && row[1] instanceof Number cnt) {
-                statusCounts.put(st, cnt.longValue());
-            }
-        }
+        Map<TrangThaiGD, Long> statusCounts = includeCounts
+                ? getTransactionStatusCounts(trimmedKeyword, finalFilter)
+                : null;
 
         return AdminTransactionPageResponseDTO.builder()
                 .content(toAdminTransactionDTOs(pageData.getContent()))
@@ -1146,6 +1252,89 @@ public class AdminService {
                 .stream()
                 .map(AdminAppointmentResponseDTO::fromEntity)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AdminAppointmentResponseDTO> getAppointmentsPaged(String keyword, int page, int size) {
+        return getAppointmentsPaged(keyword, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AdminAppointmentResponseDTO> getAppointmentsPaged(
+            String keyword, TrangThaiDatLich trangThai, int page, int size) {
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100));
+        String trimmed = keyword != null ? keyword.trim() : "";
+        Page<PhieuDatLich> data;
+        if (!trimmed.isEmpty()) {
+            data = phieuDatLichRepository.searchByCodeOrPhonePaged(trimmed, trangThai, pageable);
+        } else if (trangThai != null) {
+            data = phieuDatLichRepository.findByTrangThaiOrderByThoiGianDatDesc(trangThai, pageable);
+        } else {
+            data = phieuDatLichRepository.findAllByOrderByThoiGianDatDesc(pageable);
+        }
+        return data.map(AdminAppointmentResponseDTO::fromEntity);
+    }
+
+    @Transactional(readOnly = true)
+    @org.springframework.cache.annotation.Cacheable(value = "admin_status_counts", key = "'reviews'")
+    public Map<String, Long> getReviewStarCounts() {
+        Map<String, Long> starCounts = new LinkedHashMap<>();
+        for (int s = 5; s >= 1; s--) {
+            starCounts.put(String.valueOf(s), 0L);
+        }
+        if (danhGiaRepository == null) {
+            return starCounts;
+        }
+        for (Object[] row : danhGiaRepository.countReviewsGroupByDiem()) {
+            if (row != null && row.length >= 2 && row[0] instanceof Number star && row[1] instanceof Number cnt) {
+                starCounts.put(String.valueOf(star.intValue()), cnt.longValue());
+            }
+        }
+        return starCounts;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getReviewsPaged(Integer diem, int page, int size) {
+        return getReviewsPaged(diem, page, size, true);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getReviewsPaged(Integer diem, int page, int size, boolean includeCounts) {
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100));
+        if (danhGiaRepository == null) {
+            return Map.of("content", List.of(), "totalElements", 0L, "totalPages", 1, "size", size, "number", 0, "starCounts", Map.of());
+        }
+        Page<DanhGia> pageData = (diem != null && diem >= 1 && diem <= 5)
+                ? danhGiaRepository.findByDiemOrderByNgayDanhGiaDesc(diem, pageable)
+                : danhGiaRepository.findAllByOrderByNgayDanhGiaDesc(pageable);
+
+        Map<String, Long> starCounts = includeCounts ? getReviewStarCounts() : Map.of();
+
+        List<Map<String, Object>> content = pageData.getContent().stream().map(rv -> {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("maDanhGia", rv.getMaDanhGia());
+            item.put("maPhongTro", rv.getPhongTro() != null ? rv.getPhongTro().getMaPhongTro() : "");
+            item.put("tieuDePhong", rv.getPhongTro() != null && rv.getPhongTro().getDiaChi() != null
+                    ? rv.getPhongTro().getDiaChi()
+                    : "Phòng trọ");
+            item.put("diaChi", rv.getPhongTro() != null ? rv.getPhongTro().getDiaChi() : "");
+            item.put("tenNguoiDanhGia", rv.getNguoiDung() != null
+                    ? (rv.getNguoiDung().getHoVaTen() != null ? rv.getNguoiDung().getHoVaTen() : rv.getNguoiDung().getTenDangNhap())
+                    : "Khách thuê");
+            item.put("diem", rv.getDiem() != null ? rv.getDiem() : 5);
+            item.put("noiDung", rv.getNoiDung() != null ? rv.getNoiDung() : "");
+            item.put("ngayDanhGia", rv.getNgayDanhGia());
+            return item;
+        }).toList();
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("content", content);
+        response.put("totalElements", pageData.getTotalElements());
+        response.put("totalPages", Math.max(pageData.getTotalPages(), 1));
+        response.put("size", pageData.getSize());
+        response.put("number", pageData.getNumber());
+        response.put("starCounts", starCounts);
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -1209,7 +1398,7 @@ public class AdminService {
     }
 
     @Transactional
-    @CacheEvict(value = "admin_statistics", allEntries = true)
+    @CacheEvict(value = {"admin_statistics", "admin_status_counts"}, allEntries = true)
     public AdminTransactionResponseDTO approveTransaction(String id, String adminUsername, String bankReference) {
         // 1. Khóa bản ghi giao dịch (Pessimistic Lock) để chống 2 Admin cùng duyệt
         GiaoDich gd = giaoDichRepository.findByIdForUpdate(id)
@@ -1263,13 +1452,13 @@ public class AdminService {
     }
 
     @Transactional
-    @CacheEvict(value = "admin_statistics", allEntries = true)
+    @CacheEvict(value = {"admin_statistics", "admin_status_counts"}, allEntries = true)
     public AdminTransactionResponseDTO approveTransaction(String id, String adminUsername) {
         return approveTransaction(id, adminUsername, null);
     }
 
     @Transactional
-    @CacheEvict(value = "admin_statistics", allEntries = true)
+    @CacheEvict(value = {"admin_statistics", "admin_status_counts"}, allEntries = true)
     public AdminTransactionResponseDTO rejectTransaction(String id, String adminUsername, String lyDo) {
         // 1. Khóa bản ghi giao dịch
         GiaoDich gd = giaoDichRepository.findByIdForUpdate(id)
@@ -1318,6 +1507,10 @@ public class AdminService {
                 imageUrls.add(ha.getUrl());
             }
         }
+        return toRoomResponseDTO(pt, imageUrls);
+    }
+
+    private RoomResponseDTO toRoomResponseDTO(PhongTro pt, List<String> imageUrls) {
 
         String tenChuTro = null;
         String sdtChuTro = null;
@@ -1377,6 +1570,21 @@ public class AdminService {
                 .stream()
                 .map(LandlordRequestResponseDTO::fromEntity)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<LandlordRequestResponseDTO> getLandlordRequestsPaged(
+            TrangThaiYeuCauChuTro trangThai, int page, int size) {
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100));
+        Page<YeuCauChuTro> data;
+        if (trangThai == TrangThaiYeuCauChuTro.CHO_DUYET) {
+            data = yeuCauChuTroRepository.findByTrangThaiOrderByNgayGuiAsc(trangThai, pageable);
+        } else if (trangThai != null) {
+            data = yeuCauChuTroRepository.findByTrangThaiOrderByNgayGuiDesc(trangThai, pageable);
+        } else {
+            data = yeuCauChuTroRepository.findAllByOrderByNgayGuiDesc(pageable);
+        }
+        return data.map(LandlordRequestResponseDTO::fromEntity);
     }
 
     @Transactional(readOnly = true)
@@ -1622,6 +1830,18 @@ public class AdminService {
                 ? lichSuBieuPhiRepository.findTop50ByMaLptOrderByThoiGianDesc(maLpt.trim())
                 : lichSuBieuPhiRepository.findTop50ByOrderByThoiGianDesc();
         return list.stream().map(DepositFeeHistoryResponseDTO::fromEntity).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<DepositFeeHistoryResponseDTO> getDepositFeeHistoryPaged(String maLpt, int page, int size) {
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100));
+        if (lichSuBieuPhiRepository == null) {
+            return Page.empty(pageable);
+        }
+        Page<LichSuBieuPhi> data = (maLpt != null && !maLpt.isBlank())
+                ? lichSuBieuPhiRepository.findByMaLptOrderByThoiGianDesc(maLpt.trim(), pageable)
+                : lichSuBieuPhiRepository.findAllByOrderByThoiGianDesc(pageable);
+        return data.map(DepositFeeHistoryResponseDTO::fromEntity);
     }
 
     @Transactional

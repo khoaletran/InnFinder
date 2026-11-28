@@ -53,8 +53,8 @@ public class AppointmentService {
     private ReputationService reputationService;
 
     /**
-     * Sinh mã phiếu đặt lịch theo chuẩn ISO: ĐL + yyyyMMdd + sequence 3 số
-     * Ví dụ: DL20261106001
+     * Sinh mã phiếu đặt lịch chuẩn: DL + yyyyMMdd + 4 số thứ tự (14 ký tự, tương thích ngược mã 3 số)
+     * Ví dụ: DL202611280001
      */
     private synchronized String generateMaDatLich() {
         String datePart = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
@@ -62,19 +62,19 @@ public class AppointmentService {
         String maxId = phieuDatLichRepository.findMaxMaDatLichByPrefix(prefix);
 
         int nextSequence = 1;
-        if (maxId != null && maxId.length() == 13 && maxId.startsWith(prefix)) {
+        if (maxId != null && maxId.length() >= 13 && maxId.startsWith(prefix)) {
             try {
-                String suffix = maxId.substring(10); // 3 số cuối
+                String suffix = maxId.substring(10);
                 nextSequence = Integer.parseInt(suffix) + 1;
             } catch (NumberFormatException ignored) {
                 nextSequence = 1;
             }
         }
 
-        String candidate = String.format("%s%03d", prefix, nextSequence);
+        String candidate = String.format("%s%04d", prefix, nextSequence);
         while (phieuDatLichRepository.existsById(candidate) || giaoDichRepository.existsByCandidateId(candidate)) {
             nextSequence++;
-            candidate = String.format("%s%03d", prefix, nextSequence);
+            candidate = String.format("%s%04d", prefix, nextSequence);
         }
         return candidate;
     }
@@ -381,7 +381,9 @@ public class AppointmentService {
     @Scheduled(fixedDelay = 60_000)
     @Transactional
     public void autoCancelExpiredPendingAppointments() {
-        List<PhieuDatLich> pending = phieuDatLichRepository.findByTrangThai(TrangThaiDatLich.CHO_XAC_NHAN);
+        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(PAYMENT_TIMEOUT_MINUTES);
+        List<PhieuDatLich> pending = phieuDatLichRepository.findExpiredPendingAppointments(
+                cutoff, org.springframework.data.domain.PageRequest.of(0, 100));
         for (PhieuDatLich phieu : pending) {
             PhieuDatLich locked = phieuDatLichRepository.findByIdForUpdate(phieu.getMaDatLich()).orElse(phieu);
             kiemTraVaTuDongHuyQuaHan(locked);
@@ -396,6 +398,21 @@ public class AppointmentService {
         NguoiDung khachHang = getNguoiDungByUsername(username);
         List<PhieuDatLich> list = phieuDatLichRepository
                 .findByKhachHang_MaNguoiDungOrderByThoiGianDatDesc(khachHang.getMaNguoiDung());
+        return mapCustomerAppointments(khachHang, list);
+    }
+
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Slice<AppointmentResponse> layLichHenCuaToiPaged(String username, int page, int size) {
+        NguoiDung khachHang = getNguoiDungByUsername(username);
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                Math.max(0, page), Math.clamp(size, 1, 50));
+        org.springframework.data.domain.Slice<PhieuDatLich> sliceData = phieuDatLichRepository
+                .findByKhachHang_MaNguoiDungOrderByThoiGianDatDesc(khachHang.getMaNguoiDung(), pageable);
+        List<AppointmentResponse> mapped = mapCustomerAppointments(khachHang, sliceData.getContent());
+        return new org.springframework.data.domain.SliceImpl<>(mapped, pageable, sliceData.hasNext());
+    }
+
+    private List<AppointmentResponse> mapCustomerAppointments(NguoiDung khachHang, List<PhieuDatLich> list) {
         if (list.isEmpty()) {
             return List.of();
         }
@@ -408,12 +425,19 @@ public class AppointmentService {
                 ? giaoDichRepository.findAllRefundTransactionsByUserId(khachHang.getMaNguoiDung())
                 : List.of();
 
+        java.util.Map<String, String> coverMap = loadAppointmentCoverImages(list);
+
         return list.stream()
                 .map(phieu -> {
                     String maDatLich = phieu.getMaDatLich();
                     boolean daNop = (phieu.getCoc() == null || phieu.getCoc() == 0)
                             || depositContents.stream().anyMatch(c -> c != null && c.contains(maDatLich));
-                    AppointmentResponse resp = AppointmentResponse.fromEntity(phieu, daNop);
+                    String coverUrl = (coverMap != null && phieu.getPhongTro() != null)
+                            ? coverMap.get(phieu.getPhongTro().getMaPhongTro())
+                            : null;
+                    AppointmentResponse resp = coverMap != null
+                            ? AppointmentResponse.fromEntity(phieu, daNop, coverUrl)
+                            : AppointmentResponse.fromEntity(phieu, daNop);
                     if (phieu.getTrangThai() == TrangThaiDatLich.HUY && daNop && !Boolean.TRUE.equals(phieu.getDaNhanLaiCoc())
                             && phieu.getCoc() != null && phieu.getCoc() > 0) {
                         refundList.stream()
@@ -433,6 +457,21 @@ public class AppointmentService {
     public List<AppointmentResponse> layLichHenChoChuTro(String username) {
         NguoiDung chuTro = getNguoiDungByUsername(username);
         List<PhieuDatLich> list = phieuDatLichRepository.findAppointmentsByLandlordId(chuTro.getMaNguoiDung());
+        return mapLandlordAppointments(list);
+    }
+
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Slice<AppointmentResponse> layLichHenChoChuTroPaged(String username, int page, int size) {
+        NguoiDung chuTro = getNguoiDungByUsername(username);
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                Math.max(0, page), Math.clamp(size, 1, 50));
+        org.springframework.data.domain.Slice<PhieuDatLich> sliceData = phieuDatLichRepository
+                .findAppointmentsByLandlordIdPaged(chuTro.getMaNguoiDung(), pageable);
+        List<AppointmentResponse> mapped = mapLandlordAppointments(sliceData.getContent());
+        return new org.springframework.data.domain.SliceImpl<>(mapped, pageable, sliceData.hasNext());
+    }
+
+    private List<AppointmentResponse> mapLandlordAppointments(List<PhieuDatLich> list) {
         if (list.isEmpty()) {
             return List.of();
         }
@@ -446,6 +485,8 @@ public class AppointmentService {
         List<GiaoDich> deposits = customerIds.isEmpty()
                 ? List.of()
                 : giaoDichRepository.findSuccessfulDepositsByUserIds(customerIds);
+
+        java.util.Map<String, String> coverMap = loadAppointmentCoverImages(list);
 
         return list.stream()
                 .map(phieu -> {
@@ -467,8 +508,34 @@ public class AppointmentService {
                     }
                     return true;
                 })
-                .map(entry -> AppointmentResponse.fromEntity(entry.getKey(), entry.getValue()))
+                .map(entry -> {
+                    PhieuDatLich phieu = entry.getKey();
+                    if (coverMap != null) {
+                        String coverUrl = phieu.getPhongTro() != null
+                                ? coverMap.get(phieu.getPhongTro().getMaPhongTro())
+                                : null;
+                        return AppointmentResponse.fromEntity(phieu, entry.getValue(), coverUrl);
+                    }
+                    return AppointmentResponse.fromEntity(phieu, entry.getValue());
+                })
                 .toList();
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.innfinder.backend.repository.HinhAnhRepository hinhAnhRepository;
+
+    private java.util.Map<String, String> loadAppointmentCoverImages(List<PhieuDatLich> list) {
+        if (hinhAnhRepository == null || list.isEmpty()) {
+            return null;
+        }
+        List<String> roomIds = list.stream()
+                .map(PhieuDatLich::getPhongTro)
+                .filter(java.util.Objects::nonNull)
+                .map(PhongTro::getMaPhongTro)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
+        return hinhAnhRepository.findCoverImagesByRoomIds(roomIds);
     }
 
     /**
@@ -1009,13 +1076,60 @@ public class AppointmentService {
                     + (tenChuTaiKhoan != null && !tenChuTaiKhoan.isBlank() ? " (" + tenChuTaiKhoan + ")" : "");
         }
 
-        transactionService.taoGiaoDichLichHen(
+        GiaoDich savedRefund = transactionService.taoGiaoDichLichHen(
                 phieu.getKhachHang(),
                 phieu.getCoc(),
                 "HOAN_COC",
                 lyDo + " lịch " + phieu.getMaDatLich() + bankNote,
                 TrangThaiGD.CHO_THANH_TOAN, phieu
         );
+        if (tenNganHang != null && soTaiKhoan != null) {
+            savedRefund.setNganHangNhan(tenNganHang);
+            savedRefund.setTaiKhoanNhan(soTaiKhoan);
+            savedRefund.setTenNguoiNhan(tenChuTaiKhoan);
+            giaoDichRepository.save(savedRefund);
+        }
+    }
+
+    /**
+     * Khách hàng gửi yêu cầu hoàn cọc cho lịch hẹn hợp lệ (khi đã hủy/vắng mặt nhưng chưa có lệnh hoàn cọc hoặc cần cập nhật STK).
+     */
+    @Transactional
+    public void khachYeuCauHoanCoc(String maDatLich, String username, com.innfinder.backend.dto.appointment.RetryRefundRequest request) {
+        NguoiDung khachHang = getNguoiDungByUsername(username);
+        PhieuDatLich phieu = phieuDatLichRepository.findByIdForUpdate(maDatLich)
+                .orElseThrow(() -> new AppException(ErrorCode.APPOINTMENT_NOT_FOUND));
+
+        if (phieu.getKhachHang() == null || !phieu.getKhachHang().getMaNguoiDung().equals(khachHang.getMaNguoiDung())) {
+            throw new AppException(ErrorCode.ACCESS_DENIED);
+        }
+        if (phieu.getTrangThai() == TrangThaiDatLich.HOAN_THANH || Boolean.TRUE.equals(phieu.getDaNhanLaiCoc())) {
+            throw new AppException(ErrorCode.DEPOSIT_ALREADY_REFUNDED);
+        }
+        if (phieu.getCoc() == null || phieu.getCoc() <= 0 || !daNopCocChoLichHen(khachHang.getMaNguoiDung(), maDatLich)) {
+            throw new AppException(ErrorCode.INVALID_APPOINTMENT_STATUS);
+        }
+
+        List<GiaoDich> refunds = giaoDichRepository.findRefundTransactions(khachHang.getMaNguoiDung(), maDatLich);
+        if (refunds.stream().anyMatch(g -> g.getTrangThai() == TrangThaiGD.THANH_CONG)) {
+            throw new AppException(ErrorCode.DEPOSIT_ALREADY_REFUNDED);
+        }
+
+        GiaoDich existing = refunds.stream()
+                .filter(g -> g.getTrangThai() == TrangThaiGD.CHO_THANH_TOAN || g.getTrangThai() == TrangThaiGD.THAT_BAI)
+                .findFirst()
+                .orElse(null);
+        if (existing != null) {
+            transactionService.capNhatLaiStkHoanCoc(username, existing.getMaGiaoDich(), request);
+            return;
+        }
+
+        AppointmentCancelRequest bankReq = new AppointmentCancelRequest();
+        bankReq.setTenNganHang(request.getTenNganHang());
+        bankReq.setSoTaiKhoan(request.getSoTaiKhoan());
+        bankReq.setTenChuTaiKhoan(request.getTenChuTaiKhoan());
+        taoGiaoDichHoanCocChoKhach(phieu, "Khách hàng yêu cầu hoàn cọc", bankReq);
+        if (realtimePublisher != null) realtimePublisher.adminQueueUpdated(null, "REFUND_REQUESTED");
     }
 
     /**

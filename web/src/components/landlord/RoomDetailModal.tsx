@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Chip } from '@heroui/react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -136,7 +137,7 @@ export const RoomDetailModal: React.FC<RoomDetailModalProps> = ({
         onClose={onClose}
         title={activeRoom.tenPhong}
         subtitle={`Mã phòng: #${activeRoom.maPhongTro}`}
-        maxWidth="xl"
+        maxWidth="2xl"
         footer={
           <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 w-full">
             <div className="flex items-center gap-2 text-xs text-slate-500">
@@ -152,6 +153,15 @@ export const RoomDetailModal: React.FC<RoomDetailModalProps> = ({
               <AppButton variant="secondary" size="sm" onClick={onClose}>
                 Đóng
               </AppButton>
+
+              <Link
+                to={`/landlord/rooms/${activeRoom.maPhongTro}`}
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-teal-200 hover:bg-teal-50 bg-white text-teal-700 text-xs font-semibold transition-colors"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Mở trang chi tiết</span>
+              </Link>
 
               {activeRoom.trangThai === 'DA_DUYET' && (
                 <a
@@ -182,145 +192,146 @@ export const RoomDetailModal: React.FC<RoomDetailModalProps> = ({
           </div>
         }
       >
-        <div className="space-y-5 max-h-[75vh] overflow-y-auto pr-1">
-          {/* Khung ảnh phòng có hỗ trợ bấm mở Gallery */}
-          <div className="space-y-2">
-            <div
-              onClick={() => handleOpenGallery(selectedImageIndex)}
-              className="w-full h-64 sm:h-80 rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 relative shadow-2xs group cursor-pointer select-none"
-              title="Bấm để xem ảnh toàn màn hình"
-            >
-              <img
-                src={currentImage}
-                alt={activeRoom.tenPhong}
-                className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
-              />
-              <div className="absolute top-3 right-3">{renderStatusChip(activeRoom.trangThai)}</div>
+        <div className="space-y-5 max-h-[78vh] overflow-y-auto pr-1">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+            {/* Cột trái: Ảnh phòng & dải thumbnail */}
+            <div className="md:col-span-5 space-y-2.5">
+              <div
+                onClick={() => handleOpenGallery(selectedImageIndex)}
+                className="w-full h-56 sm:h-64 rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 relative shadow-2xs group cursor-pointer select-none"
+                title="Bấm để xem ảnh toàn màn hình"
+              >
+                <img
+                  src={currentImage}
+                  alt={activeRoom.tenPhong}
+                  className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
+                />
+                <div className="absolute top-3 right-3">{renderStatusChip(activeRoom.trangThai)}</div>
 
-              {/* Nút bấm xem phóng to toàn màn hình */}
-              <div className="absolute bottom-3 right-3 bg-black/75 hover:bg-black/90 backdrop-blur-xs text-white text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-lg transition-transform group-hover:scale-105">
-                <Maximize2 className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Xem tất cả {images.length} ảnh</span>
+                <div className="absolute bottom-3 right-3 bg-black/75 hover:bg-black/90 backdrop-blur-xs text-white text-xs font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-lg transition-transform group-hover:scale-105">
+                  <Maximize2 className="w-3.5 h-3.5 text-teal-400" />
+                  <span>Xem tất cả {images.length} ảnh</span>
+                </div>
+              </div>
+
+              {images.length > 1 && (
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                  {images.map((img, idx) => (
+                    <button
+                      type="button"
+                      key={idx}
+                      onClick={() => setSelectedImageIndex(idx)}
+                      className={`relative w-14 h-14 rounded-xl overflow-hidden border-2 shrink-0 transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer ${
+                        selectedImageIndex === idx
+                          ? 'border-teal-700 ring-2 ring-teal-500/20 shadow-xs'
+                          : 'border-slate-200 opacity-65 hover:opacity-100'
+                      }`}
+                    >
+                      <img src={img} alt={`Hình ${idx + 1}`} className="w-full h-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Cột phải: Thông số cốt lõi & địa chỉ */}
+            <div className="md:col-span-7 space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <div className="p-3 bg-teal-50/50 border border-teal-200/70 rounded-xl">
+                  <span className="text-[11px] font-medium text-teal-800 block">
+                    Giá thuê / tháng
+                  </span>
+                  <span className="text-sm sm:text-base font-bold text-teal-800 block mt-0.5 whitespace-nowrap tabular-nums">
+                    {formatVND(activeRoom.giaThue)}
+                  </span>
+                </div>
+
+                <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl">
+                  <span className="text-[11px] font-medium text-slate-500 block">
+                    Cọc hợp đồng
+                  </span>
+                  <span className="text-sm sm:text-base font-bold text-slate-800 block mt-0.5 whitespace-nowrap tabular-nums">
+                    {formatVND(activeRoom.cocPhong ?? activeRoom.giaThue)}
+                  </span>
+                </div>
+
+                <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl">
+                  <span className="text-[11px] font-medium text-slate-500 block">
+                    Diện tích
+                  </span>
+                  <span className="text-sm sm:text-base font-bold text-slate-800 block mt-0.5 whitespace-nowrap tabular-nums">
+                    {activeRoom.dienTich} m²
+                  </span>
+                </div>
+
+                <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl">
+                  <span className="text-[11px] font-medium text-slate-500 block">
+                    Số người tối đa
+                  </span>
+                  <span className="text-sm font-bold text-slate-800 flex items-center gap-1 mt-0.5 whitespace-nowrap tabular-nums">
+                    <Users className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    {activeRoom.soNguoi || 1} người
+                  </span>
+                </div>
+
+                <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl">
+                  <span className="text-[11px] font-medium text-slate-500 block">
+                    Giá điện
+                  </span>
+                  <span className="text-sm font-bold text-slate-800 block mt-0.5 whitespace-nowrap tabular-nums">
+                    {activeRoom.giaDien && activeRoom.giaDien > 0
+                      ? `${formatVND(activeRoom.giaDien)}/kWh`
+                      : 'Thỏa thuận'}
+                  </span>
+                </div>
+
+                <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl">
+                  <span className="text-[11px] font-medium text-slate-500 block">
+                    Giá nước
+                  </span>
+                  <span className="text-sm font-bold text-slate-800 block mt-0.5 whitespace-nowrap tabular-nums">
+                    {activeRoom.giaNuoc && activeRoom.giaNuoc.gia > 0
+                      ? `${formatVND(activeRoom.giaNuoc.gia)}/${activeRoom.giaNuoc.theoNguoi ? 'người' : 'm³'}`
+                      : 'Thỏa thuận'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2.5 p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-2xl text-xs">
+                <div className="flex items-start gap-2.5 text-slate-700">
+                  <Home className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-semibold text-slate-900">Loại hình phòng: </span>
+                    <span>{activeRoom.loaiPhong || 'Phòng trọ'}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2.5 text-slate-700">
+                  <MapPin className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-semibold text-slate-900">Địa chỉ: </span>
+                    <span>{activeRoom.diaChi}</span>
+                  </div>
+                </div>
+
+                {(activeRoom.kinhDo || activeRoom.viDo) && (
+                  <div className="flex items-center gap-2.5 text-slate-600">
+                    <Compass className="w-4 h-4 text-teal-700 shrink-0" />
+                    <span>
+                      Tọa độ ghim bản đồ:{' '}
+                      <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-slate-200">
+                        {activeRoom.viDo}, {activeRoom.kinhDo}
+                      </code>
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
-
-            {/* Dải thumbnail thu nhỏ */}
-            {images.length > 1 && (
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-                {images.map((img, idx) => (
-                  <button
-                    type="button"
-                    key={idx}
-                    onClick={() => setSelectedImageIndex(idx)}
-                    className={`relative w-16 h-16 rounded-xl overflow-hidden border-2 shrink-0 transition-all cursor-pointer ${
-                      selectedImageIndex === idx
-                        ? 'border-cyan-600 ring-2 ring-cyan-500/20 shadow-xs'
-                        : 'border-slate-200 opacity-60 hover:opacity-100'
-                    }`}
-                  >
-                    <img src={img} alt={`Hình ${idx + 1}`} className="w-full h-full object-cover" />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Thông tin cốt lõi */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl">
-              <span className="text-[11px] font-semibold text-slate-500 block uppercase">
-                Giá thuê / tháng
-              </span>
-              <span className="text-base font-black text-cyan-700 block mt-0.5">
-                {formatVND(activeRoom.giaThue)}
-              </span>
-            </div>
-
-            <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl">
-              <span className="text-[11px] font-semibold text-slate-500 block uppercase">
-                Cọc hợp đồng
-              </span>
-              <span className="text-base font-bold text-slate-800 block mt-0.5">
-                {formatVND(activeRoom.cocPhong ?? activeRoom.giaThue)}
-              </span>
-            </div>
-
-            <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl">
-              <span className="text-[11px] font-semibold text-slate-500 block uppercase">
-                Diện tích
-              </span>
-              <span className="text-base font-bold text-slate-800 block mt-0.5">
-                {activeRoom.dienTich} m²
-              </span>
-            </div>
-
-            <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl">
-              <span className="text-[11px] font-semibold text-slate-500 block uppercase">
-                Số người tối đa
-              </span>
-              <span className="text-base font-bold text-slate-800 flex items-center gap-1 mt-0.5">
-                <Users className="w-4 h-4 text-slate-500" />
-                {activeRoom.soNguoi || 1} người
-              </span>
-            </div>
-
-            <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl">
-              <span className="text-[11px] font-semibold text-slate-500 block uppercase">
-                Giá điện
-              </span>
-              <span className="text-base font-bold text-slate-800 block mt-0.5">
-                {activeRoom.giaDien && activeRoom.giaDien > 0
-                  ? `${formatVND(activeRoom.giaDien)} / kWh`
-                  : 'Thỏa thuận'}
-              </span>
-            </div>
-
-            <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl">
-              <span className="text-[11px] font-semibold text-slate-500 block uppercase">
-                Giá nước
-              </span>
-              <span className="text-base font-bold text-slate-800 block mt-0.5">
-                {activeRoom.giaNuoc && activeRoom.giaNuoc.gia > 0
-                  ? `${formatVND(activeRoom.giaNuoc.gia)} / ${activeRoom.giaNuoc.theoNguoi ? 'người' : 'm³'}`
-                  : 'Thỏa thuận'}
-              </span>
-            </div>
-          </div>
-
-          {/* Phân loại & địa chỉ */}
-          <div className="space-y-3 p-4 bg-slate-50/70 border border-slate-200/80 rounded-2xl text-xs">
-            <div className="flex items-start gap-2.5 text-slate-700">
-              <Home className="w-4 h-4 text-cyan-600 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-bold text-slate-900">Loại hình phòng: </span>
-                <span>{activeRoom.loaiPhong || 'Phòng trọ'}</span>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2.5 text-slate-700">
-              <MapPin className="w-4 h-4 text-cyan-600 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-bold text-slate-900">Địa chỉ: </span>
-                <span>{activeRoom.diaChi}</span>
-              </div>
-            </div>
-
-            {(activeRoom.kinhDo || activeRoom.viDo) && (
-              <div className="flex items-center gap-2.5 text-slate-600">
-                <Compass className="w-4 h-4 text-cyan-600 shrink-0" />
-                <span>
-                  Tọa độ ghim bản đồ:{' '}
-                  <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-slate-200">
-                    {activeRoom.viDo}, {activeRoom.kinhDo}
-                  </code>
-                </span>
-              </div>
-            )}
           </div>
 
           {/* Tiện ích phòng */}
           <div className="space-y-2">
-            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+            <h4 className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-amber-500" />
               Tiện ích có sẵn
             </h4>
@@ -330,9 +341,9 @@ export const RoomDetailModal: React.FC<RoomDetailModalProps> = ({
                 {activeRoom.dsTienIch.map((ti, idx) => (
                   <span
                     key={idx}
-                    className="px-2.5 py-1 bg-teal-50 border border-teal-200/80 text-teal-800 text-xs font-semibold rounded-lg inline-flex items-center gap-1"
+                    className="px-2.5 py-1 bg-teal-50 border border-teal-200/80 text-teal-800 text-xs font-medium rounded-lg inline-flex items-center gap-1"
                   >
-                    <CheckCircle2 className="w-3 h-3 text-teal-600" />
+                    <CheckCircle2 className="w-3 h-3 text-teal-700" />
                     {ti}
                   </span>
                 ))}
@@ -344,8 +355,8 @@ export const RoomDetailModal: React.FC<RoomDetailModalProps> = ({
 
           {/* Mô tả chi tiết */}
           <div className="space-y-1.5">
-            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-              Mô tả & Nội quy phòng
+            <h4 className="text-xs font-semibold text-slate-800">
+              Mô tả &amp; Nội quy phòng
             </h4>
             <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs text-slate-700 whitespace-pre-line leading-relaxed">
               {activeRoom.moTa || 'Chưa có thông tin mô tả chi tiết cho phòng trọ này.'}
@@ -392,7 +403,7 @@ export const RoomDetailModal: React.FC<RoomDetailModalProps> = ({
                 type="button"
                 onClick={() => setGalleryIndex((prev) => (prev > 0 ? prev - 1 : images.length - 1))}
                 title="Ảnh trước (Mũi tên trái)"
-                className="absolute left-4 sm:left-10 z-10 w-11 h-11 rounded-full bg-white/90 hover:bg-white text-slate-900 flex items-center justify-center shadow-2xl transition-all hover:scale-110 cursor-pointer"
+                className="absolute left-4 sm:left-10 z-10 w-11 h-11 rounded-full bg-white/90 hover:bg-white text-slate-900 flex items-center justify-center shadow-2xl transition-[background-color,border-color,color,box-shadow,transform] hover:scale-110 cursor-pointer"
               >
                 <ChevronLeft className="w-6 h-6" />
               </button>
@@ -403,7 +414,7 @@ export const RoomDetailModal: React.FC<RoomDetailModalProps> = ({
               <img
                 src={images[galleryIndex]}
                 alt={`Ảnh ${galleryIndex + 1}`}
-                className="max-h-[70vh] max-w-[88vw] object-contain rounded-2xl shadow-2xl transition-all duration-300"
+                className="max-h-[70vh] max-w-[88vw] object-contain rounded-2xl shadow-2xl transition-[background-color,border-color,color,box-shadow,transform] duration-300"
               />
 
               {/* Badge số thứ tự ảnh góc dưới phải */}
@@ -418,7 +429,7 @@ export const RoomDetailModal: React.FC<RoomDetailModalProps> = ({
                 type="button"
                 onClick={() => setGalleryIndex((prev) => (prev < images.length - 1 ? prev + 1 : 0))}
                 title="Ảnh tiếp theo (Mũi tên phải)"
-                className="absolute right-4 sm:right-10 z-10 w-11 h-11 rounded-full bg-white/90 hover:bg-white text-slate-900 flex items-center justify-center shadow-2xl transition-all hover:scale-110 cursor-pointer"
+                className="absolute right-4 sm:right-10 z-10 w-11 h-11 rounded-full bg-white/90 hover:bg-white text-slate-900 flex items-center justify-center shadow-2xl transition-[background-color,border-color,color,box-shadow,transform] hover:scale-110 cursor-pointer"
               >
                 <ChevronRight className="w-6 h-6" />
               </button>
@@ -435,9 +446,9 @@ export const RoomDetailModal: React.FC<RoomDetailModalProps> = ({
                     key={idx}
                     type="button"
                     onClick={() => setGalleryIndex(idx)}
-                    className={`relative w-20 h-14 sm:w-24 sm:h-16 rounded-xl overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                    className={`relative w-20 h-14 sm:w-24 sm:h-16 rounded-xl overflow-hidden shrink-0 border-2 transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer ${
                       isActive
-                        ? 'border-white ring-2 ring-cyan-500 scale-105 opacity-100 shadow-xl'
+                        ? 'border-white ring-2 ring-teal-500 scale-105 opacity-100 shadow-xl'
                         : 'border-transparent opacity-50 hover:opacity-85'
                     }`}
                   >

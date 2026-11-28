@@ -312,7 +312,7 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
       <div className="flex flex-col items-center mb-5">
         <div className="flex items-center justify-center h-12">
           <div
-            className="z-10 transition-all duration-300"
+            className="z-10 transition-[background-color,border-color,color,box-shadow,transform] duration-300"
             style={{
               opacity: mapVisible ? 0 : 1,
               transform: mapVisible
@@ -326,7 +326,7 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
           </div>
 
           <div
-            className="overflow-hidden flex items-center transition-all duration-300 ease-out"
+            className="overflow-hidden flex items-center transition-[background-color,border-color,color,box-shadow,transform] duration-300 ease-out"
             style={{
               maxWidth: wordmarkCollapsed ? 0 : 165,
               opacity: wordmarkCollapsed ? 0 : 1,
@@ -348,8 +348,8 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
         <p className="text-xs font-medium text-slate-500 mt-1 text-center">
           {isTransitioning
             ? targetLabel === 'register'
-              ? 'Đang di chuyển tới Trạm Đăng Ký...'
-              : 'Đang thu gọn & quay về Trạm Đăng Nhập...'
+              ? 'Đang di chuyển tới Trạm Đăng Ký…'
+              : 'Đang thu gọn & quay về Trạm Đăng Nhập…'
             : mode === 'login'
             ? 'Tìm phòng trọ minh bạch & an toàn'
             : 'Khởi tạo hành trình tìm phòng mới'}
@@ -366,7 +366,7 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
         {/* LỚP 1: FORM ĐĂNG NHẬP / ĐĂNG KÝ */}
         <div
           ref={formWrapperRef}
-          className={`transition-all duration-250 ease-out ${
+          className={`transition-[background-color,border-color,color,box-shadow,transform] duration-250 ease-out ${
             mapVisible ? 'opacity-0 scale-95 pointer-events-none' : 'opacity-100 scale-100'
           }`}
         >
@@ -384,7 +384,7 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
                         type="text"
                         placeholder="Tên tài khoản hoặc email"
                         {...registerLogin('tenDangNhap')}
-                        className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs focus:outline-none focus:ring-2 transition-all ${
+                        className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs focus:outline-none focus:ring-2 transition-[background-color,border-color,color,box-shadow,transform] ${
                           loginErrors.tenDangNhap
                             ? 'border-red-300 focus:ring-red-200 bg-red-50/30'
                             : 'border-slate-200 focus:ring-teal-100 focus:border-teal-600 bg-slate-50/50 focus:bg-white'
@@ -414,7 +414,7 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
                         type={showLoginPass ? 'text' : 'password'}
                         placeholder="Tối thiểu 8 ký tự"
                         {...registerLogin('matKhau')}
-                        className={`w-full pl-10 pr-10 py-2.5 rounded-xl border text-xs focus:outline-none focus:ring-2 transition-all ${
+                        className={`w-full pl-10 pr-10 py-2.5 rounded-xl border text-xs focus:outline-none focus:ring-2 transition-[background-color,border-color,color,box-shadow,transform] ${
                           loginErrors.matKhau
                             ? 'border-red-300 focus:ring-red-200 bg-red-50/30'
                             : 'border-slate-200 focus:ring-teal-100 focus:border-teal-600 bg-slate-50/50 focus:bg-white'
@@ -438,12 +438,12 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
                   <button
                     type="submit"
                     disabled={loginLoading}
-                    className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-md shadow-teal-600/20 flex items-center justify-center gap-2 transition-all disabled:opacity-60 cursor-pointer"
+                    className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-md shadow-teal-600/20 flex items-center justify-center gap-2 transition-[background-color,border-color,color,box-shadow,transform] disabled:opacity-60 cursor-pointer"
                   >
                     {loginLoading ? (
                       <>
                         <Spinner size="sm" color="current" />
-                        <span>Đang xác thực...</span>
+                        <span>Đang xác thực…</span>
                       </>
                     ) : (
                       <>
@@ -480,7 +480,7 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
                         type="text"
                         placeholder="VD: tran_khoa"
                         {...registerSignUp('tenDangNhap')}
-                        className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100 focus:border-teal-600 transition-all"
+                        className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100 focus:border-teal-600 transition-[background-color,border-color,color,box-shadow,transform]"
                       />
                     </div>
                     {regErrors.tenDangNhap && (
@@ -498,7 +498,7 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
                       type="text"
                       placeholder="VD: Trần Lê Khoa"
                       {...registerSignUp('hoVaTen')}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100 focus:border-teal-600 transition-all"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100 focus:border-teal-600 transition-[background-color,border-color,color,box-shadow,transform]"
                     />
                     {regErrors.hoVaTen && (
                       <p className="text-[10px] text-red-500 mt-0.5">{regErrors.hoVaTen.message}</p>
@@ -516,7 +516,7 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
                           type="email"
                           placeholder="name@domain.com"
                           {...registerSignUp('email')}
-                          className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100 focus:border-teal-600 transition-all"
+                          className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100 focus:border-teal-600 transition-[background-color,border-color,color,box-shadow,transform]"
                         />
                       </div>
                       {regErrors.email && (
@@ -534,7 +534,7 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
                           type="tel"
                           placeholder="0912345678"
                           {...registerSignUp('sdt')}
-                          className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100 focus:border-teal-600 transition-all"
+                          className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100 focus:border-teal-600 transition-[background-color,border-color,color,box-shadow,transform]"
                         />
                       </div>
                       {regErrors.sdt && (
@@ -553,7 +553,7 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
                         type={showRegPass ? 'text' : 'password'}
                         placeholder="Tối thiểu 8 ký tự"
                         {...registerSignUp('matKhau')}
-                        className="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100 focus:border-teal-600 transition-all"
+                        className="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100 focus:border-teal-600 transition-[background-color,border-color,color,box-shadow,transform]"
                       />
                       <button
                         type="button"
@@ -578,7 +578,7 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
                         type={showRegConfirmPass ? 'text' : 'password'}
                         placeholder="Nhập lại mật khẩu"
                         {...registerSignUp('xacNhanMatKhau')}
-                        className="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100 focus:border-teal-600 transition-all"
+                        className="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100 focus:border-teal-600 transition-[background-color,border-color,color,box-shadow,transform]"
                       />
                       <button
                         type="button"
@@ -638,12 +638,12 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
                   <button
                     type="submit"
                     disabled={regLoading}
-                    className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-md shadow-teal-600/20 flex items-center justify-center gap-2 transition-all disabled:opacity-60 cursor-pointer"
+                    className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-md shadow-teal-600/20 flex items-center justify-center gap-2 transition-[background-color,border-color,color,box-shadow,transform] disabled:opacity-60 cursor-pointer"
                   >
                     {regLoading ? (
                       <>
                         <Spinner size="sm" color="current" />
-                        <span>Đang khởi tạo...</span>
+                        <span>Đang khởi tạo…</span>
                       </>
                     ) : (
                       <span>Tạo tài khoản</span>
@@ -667,7 +667,7 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
         {/* LỚP 2: BẢN ĐỒ HÀNH TRÌNH 2 VỊ TRÍ (LOGIN <-> REGISTER) */}
         {isTransitioning && (
           <div
-            className={`absolute inset-2 rounded-2xl bg-teal-50/90 border border-teal-200 flex items-center justify-center overflow-hidden transition-all duration-250 ${
+            className={`absolute inset-2 rounded-2xl bg-teal-50/90 border border-teal-200 flex items-center justify-center overflow-hidden transition-[background-color,border-color,color,box-shadow,transform] duration-250 ${
               mapVisible ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'
             }`}
           >

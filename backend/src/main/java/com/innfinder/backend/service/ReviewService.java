@@ -108,6 +108,17 @@ public class ReviewService {
     }
 
     @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<ReviewResponseDTO> getReviewsByRoomPaged(String roomId, int page, int size) {
+        if (!phongTroRepository.existsById(roomId)) {
+            throw new AppException(ErrorCode.ROOM_NOT_FOUND);
+        }
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                Math.max(0, page), Math.clamp(size, 1, 50));
+        return danhGiaRepository.findByPhongTro_MaPhongTroOrderByNgayDanhGiaDesc(roomId, pageable)
+                .map(this::toResponseDTO);
+    }
+
+    @Transactional(readOnly = true)
     public List<ReviewResponseDTO> getReviewsForCurrentLandlord() {
         String username = SecurityUtils.getCurrentUsername();
         if (username == null || "anonymousUser".equals(username)) {
@@ -128,6 +139,26 @@ public class ReviewService {
             result.add(toResponseDTO(dg));
         }
         return result;
+    }
+
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<ReviewResponseDTO> getReviewsForCurrentLandlordPaged(int page, int size) {
+        String username = SecurityUtils.getCurrentUsername();
+        if (username == null || "anonymousUser".equals(username)) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
+        NguoiDung user = nguoiDungRepository.findByTenDangNhap(username)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        if (!Boolean.TRUE.equals(user.isChuTro())) {
+            throw new AppException(ErrorCode.NOT_A_LANDLORD);
+        }
+
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                Math.max(0, page), Math.clamp(size, 1, 50));
+        return danhGiaRepository
+                .findByPhongTro_ChuPhongTro_MaChuTroOrderByNgayDanhGiaDesc(user.getMaNguoiDung(), pageable)
+                .map(this::toResponseDTO);
     }
 
     @Transactional

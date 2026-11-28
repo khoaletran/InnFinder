@@ -1,5 +1,6 @@
 package com.innfinder.backend.service;
 
+import com.innfinder.backend.dto.request.AdminCreateSupportTicketDTO;
 import com.innfinder.backend.dto.request.ComplaintRequestDTO;
 import com.innfinder.backend.dto.request.ComplaintResolveDTO;
 import com.innfinder.backend.dto.response.ComplaintResponseDTO;
@@ -87,6 +88,67 @@ public class ComplaintService {
         return toResponseDTO(kn, false);
     }
 
+    @Transactional
+    @CacheEvict(value = "admin_statistics", allEntries = true)
+    public ComplaintResponseDTO createSupportTicketByAdmin(String adminUsername, AdminCreateSupportTicketDTO request) {
+        String customerKey = request.getMaNguoiGui().trim();
+        NguoiDung nguoiGui = nguoiDungRepository.findById(customerKey)
+                .or(() -> nguoiDungRepository.findByTenDangNhap(customerKey))
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        NguoiDung admin = (adminUsername != null && !adminUsername.isBlank())
+                ? nguoiDungRepository.findByTenDangNhap(adminUsername).orElse(null)
+                : null;
+
+        NguoiDung doiTuong = null;
+        if (request.getMaDatLich() != null && !request.getMaDatLich().isBlank()) {
+            PhieuDatLich phieu = phieuDatLichRepository.findByIdForUpdate(request.getMaDatLich().trim())
+                    .orElseThrow(() -> new AppException(ErrorCode.APPOINTMENT_NOT_FOUND));
+            if (phieu.getKhachHang() == null || !nguoiGui.getMaNguoiDung().equals(phieu.getKhachHang().getMaNguoiDung())) {
+                throw new AppException(ErrorCode.INVALID_APPOINTMENT_STATUS);
+            }
+            if (phieu.getPhongTro() != null && phieu.getPhongTro().getChuPhongTro() != null) {
+                doiTuong = phieu.getPhongTro().getChuPhongTro().getNguoiDung();
+            }
+        } else if (request.getDoiTuongKhieuNai() != null && !request.getDoiTuongKhieuNai().isBlank()) {
+            String target = request.getDoiTuongKhieuNai().trim();
+            doiTuong = nguoiDungRepository.findById(target)
+                    .or(() -> nguoiDungRepository.findByTenDangNhap(target))
+                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        }
+
+        if (doiTuong == null) {
+            doiTuong = nguoiGui;
+        }
+
+        String maKhieuNai = "KN" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
+        TrangThaiKhieuNai initialStatus = request.getTrangThai() != null
+                ? request.getTrangThai()
+                : TrangThaiKhieuNai.DANG_XU_LY;
+
+        PhieuKhieuNai kn = PhieuKhieuNai.builder()
+                .maKhieuNai(maKhieuNai)
+                .nguoiGui(nguoiGui)
+                .doiTuongKhieuNai(doiTuong)
+                .nguoiDuyet(admin)
+                .vanDe(request.getVanDe().trim())
+                .ngayGui(LocalDateTime.now())
+                .trangThai(initialStatus)
+                .mucDoUuTien(request.isHoanCoc() ? 2 : 1)
+                .mucDoViPham(request.getMucDoViPham() != null ? request.getMucDoViPham() : MucDoViPham.NHE)
+                .ketQua(request.getKetQua() != null && !request.getKetQua().isBlank() ? request.getKetQua().trim() : null)
+                .build();
+
+        kn = phieuKhieuNaiRepository.save(kn);
+
+        if (request.isHoanCoc()) {
+            refundDepositForComplaint(kn, request.getMaDatLich());
+        }
+
+        if (realtimePublisher != null) realtimePublisher.complaintUpdated(kn);
+        return toResponseDTO(kn, true);
+    }
+
     @Transactional(readOnly = true)
     public List<ComplaintResponseDTO> getAllComplaints() {
         List<PhieuKhieuNai> list = phieuKhieuNaiRepository.findAllByOrderByNgayGuiDesc();
@@ -95,6 +157,22 @@ public class ComplaintService {
             result.add(toResponseDTO(kn, true));
         }
         return result;
+    }
+
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<ComplaintResponseDTO> getAllComplaintsPaged(
+            TrangThaiKhieuNai trangThai, int page, int size) {
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                Math.max(0, page), Math.clamp(size, 1, 50));
+        return phieuKhieuNaiRepository.findAdminPriorityPaged(trangThai, pageable)
+                .map(kn -> toResponseDTO(kn, false));
+    }
+
+    @Transactional(readOnly = true)
+    public ComplaintResponseDTO getComplaintById(String id) {
+        PhieuKhieuNai kn = phieuKhieuNaiRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.COMPLAINT_NOT_FOUND));
+        return toResponseDTO(kn, true);
     }
 
     @Transactional(readOnly = true)
@@ -119,6 +197,23 @@ public class ComplaintService {
             result.add(toResponseDTO(kn, false));
         }
         return result;
+    }
+
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Slice<ComplaintResponseDTO> getMyComplaintsPaged(String type, int page, int size) {
+        String username = SecurityUtils.getCurrentUsername();
+        if (username == null) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
+        NguoiDung currentUser = nguoiDungRepository.findByTenDangNhap(username)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                Math.max(0, page), Math.clamp(size, 1, 50));
+        org.springframework.data.domain.Slice<PhieuKhieuNai> sliceData = "SENT".equalsIgnoreCase(type)
+                ? phieuKhieuNaiRepository.findByNguoiGui_MaNguoiDungOrderByNgayGuiDesc(currentUser.getMaNguoiDung(), pageable)
+                : phieuKhieuNaiRepository.findByDoiTuongKhieuNai_MaNguoiDungOrderByNgayGuiDesc(currentUser.getMaNguoiDung(), pageable);
+        return sliceData.map(kn -> toResponseDTO(kn, false));
     }
 
     @Transactional
@@ -236,12 +331,19 @@ public class ComplaintService {
     }
 
     private boolean isRefundEligible(PhieuDatLich phieu, boolean daNopCoc) {
-        return phieu.getCoc() != null
-                && phieu.getCoc() > 0
-                && daNopCoc
-                && !Boolean.TRUE.equals(phieu.getDaNhanLaiCoc())
-                && (phieu.getTrangThai() == TrangThaiDatLich.CHO_XAC_NHAN
-                || phieu.getTrangThai() == TrangThaiDatLich.XAC_NHAN);
+        if (phieu.getCoc() == null
+                || phieu.getCoc() <= 0
+                || !daNopCoc
+                || Boolean.TRUE.equals(phieu.getDaNhanLaiCoc())) {
+            return false;
+        }
+        TrangThaiDatLich status = phieu.getTrangThai();
+        if (status != TrangThaiDatLich.CHO_XAC_NHAN
+                && status != TrangThaiDatLich.XAC_NHAN
+                && status != TrangThaiDatLich.HUY) {
+            return false;
+        }
+        return !giaoDichRepository.existsActiveOrSucceededRefundByMaDatLich(phieu.getMaDatLich());
     }
 
     private List<ComplaintResponseDTO.RelatedAppointmentDTO> loadRelatedAppointments(PhieuKhieuNai kn) {

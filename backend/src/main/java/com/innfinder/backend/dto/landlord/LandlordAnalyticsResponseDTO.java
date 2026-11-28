@@ -13,6 +13,7 @@ import java.util.List;
 @Builder
 public class LandlordAnalyticsResponseDTO {
     private int months;
+    private List<Integer> cacNamCoDuLieu;
     private SummaryDTO tongQuan;
     private List<MonthlyCashflowPoint> bieuDoDongTien;
     private FunnelDTO pheuKhachHang;

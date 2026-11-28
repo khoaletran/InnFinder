@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ArrowRight, Home as HomeIcon } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -17,6 +17,12 @@ import { getValidCoords } from '@/utils/formatters';
 
 type FeaturedTab = 'recommended' | 'new' | 'price';
 
+const TABS: ReadonlyArray<{ key: FeaturedTab; label: string }> = [
+  { key: 'recommended', label: 'Dành cho bạn' },
+  { key: 'new', label: 'Mới nhất' },
+  { key: 'price', label: 'Giá tốt' },
+];
+
 export const FeaturedRoomsSection: React.FC = () => {
   const navigate = useNavigate();
   const [tab, setTab] = useState<FeaturedTab>('recommended');
@@ -24,6 +30,36 @@ export const FeaturedRoomsSection: React.FC = () => {
   const userLat = useRoomFilterStore((s) => s.userLat);
   const userLng = useRoomFilterStore((s) => s.userLng);
   const recentIds = useMemo(() => getRecentRoomIds(userId), [userId]);
+
+  const gridRef = useRef<HTMLDivElement>(null);
+  const impressionRef = useRef<Record<string, Promise<string>>>({});
+  const tabBarRef = useRef<HTMLDivElement>(null);
+  const tabBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+
+  const measureIndicator = useCallback(() => {
+    const activeEl = tabBtnRefs.current[tab];
+    if (!activeEl) return;
+    const left = activeEl.offsetLeft;
+    const width = activeEl.offsetWidth;
+    setIndicator((prev) =>
+      prev.left === left && prev.width === width && prev.ready
+        ? prev
+        : { left, width, ready: true },
+    );
+  }, [tab]);
+
+  useLayoutEffect(() => {
+    measureIndicator();
+    if (!tabBarRef.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measureIndicator);
+    observer.observe(tabBarRef.current);
+    return () => observer.disconnect();
+  }, [measureIndicator]);
 
   const {
     data: roomsPage,
@@ -36,7 +72,7 @@ export const FeaturedRoomsSection: React.FC = () => {
     queryFn: () =>
       roomService.searchRooms({
         page: 0,
-        size: 100,
+        size: 16,
         minDiemUyTin: tab === 'recommended' ? 81 : undefined,
         sortBy: tab === 'price' ? 'giaThue' : 'thoiGianDang',
         sortDirection: tab === 'price' ? 'ASC' : 'DESC',
@@ -117,48 +153,114 @@ export const FeaturedRoomsSection: React.FC = () => {
 
         return getRoomTime(b) - getRoomTime(a);
       })
-      .slice(0, 30);
+      .slice(0, 8);
   }, [roomsPage?.content, personalizedRooms, tab, userLat, userLng]);
 
+  const roomKeys = rooms.map((room) => room.maPhongTro).join(',');
+  useEffect(() => {
+    impressionRef.current = {};
+    if (tab !== 'recommended' || !roomKeys || !gridRef.current) return;
+    if (typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const ids = entries
+          .filter((entry) => entry.isIntersecting)
+          .map((entry) => (entry.target as HTMLElement).dataset.featuredRoomId)
+          .filter((id): id is string => Boolean(id && !impressionRef.current[id]));
+        if (!ids.length) return;
+        const request = recommendationService.trackImpression(ids, 'home_personalized');
+        ids.forEach((id) => {
+          impressionRef.current[id] = request;
+        });
+        void request.catch(() => undefined);
+        entries
+          .filter((entry) => entry.isIntersecting)
+          .forEach((entry) => observer.unobserve(entry.target));
+      },
+      { threshold: 0.1 },
+    );
+
+    gridRef.current
+      .querySelectorAll('[data-featured-room-id]')
+      .forEach((card) => observer.observe(card));
+    return () => observer.disconnect();
+  }, [tab, roomKeys, userId]);
+
+  const handleRecommendedRoomSelect = useCallback(
+    (selectedRoom: RoomSummaryResponse) => {
+      if (tab !== 'recommended') return;
+      const id = selectedRoom.maPhongTro;
+      if (!id) return;
+      let request = impressionRef.current[id];
+      if (!request) {
+        request = recommendationService.trackImpression([id], 'home_personalized');
+        impressionRef.current[id] = request;
+      }
+      void request
+        .then((token) => (token ? recommendationService.trackClick(id, token) : undefined))
+        .catch(() => undefined);
+    },
+    [tab],
+  );
+
   return (
-    <PageContainer width="wide" className="space-y-4 py-6">
+    <section className="border-y border-border bg-surface">
+      <PageContainer width="wide" className="space-y-5 py-9">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+          <h2 className="text-xl sm:text-2xl font-extrabold text-text tracking-tight">
             Phòng nổi bật
           </h2>
+          <p className="text-sm text-text-muted mt-0.5">
+            Tin đăng được kiểm duyệt thực tế và cập nhật mới mỗi ngày.
+          </p>
         </div>
         <Link
           to="/search"
-          className="text-sm font-semibold text-teal-700 hover:text-teal-800 flex items-center gap-1 shrink-0"
+          className="text-sm font-semibold text-accent hover:text-accent-hover flex items-center gap-1 shrink-0"
         >
           <span>Xem tất cả</span>
           <ArrowRight className="w-4 h-4" />
         </Link>
       </div>
 
-      <div role="group" aria-label="Thứ tự hiển thị phòng" className="flex flex-wrap gap-2 border-b border-slate-200">
-        {([
-          ['recommended', 'Dành cho bạn'],
-          ['new', 'Mới nhất'],
-          ['price', 'Giá tốt'],
-        ] as const).map(([key, label]) => (
+      <div
+        ref={tabBarRef}
+        role="group"
+        aria-label="Thứ tự hiển thị phòng"
+        className="relative flex flex-wrap gap-2 border-b border-border"
+      >
+        {TABS.map(({ key, label }) => (
           <button
             key={key}
+            ref={(el) => {
+              tabBtnRefs.current[key] = el;
+            }}
             type="button"
             aria-pressed={tab === key}
             onClick={() => setTab(key)}
-            className="border-b-2 border-transparent px-3 py-2 text-sm font-semibold text-slate-600 aria-pressed:border-teal-700 aria-pressed:text-teal-800 cursor-pointer"
+            className="px-3.5 py-2.5 text-sm font-semibold text-text-muted hover:text-text aria-pressed:text-accent transition-colors duration-[var(--dur-fast)] cursor-pointer"
           >
             {label}
           </button>
         ))}
+        {indicator.ready && (
+          <span
+            aria-hidden="true"
+            style={{
+              width: `${indicator.width}px`,
+              transform: `translate3d(${indicator.left}px, 0, 0)`,
+            }}
+            className="pointer-events-none absolute bottom-0 left-0 h-0.5 bg-accent transition-[transform,width] duration-[var(--dur-fast)] ease-[var(--ease-standard)]"
+          />
+        )}
       </div>
 
       {error ? (
-        <div className="bg-white rounded-2xl border border-red-200 p-6 text-center space-y-3 shadow-xs">
-          <AlertCircle className="w-7 h-7 text-red-600 mx-auto" />
-          <p className="text-sm font-bold text-slate-900">Không thể tải danh sách phòng mới</p>
+        <div className="bg-surface rounded-[var(--radius-card)] border border-danger-border p-6 text-center space-y-3 shadow-[var(--shadow-card)]">
+          <AlertCircle className="w-7 h-7 text-danger-text mx-auto" />
+          <p className="text-sm font-bold text-text">Không thể tải danh sách phòng mới</p>
           <AppButton variant="primary" size="sm" onClick={() => void refetch()}>
             Thử lại
           </AppButton>
@@ -166,15 +268,32 @@ export const FeaturedRoomsSection: React.FC = () => {
       ) : isLoading ? (
         <SkeletonList
           variant="cards"
-          count={4}
-          columnsClassName="grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6"
+          count={8}
+          columnsClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
         />
       ) : rooms.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {rooms.map((room) => (
-            <RoomCard key={room.maPhongTro} room={room} layout="vertical" />
-          ))}
-        </div>
+        <>
+          <div ref={gridRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {rooms.map((room) => (
+              <div key={room.maPhongTro} data-featured-room-id={room.maPhongTro}>
+                <RoomCard
+                  room={room}
+                  layout="vertical"
+                  onSelect={tab === 'recommended' ? handleRecommendedRoomSelect : undefined}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="pt-2 flex justify-center">
+            <Link
+              to="/search"
+              className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-border-strong bg-surface px-5 py-2.5 text-sm font-semibold text-text hover:border-accent hover:text-accent transition-colors"
+            >
+              <span>Xem thêm phòng trên trang Tìm kiếm</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </>
       ) : (
         <EmptyState
           title="Chưa có phòng nổi bật phù hợp"
@@ -187,6 +306,7 @@ export const FeaturedRoomsSection: React.FC = () => {
           }
         />
       )}
-    </PageContainer>
+      </PageContainer>
+    </section>
   );
 };

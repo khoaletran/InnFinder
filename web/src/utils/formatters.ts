@@ -135,7 +135,7 @@ export const formatPhoneNumber = (phone?: string | null): string => {
 
 const extractRoomCode = (noiDung?: string): string | null => {
   if (!noiDung) return null;
-  const match = noiDung.match(/(PT\d{8,12})/);
+  const match = noiDung.match(/(PT\d{10,12})/);
   return match ? match[1] : null;
 };
 
@@ -149,6 +149,17 @@ export const resolveRoomInfo = (noiDung?: string): ResolvedRoomInfo | null => {
   };
 };
 
+export const sanitizeTransactionNote = (noiDung?: string | null): string => {
+  if (!noiDung) return '';
+  return noiDung
+    .replace(/\s*\[(?:ĐÃ DUYỆT BỞI ADMIN|TỪ CHỐI BỞI ADMIN|ĐÃ TỰ ĐỘNG ĐỐI SOÁT)[^\]]*\]/gi, '')
+    .replace(/\s*\([^)]*(?:Mã lịch|Ref:|ID:)[^)]*\)/gi, '')
+    .replace(/\bTự động đối soát thử nghiệm\b/gi, 'Đối soát')
+    .replace(/\bthử nghiệm\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+};
+
 export const formatTransactionType = (
   loaiGiaoDich?: string,
 ): { label: string; method: string } => {
@@ -160,7 +171,7 @@ export const formatTransactionType = (
     case 'CONG_TIEN_COC':
       return { label: 'Nhận cọc sau khi trừ phí hoa hồng sàn', method: 'Ví Chủ trọ' };
     case 'BOI_THUONG_NO_SHOW':
-      return { label: 'Bồi thường cọc khách No-show', method: 'Chuyển vào Ví Chủ trọ' };
+      return { label: 'Bồi thường cọc khách vắng mặt', method: 'Chuyển vào Ví Chủ trọ' };
     case 'BOI_THUONG_HUY_SAT_GIO':
       return { label: 'Bồi thường cọc hủy sát giờ', method: 'Chuyển vào Ví Chủ trọ' };
     case 'THU_HOA_HONG':

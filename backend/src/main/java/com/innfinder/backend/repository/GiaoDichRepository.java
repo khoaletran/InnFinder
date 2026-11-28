@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface GiaoDichRepository extends JpaRepository<GiaoDich, String>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<GiaoDich> {
-    @Query("SELECT MAX(g.maGiaoDich) FROM GiaoDich g WHERE g.maGiaoDich LIKE CONCAT(:prefix, '%')")
+    @Query(value = "SELECT ma_giao_dich FROM giao_dich WHERE ma_giao_dich LIKE CONCAT(:prefix, '%') ORDER BY CHAR_LENGTH(ma_giao_dich) DESC, ma_giao_dich DESC LIMIT 1", nativeQuery = true)
     String findMaxMaGiaoDichByPrefix(@Param("prefix") String prefix);
 
     /**
@@ -25,6 +25,8 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, String>, org
      * Dùng cho endpoint: GET /api/transactions/my-history
      */
     List<GiaoDich> findByNguoiDung_MaNguoiDungOrderByNgayGiaoDichDesc(String nguoiDungMaNguoiDung);
+
+    org.springframework.data.domain.Slice<GiaoDich> findByNguoiDung_MaNguoiDungOrderByNgayGiaoDichDesc(String nguoiDungMaNguoiDung, Pageable pageable);
 
     @Override
     @EntityGraph(attributePaths = {"nguoiDung"})
@@ -74,6 +76,12 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, String>, org
     @Query("SELECT g FROM GiaoDich g WHERE g.nguoiDung.maNguoiDung = :maNguoiDung " +
            "AND g.loaiGiaoDich = 'HOAN_COC' AND g.noiDung LIKE CONCAT('%', :maDatLich, '%') ORDER BY g.ngayGiaoDich DESC")
     List<GiaoDich> findRefundTransactions(@Param("maNguoiDung") String maNguoiDung, @Param("maDatLich") String maDatLich);
+
+    @Query("SELECT COUNT(g) > 0 FROM GiaoDich g WHERE g.phieuDatLich.maDatLich = :maDatLich " +
+           "AND g.loaiGiaoDich = 'HOAN_COC' " +
+           "AND g.trangThai IN (com.innfinder.backend.entity.enums.TrangThaiGD.CHO_THANH_TOAN, " +
+           "com.innfinder.backend.entity.enums.TrangThaiGD.THANH_CONG)")
+    boolean existsActiveOrSucceededRefundByMaDatLich(@Param("maDatLich") String maDatLich);
 
     @Query("SELECT g.noiDung FROM GiaoDich g WHERE g.nguoiDung.maNguoiDung = :maNguoiDung " +
            "AND g.loaiGiaoDich = 'COC_XEM_PHONG' AND g.trangThai = com.innfinder.backend.entity.enums.TrangThaiGD.THANH_CONG")
@@ -168,17 +176,18 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, String>, org
             WHERE (
                 :filterType = 'ALL'
                 OR (:filterType = 'WITHDRAWAL' AND UPPER(COALESCE(g.loaiGiaoDich, '')) IN ('YEU_CAU_RUT_TIEN', 'RUT_TIEN'))
-                OR (:filterType = 'DEPOSIT' AND UPPER(COALESCE(g.loaiGiaoDich, '')) LIKE '%COC%')
+                OR (:filterType = 'REFUND' AND UPPER(COALESCE(g.loaiGiaoDich, '')) = 'HOAN_COC')
+                OR (:filterType = 'DEPOSIT' AND UPPER(COALESCE(g.loaiGiaoDich, '')) LIKE '%COC%' AND UPPER(COALESCE(g.loaiGiaoDich, '')) <> 'HOAN_COC')
             )
             AND (
                 :kw IS NULL OR :kw = ''
-                OR LOWER(COALESCE(u.maNguoiDung, '')) = LOWER(:kw)
-                OR COALESCE(u.sdt, '') = :kw
-                OR LOWER(COALESCE(u.email, '')) = LOWER(:kw)
-                OR LOWER(COALESCE(u.tenDangNhap, '')) = LOWER(:kw)
-                OR LOWER(COALESCE(u.hoVaTen, '')) LIKE LOWER(CONCAT('%', :kw, '%'))
-                OR COALESCE(u.cccd, '') = :kw
-                OR LOWER(g.maGiaoDich) = LOWER(:kw)
+                OR u.maNguoiDung = :kw
+                OR u.sdt = :kw
+                OR u.email = :kw
+                OR u.tenDangNhap = :kw
+                OR u.hoVaTen LIKE CONCAT(:kw, '%')
+                OR u.cccd = :kw
+                OR g.maGiaoDich LIKE CONCAT(:kw, '%')
             )
             GROUP BY g.trangThai
             """)

@@ -1,7 +1,8 @@
 import { LandlordQueryError } from '@/components/landlord/LandlordQueryError';
 import React, { useMemo, useState } from 'react';
 import { Card, Chip } from '@heroui/react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteScrollSentinel } from '@/hooks/useInfiniteScrollSentinel';
 import {
   Calendar as CalendarIcon,
   AlertCircle,
@@ -77,14 +78,31 @@ export const AppointmentsPage: React.FC = () => {
   const tomorrow = useMemo(() => toLocalIsoDate(1), []);
   const dayAfterTomorrow = useMemo(() => toLocalIsoDate(2), []);
 
-  const { data: appointments = [], isLoading, error: loadError, refetch } = useQuery({
-    queryKey: ['landlord', 'appointments'],
-    queryFn: landlordService.getAppointments,
+  const {
+    data: appointmentsData,
+    isLoading,
+    error: loadError,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ['landlord', 'appointments-paged'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => landlordService.getAppointmentsPaged(pageParam, 15),
+    getNextPageParam: (lastPage) => (lastPage.last ? undefined : lastPage.number + 1),
   });
+
+  const appointments = useMemo(
+    () => appointmentsData?.pages.flatMap((p) => p.content || []) ?? [],
+    [appointmentsData],
+  );
+  const totalAppointments = appointmentsData?.pages[0]?.totalElements ?? appointments.length;
 
   const invalidateRelated = () => {
     void queryClient.invalidateQueries({ queryKey: ['landlord', 'notifications'] });
     void queryClient.invalidateQueries({ queryKey: ['landlord', 'appointments'] });
+    void queryClient.invalidateQueries({ queryKey: ['landlord', 'appointments-paged'] });
     void queryClient.invalidateQueries({ queryKey: ['landlord', 'dashboard-stats'] });
     void queryClient.invalidateQueries({ queryKey: ['landlord', 'wallet'] });
     void queryClient.invalidateQueries({ queryKey: ['landlord', 'transactions'] });
@@ -122,7 +140,7 @@ export const AppointmentsPage: React.FC = () => {
       invalidateRelated();
       setSelectedNoShowTarget(null);
       toast.success(
-        'Đã ghi nhận báo cáo khách vắng mặt (No-show). Sàn đang tạm giữ cọc đối soát 24h trước khi giải ngân vào ví của bạn.',
+        'Đã ghi nhận báo cáo khách vắng mặt. Sàn đang tạm giữ cọc đối soát 24h trước khi giải ngân vào ví của bạn.',
       );
     },
     onError: (err) => {
@@ -199,6 +217,13 @@ export const AppointmentsPage: React.FC = () => {
     return matchStatus && matchDate && matchSearch;
   });
 
+  const { sentinelRef, triggerIndex } = useInfiniteScrollSentinel<HTMLTableRowElement>({
+    hasNextPage: Boolean(hasNextPage),
+    isFetchingNextPage,
+    fetchNextPage,
+    itemCount: filtered.length,
+  });
+
   const agreeCoc = decisionAgreeTarget?.coc ?? 0;
   const agreePhi = decisionAgreeTarget?.phiThu ?? 0;
   const agreeNet = Math.max(0, agreeCoc - agreePhi);
@@ -219,8 +244,8 @@ export const AppointmentsPage: React.FC = () => {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Tìm theo tên khách, SĐT, phòng..."
-                className="w-full pl-9 pr-4 py-2 text-xs rounded-lg bg-surface-subtle border border-border focus:outline-none focus:bg-surface focus:border-accent text-slate-800 placeholder-slate-400"
+                placeholder="Tìm theo tên khách, SĐT, phòng…"
+                className="w-full pl-9 pr-4 py-2 text-xs rounded-lg bg-surface-subtle border border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-surface focus:border-accent text-slate-800 placeholder-slate-400"
               />
             </div>
 
@@ -231,7 +256,7 @@ export const AppointmentsPage: React.FC = () => {
                   type="date"
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className="text-xs text-slate-700 font-semibold bg-transparent focus:outline-none cursor-pointer"
+                  className="text-xs text-slate-700 font-semibold bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 cursor-pointer"
                   title="Chọn ngày lọc lịch hẹn"
                 />
                 {selectedDate && (
@@ -250,7 +275,7 @@ export const AppointmentsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedDate(today)}
-                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer ${
                     selectedDate === today
                       ? 'bg-accent text-white shadow-xs'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200/60'
@@ -261,7 +286,7 @@ export const AppointmentsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedDate(tomorrow)}
-                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer ${
                     selectedDate === tomorrow
                       ? 'bg-accent text-white shadow-xs'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200/60'
@@ -272,7 +297,7 @@ export const AppointmentsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedDate(dayAfterTomorrow)}
-                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer ${
                     selectedDate === dayAfterTomorrow
                       ? 'bg-accent text-white shadow-xs'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200/60'
@@ -339,7 +364,7 @@ export const AppointmentsPage: React.FC = () => {
           {isLoading ? (
             <div className="py-16 flex flex-col items-center justify-center text-slate-400">
               <Loader2 className="w-6 h-6 animate-spin text-teal-600 mb-2" />
-              <span className="text-xs">Đang tải danh sách lịch hẹn xem phòng...</span>
+              <span className="text-xs">Đang tải danh sách lịch hẹn xem phòng…</span>
             </div>
           ) : (
             <table className="w-full text-left border-collapse">
@@ -361,7 +386,7 @@ export const AppointmentsPage: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((item) => {
+                  filtered.map((item, idx) => {
                     const canDecide =
                       item.trangThai === 'XAC_NHAN' &&
                       (item.daNhanLaiCoc === true || (item.coc ?? 0) === 0) &&
@@ -370,6 +395,7 @@ export const AppointmentsPage: React.FC = () => {
                     return (
                       <tr
                         key={item.id}
+                        ref={idx === triggerIndex ? sentinelRef : undefined}
                         onClick={() => setSelectedDetail(item)}
                         className="hover:bg-slate-50/70 transition-colors cursor-pointer group"
                       >
@@ -517,7 +543,7 @@ export const AppointmentsPage: React.FC = () => {
                                       className="px-2.5 py-1 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg cursor-pointer transition-colors flex items-center gap-1 shadow-2xs"
                                     >
                                       <AlertCircle className="w-3 h-3 text-rose-600" />
-                                      <span>Báo khách vắng mặt (No-show)</span>
+                                      <span>Báo khách vắng mặt</span>
                                     </button>
                                   ) : (
                                     <>
@@ -564,7 +590,7 @@ export const AppointmentsPage: React.FC = () => {
                                     type="button"
                                     disabled={decisionMutation.isPending}
                                     onClick={() => setDecisionAgreeTarget(item)}
-                                    className="px-3 py-1.5 text-xs font-bold text-white bg-cyan-600 hover:bg-cyan-700 rounded-lg shadow-xs transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                    className="px-3 py-1.5 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-xs transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
                                   >
                                     <Handshake className="w-3.5 h-3.5" />
                                     <span>Đồng ý cho thuê</span>
@@ -651,6 +677,24 @@ export const AppointmentsPage: React.FC = () => {
         </Card.Content>
       </Card>
 
+      {filtered.length > 0 && (
+        <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex items-center justify-between text-xs text-slate-700">
+          <span className="font-medium">
+            Đang hiển thị {filtered.length} / {totalAppointments} lịch hẹn (mới nhất trước)
+          </span>
+          {hasNextPage && (
+            <button
+              type="button"
+              onClick={() => void fetchNextPage()}
+              disabled={isFetchingNextPage}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
+            >
+              {isFetchingNextPage ? 'Đang tải thêm…' : 'Tải thêm…'}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Detail Modal */}
       <AppointmentDetailModal
         isOpen={Boolean(selectedDetail)}
@@ -715,10 +759,10 @@ export const AppointmentsPage: React.FC = () => {
                   decisionMutation.mutate({ id: decisionAgreeTarget.id, agreed: true });
                 }
               }}
-              className="px-4 py-2 text-xs font-bold text-white bg-cyan-600 hover:bg-cyan-700 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Handshake className="w-4 h-4" />
-              <span>{decisionMutation.isPending ? 'Đang xử lý...' : 'Xác nhận cho thuê'}</span>
+              <span>{decisionMutation.isPending ? 'Đang xử lý…' : 'Xác nhận cho thuê'}</span>
             </button>
           </>
         }
@@ -776,7 +820,7 @@ export const AppointmentsPage: React.FC = () => {
       <Modal
         isOpen={Boolean(selectedNoShowTarget)}
         onClose={() => setSelectedNoShowTarget(null)}
-        title="Báo cáo khách không đến (No-show)?"
+        title="Báo cáo khách không đến?"
         subtitle={
           selectedNoShowTarget
             ? `Lịch hẹn #${selectedNoShowTarget.id} - ${selectedNoShowTarget.phongTen}`

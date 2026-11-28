@@ -673,7 +673,7 @@ export const UserDetailPage: React.FC = () => {
               }}
               className="px-4 py-2 rounded-lg bg-accent text-white text-xs font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer"
             >
-              {adjustReputationMutation.isPending ? 'Đang lưu...' : 'Xác nhận điều chỉnh'}
+              {adjustReputationMutation.isPending ? 'Đang lưu…' : 'Xác nhận điều chỉnh'}
             </button>
           </>
         }
@@ -713,7 +713,7 @@ export const UserDetailPage: React.FC = () => {
               rows={3}
               value={adjustReason}
               onChange={(e) => setAdjustReason(e.target.value)}
-              placeholder="Ví dụ: Giải oan khiếu nại #KN..., khôi phục uy tín sau xác minh thực tế..."
+              placeholder="Ví dụ: Giải oan khiếu nại #KN..., khôi phục uy tín sau xác minh thực tế…"
               className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-text text-xs"
             />
           </div>

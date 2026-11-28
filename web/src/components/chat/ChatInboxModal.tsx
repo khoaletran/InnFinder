@@ -82,7 +82,7 @@ export const ChatInboxModal: React.FC<ChatInboxModalProps> = ({
         {isLoading ? (
           <div className="py-10 flex flex-col items-center justify-center text-slate-400 gap-2">
             <Loader2 className="w-5 h-5 animate-spin text-teal-600" />
-            <span className="text-xs">Đang tải tin nhắn...</span>
+            <span className="text-xs">Đang tải tin nhắn…</span>
           </div>
         ) : conversations.length === 0 ? (
           <div className="py-10 px-4 text-center space-y-1.5">
@@ -149,7 +149,7 @@ export const ChatInboxModal: React.FC<ChatInboxModalProps> = ({
         {isFetchingNextPage && (
           <div className="py-3 flex items-center justify-center gap-1.5 text-slate-400">
             <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-600" />
-            <span className="text-[11px]">Đang tải thêm cuộc trò chuyện...</span>
+            <span className="text-[11px]">Đang tải thêm cuộc trò chuyện…</span>
           </div>
         )}
       </div>

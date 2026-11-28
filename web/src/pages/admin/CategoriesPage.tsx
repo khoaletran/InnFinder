@@ -347,7 +347,7 @@ export const CategoriesPage: React.FC = () => {
                 <History className="w-4 h-4 text-accent" />
                 <div>
                   <Card.Title className="text-sm font-semibold text-text">
-                    Lịch sử thay đổi biểu phí (Audit Log)
+                    Lịch sử thay đổi biểu phí
                   </Card.Title>
                   <Card.Description className="text-[11px] text-text-muted">
                     Ghi nhận toàn bộ điều chỉnh tiền cọc và hoa hồng sàn kèm lý do &amp; người thực hiện
@@ -590,7 +590,7 @@ export const CategoriesPage: React.FC = () => {
                         setFeeError('');
                       }}
                       placeholder="VD: 200.000"
-                      className="w-full px-3 py-2 pr-8 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus:border-accent font-semibold tabular-nums"
+                      className="w-full px-3 py-2 pr-8 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent font-semibold tabular-nums"
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
                       ₫
@@ -610,7 +610,7 @@ export const CategoriesPage: React.FC = () => {
                         setFeeError('');
                       }}
                       placeholder="VD: 20.000"
-                      className="w-full px-3 py-2 pr-8 rounded-lg border border-border bg-surface text-xs focus:outline-none focus:border-accent font-semibold text-accent tabular-nums"
+                      className="w-full px-3 py-2 pr-8 rounded-lg border border-border bg-surface text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent font-semibold text-accent tabular-nums"
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
                       ₫
@@ -664,8 +664,8 @@ export const CategoriesPage: React.FC = () => {
                     setEditLyDo(e.target.value);
                     setFeeError('');
                   }}
-                  placeholder="Ví dụ: Điều chỉnh cân đối tỷ lệ hoa hồng quý IV theo mặt bằng khu vực..."
-                  className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus:border-accent"
+                  placeholder="Ví dụ: Điều chỉnh cân đối tỷ lệ hoa hồng quý IV theo mặt bằng khu vực…"
+                  className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
                 />
               </div>
 
@@ -682,7 +682,7 @@ export const CategoriesPage: React.FC = () => {
                     setFeeError('');
                   }}
                   placeholder="Nhập mật khẩu tài khoản Admin hiện tại"
-                  className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus:border-accent"
+                  className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
                 />
               </div>
 
@@ -734,7 +734,7 @@ export const CategoriesPage: React.FC = () => {
                 onChange={(e) =>
                   setEditingRoomType((prev) => (prev ? { ...prev, ten: e.target.value } : null))
                 }
-                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus:border-accent"
+                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
               />
             </div>
 
@@ -746,7 +746,7 @@ export const CategoriesPage: React.FC = () => {
                 onChange={(e) =>
                   setEditingRoomType((prev) => (prev ? { ...prev, moTa: e.target.value } : null))
                 }
-                className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus:border-accent"
+                className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
               />
             </div>
 
@@ -789,7 +789,7 @@ export const CategoriesPage: React.FC = () => {
                 type="text"
                 value={amenityName}
                 onChange={(e) => setAmenityName(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus:border-accent"
+                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
               />
             </div>
 
@@ -799,7 +799,7 @@ export const CategoriesPage: React.FC = () => {
                 rows={3}
                 value={amenityDesc}
                 onChange={(e) => setAmenityDesc(e.target.value)}
-                className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus:border-accent"
+                className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
               />
             </div>
 

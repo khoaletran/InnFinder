@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { Card } from '@heroui/react';
 import {
   ArrowRight,
@@ -25,6 +25,7 @@ import {
   formatVNDShort,
   formatWaterPrice,
 } from '@/utils/formatters';
+import { navigateWithViewTransition } from '@/utils/viewTransition';
 
 interface MapRoomDetailCardProps {
   room: RoomSummaryResponse;
@@ -48,6 +49,8 @@ export const MapRoomDetailCard: React.FC<MapRoomDetailCardProps> = ({
   onHoverChange,
 }) => {
   const navigate = useNavigate();
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const [heartTick, setHeartTick] = useState(0);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const { isFavorite, toggleFavorite } = useFavoriteStore();
   const favorited = isFavorite(room.maPhongTro);
@@ -74,8 +77,8 @@ export const MapRoomDetailCard: React.FC<MapRoomDetailCardProps> = ({
 
   const activeRingClass =
     isHighlighted || isSelected
-      ? 'border-teal-600 ring-2 ring-teal-500/30 bg-teal-50/15'
-      : 'border-slate-200 hover:border-slate-300';
+      ? 'border-accent ring-2 ring-accent/25 bg-accent-soft/20'
+      : 'border-border hover:border-border-strong';
 
   const detailUrl = `/room/${room.maPhongTro}`;
   const bookingPath = `/appointments/schedule/${room.maPhongTro}`;
@@ -86,6 +89,7 @@ export const MapRoomDetailCard: React.FC<MapRoomDetailCardProps> = ({
   const handleFavoriteClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    setHeartTick((t) => t + 1);
     void toggleFavorite(room, isAuthenticated).then((added) => {
       toast.success(
         added
@@ -95,24 +99,30 @@ export const MapRoomDetailCard: React.FC<MapRoomDetailCardProps> = ({
     });
   };
 
-  const handleOpenDetail = () => {
+  const handleOpenDetail = (e?: React.MouseEvent) => {
+    if (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+    }
     onSelect?.(room);
-    navigate(detailUrl);
+    navigateWithViewTransition(navigate, detailUrl, undefined, imgRef.current);
   };
 
   return (
     <Card
-      onClick={handleOpenDetail}
+      onClick={() => handleOpenDetail()}
       onMouseEnter={() => onHoverChange?.(room.maPhongTro)}
       onMouseLeave={() => onHoverChange?.(null)}
-      className={`group bg-white rounded-2xl border shadow-xs overflow-hidden transition-all duration-200 flex flex-col p-0 cursor-pointer ${activeRingClass}`}
+      className={`animate-sheet-up group bg-surface rounded-[var(--radius-card)] border shadow-[var(--shadow-card)] overflow-hidden transition-[background-color,border-color,box-shadow] duration-[var(--dur-fast)] flex flex-col p-0 cursor-pointer ${activeRingClass}`}
     >
       {/* Ảnh đại diện + khoảng cách + số ảnh + nút yêu thích */}
-      <div className="relative aspect-[16/10] w-full bg-slate-100 overflow-hidden">
+      <div className="relative aspect-[16/10] w-full bg-surface-muted overflow-hidden">
         <img
+          ref={imgRef}
           src={primaryImage}
           alt={roomTitle}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          className="w-full h-full object-cover"
           loading="lazy"
         />
 
@@ -141,7 +151,8 @@ export const MapRoomDetailCard: React.FC<MapRoomDetailCardProps> = ({
           aria-label={favorited ? 'Bỏ yêu thích' : 'Yêu thích'}
         >
           <Heart
-            className={`w-4 h-4 ${favorited ? 'fill-red-500 text-red-500' : 'text-slate-700'}`}
+            key={heartTick}
+            className={`w-4 h-4 ${heartTick > 0 ? 'animate-heart-pop' : ''} ${favorited ? 'fill-danger-text text-danger-text' : 'text-text-secondary'}`}
           />
         </button>
       </div>

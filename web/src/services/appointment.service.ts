@@ -1,4 +1,5 @@
 import { axiosClient } from '@/api/axiosClient';
+import type { PageResponse } from '@/types/api.types';
 import type {
   AppointmentCancelRequest,
   AppointmentCreateRequest,
@@ -17,6 +18,12 @@ export const appointmentService = {
 
   getMyAppointments: async (): Promise<AppointmentResponse[]> => {
     return axiosClient.get<unknown, AppointmentResponse[]>('/api/appointments/my-appointments');
+  },
+
+  getMyAppointmentsPaged: async (page = 0, size = 12): Promise<PageResponse<AppointmentResponse>> => {
+    return axiosClient.get<unknown, PageResponse<AppointmentResponse>>('/api/appointments/my-appointments/paged', {
+      params: { page, size },
+    });
   },
 
   getDepositStatus: async (maDatLich: string): Promise<DepositStatusResponse> => {

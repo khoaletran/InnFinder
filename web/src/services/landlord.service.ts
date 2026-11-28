@@ -134,9 +134,16 @@ export const landlordService = {
   },
 
   // 1. Tổng hợp thống kê Dashboard từ API thực tế
-  getAnalytics: async (months = 6): Promise<LandlordAnalyticsResponse> => {
+  getAnalytics: async (
+    months = 6,
+    filter?: { day?: number | null; month?: number | null; year?: number | null },
+  ): Promise<LandlordAnalyticsResponse> => {
+    const params: Record<string, number> = { months };
+    if (filter?.day != null) params.day = filter.day;
+    if (filter?.month != null) params.month = filter.month;
+    if (filter?.year != null) params.year = filter.year;
     return axiosClient.get<unknown, LandlordAnalyticsResponse>('/api/landlord/analytics', {
-      params: { months },
+      params,
     });
   },
 
@@ -181,6 +188,17 @@ export const landlordService = {
   getMyRooms: async (): Promise<LandlordRoomItem[]> => {
     const list = await axiosClient.get<unknown, (RoomSummaryResponse & { cocPhong?: number; tamAn?: boolean })[]>('/api/landlord/rooms/my-rooms');
     return list.map(mapRoomSummaryToLandlordItem);
+  },
+
+  getMyRoomsPaged: async (page = 0, size = 12): Promise<import('@/types/api.types').PageResponse<LandlordRoomItem>> => {
+    const res = await axiosClient.get<unknown, import('@/types/api.types').PageResponse<RoomSummaryResponse & { cocPhong?: number; tamAn?: boolean }>>(
+      '/api/landlord/rooms/my-rooms/paged',
+      { params: { page, size } },
+    );
+    return {
+      ...res,
+      content: (res.content || []).map(mapRoomSummaryToLandlordItem),
+    };
   },
 
   getRoomById: async (id: string): Promise<LandlordRoomItem | undefined> => {
@@ -241,6 +259,17 @@ export const landlordService = {
   getAppointments: async (): Promise<LandlordAppointmentItem[]> => {
     const list = await axiosClient.get<unknown, AppointmentResponse[]>('/api/landlord/appointments');
     return list.map(mapAppointmentToLandlordItem);
+  },
+
+  getAppointmentsPaged: async (page = 0, size = 15): Promise<import('@/types/api.types').PageResponse<LandlordAppointmentItem>> => {
+    const res = await axiosClient.get<unknown, import('@/types/api.types').PageResponse<AppointmentResponse>>(
+      '/api/landlord/appointments/paged',
+      { params: { page, size } },
+    );
+    return {
+      ...res,
+      content: (res.content || []).map(mapAppointmentToLandlordItem),
+    };
   },
 
   approveAppointment: async (id: string): Promise<boolean> => {

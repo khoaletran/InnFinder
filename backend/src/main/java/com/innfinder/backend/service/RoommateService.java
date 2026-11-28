@@ -4,11 +4,14 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.innfinder.backend.config.RoommateRealtimeDbClient;
 import com.innfinder.backend.dto.roommate.RoommateDtos.*;
 import com.innfinder.backend.entity.*;
+import com.innfinder.backend.entity.enums.MucDoViPham;
 import com.innfinder.backend.entity.enums.TrangThaiDatLich;
+import com.innfinder.backend.entity.enums.TrangThaiKhieuNai;
 import com.innfinder.backend.exception.AppException;
 import com.innfinder.backend.exception.ErrorCode;
 import com.innfinder.backend.repository.NguoiDungRepository;
 import com.innfinder.backend.repository.PhieuDatLichRepository;
+import com.innfinder.backend.repository.PhieuKhieuNaiRepository;
 import com.innfinder.backend.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,6 +25,7 @@ import java.util.*;
 public class RoommateService {
     private static final String OPEN = "DANG_TIM";
     private static final String CLOSED = "DA_DU_NGUOI";
+    private static final String HIDDEN = "AN_VI_PHAM";
     private static final String CREATED = "taoLuc";
     private static final String APP_PENDING = "CHO_DUYET";
     private static final String APP_APPROVED = "DA_DUYET";
@@ -34,6 +38,10 @@ public class RoommateService {
     private final RoommateRealtimeDbClient rtdb;
     private final PhieuDatLichRepository bookings;
     private final NguoiDungRepository users;
+    private final PhieuKhieuNaiRepository complaints;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.innfinder.backend.repository.HinhAnhRepository hinhAnhRepository;
 
     public Page<Post> list(String area, Long maxPrice, String gender, int limit, String cursor) {
         Map<String, Map<String, Object>> raw = rtdb.get("baiOGhep", MAP_OF_DOCS);
@@ -63,14 +71,41 @@ public class RoommateService {
                         .thenComparing(Map.Entry::getKey))
                 .toList();
 
-        return paginate(filtered, limit, cursor, e -> post(e.getKey(), e.getValue(), null));
+        Page<Post> page = paginate(filtered, limit, cursor, e -> post(e.getKey(), e.getValue(), null));
+        if (hinhAnhRepository != null && !page.items().isEmpty()) {
+            List<String> missingIds = page.items().stream()
+                    .filter(p -> (p.anhPhong() == null || p.anhPhong().isBlank())
+                            && p.maPhongTro() != null && !p.maPhongTro().isBlank())
+                    .map(Post::maPhongTro)
+                    .distinct()
+                    .toList();
+            if (!missingIds.isEmpty()) {
+                Map<String, String> covers = hinhAnhRepository.findCoverImagesByRoomIds(missingIds);
+                List<Post> enriched = page.items().stream()
+                        .map(p -> (p.anhPhong() == null || p.anhPhong().isBlank()) && covers.containsKey(p.maPhongTro())
+                                ? new Post(p.id(), p.maPhongTro(), p.loaiPhong(), covers.get(p.maPhongTro()),
+                                        p.khuVuc(), p.soNguoiCanTim(), p.soSlotDaDuyet(), p.chiPhiMoiNguoi(),
+                                        p.ngayVaoO(), p.moTa(), p.gioiTinhUuTien(), p.tieuChi(),
+                                        p.tenNguoiDang(), p.trangThai(), p.chuBai(),
+                                        p.viDo(), p.kinhDo(), p.giaDien(), p.giaNuoc(), p.giaNuocTheoNguoi())
+                                : p)
+                        .toList();
+                return new Page<>(enriched, page.nextCursor());
+            }
+        }
+        return page;
     }
 
     public Post detail(String id) {
         Map<String, Object> doc = requirePost(rtdb.get("baiOGhep/" + id, SINGLE_MAP));
         String username = SecurityUtils.getCurrentUsername();
-        String userId = username == null ? null : users.findByTenDangNhap(username)
-                .map(NguoiDung::getMaNguoiDung).orElse(null);
+        NguoiDung current = username == null ? null : users.findByTenDangNhap(username).orElse(null);
+        String userId = current != null ? current.getMaNguoiDung() : null;
+        if (HIDDEN.equals(str(doc.get("trangThai")))
+                && (current == null || (!current.getMaNguoiDung().equals(str(doc.get("maNguoiDang")))
+                && current.getVaiTro() != com.innfinder.backend.entity.enums.VaiTro.QUAN_TRI))) {
+            throw new AppException(ErrorCode.ROOMMATE_NOT_FOUND);
+        }
         return post(id, doc, userId);
     }
 
@@ -666,6 +701,185 @@ public class RoommateService {
             return raw.stream().filter(Objects::nonNull).map(String::valueOf).toList();
         }
         return List.of();
+    }
+
+    // --- BÁO CÁO & KIỂM DUYỆT ADMIN ---
+
+    @Transactional
+    public String reportPost(String postId, ReportInput input) {
+        NguoiDung nguoiGui = currentUser();
+        Map<String, Object> doc = requirePost(rtdb.get("baiOGhep/" + postId, SINGLE_MAP));
+        String maNguoiDang = str(doc.get("maNguoiDang"));
+        if (maNguoiDang == null || maNguoiDang.isBlank()) {
+            throw new AppException(ErrorCode.USER_NOT_FOUND);
+        }
+        NguoiDung doiTuong = users.findById(maNguoiDang)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        if (nguoiGui.getMaNguoiDung().equals(doiTuong.getMaNguoiDung())) {
+            throw new AppException(ErrorCode.CANNOT_COMPLAINT_SELF);
+        }
+
+        String maKhieuNai = "KN" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
+        PhieuKhieuNai kn = PhieuKhieuNai.builder()
+                .maKhieuNai(maKhieuNai)
+                .nguoiGui(nguoiGui)
+                .doiTuongKhieuNai(doiTuong)
+                .vanDe("[Ở ghép #" + postId + "] " + input.lyDo().strip())
+                .hinhAnh(emptyToNull(input.hinhAnh()))
+                .ngayGui(java.time.LocalDateTime.now())
+                .trangThai(TrangThaiKhieuNai.CHO_DUYET)
+                .mucDoUuTien(2)
+                .mucDoViPham(MucDoViPham.NHE)
+                .build();
+        complaints.save(kn);
+
+        long count = num(doc.get("soBaoCao")) + 1;
+        rtdb.patch("baiOGhep/" + postId, Map.of("soBaoCao", count));
+        return maKhieuNai;
+    }
+
+    public List<AdminPost> adminList(String status, String keyword) {
+        Map<String, Map<String, Object>> raw = rtdb.get("baiOGhep", MAP_OF_DOCS);
+        if (raw == null || raw.isEmpty()) {
+            return List.of();
+        }
+        String normStatus = (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status))
+                ? status.trim().toUpperCase(Locale.ROOT)
+                : null;
+        String normKw = (keyword != null && !keyword.isBlank())
+                ? keyword.trim().toLowerCase(Locale.ROOT)
+                : null;
+
+        Set<String> posterIds = raw.values().stream()
+                .filter(Objects::nonNull)
+                .map(d -> str(d.get("maNguoiDang")))
+                .filter(Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+        Map<String, Boolean> lockMap = new HashMap<>();
+        if (!posterIds.isEmpty()) {
+            users.findAllById(posterIds).forEach(u -> lockMap.put(u.getMaNguoiDung(), Boolean.TRUE.equals(u.getTrangThaiKhoa())));
+        }
+
+        return raw.entrySet().stream()
+                .filter(e -> e.getValue() != null)
+                .filter(e -> normStatus == null || normStatus.equalsIgnoreCase(str(e.getValue().get("trangThai"))))
+                .filter(e -> {
+                    if (normKw == null) return true;
+                    Map<String, Object> d = e.getValue();
+                    return e.getKey().toLowerCase(Locale.ROOT).contains(normKw)
+                            || containsLower(str(d.get("khuVuc")), normKw)
+                            || containsLower(str(d.get("moTa")), normKw)
+                            || containsLower(str(d.get("tenNguoiDang")), normKw)
+                            || containsLower(str(d.get("maNguoiDang")), normKw);
+                })
+                .sorted(Comparator.comparingLong((Map.Entry<String, Map<String, Object>> e) -> num(e.getValue().get(CREATED))).reversed()
+                        .thenComparing(Map.Entry::getKey))
+                .map(e -> toAdminPost(e.getKey(), e.getValue(), lockMap.getOrDefault(str(e.getValue().get("maNguoiDang")), false)))
+                .toList();
+    }
+
+    public AdminPostDetail adminDetail(String postId) {
+        Map<String, Object> doc = requirePost(rtdb.get("baiOGhep/" + postId, SINGLE_MAP));
+        String maNguoiDang = str(doc.get("maNguoiDang"));
+        boolean locked = maNguoiDang != null && users.findById(maNguoiDang).map(u -> Boolean.TRUE.equals(u.getTrangThaiKhoa())).orElse(false);
+        AdminPost adminPost = toAdminPost(postId, doc, locked);
+
+        List<Comment> commentsList = new ArrayList<>();
+        Map<String, Map<String, Object>> rawComments = rtdb.get("binhLuanOGhep/" + postId, MAP_OF_DOCS);
+        if (rawComments != null) {
+            rawComments.entrySet().stream()
+                    .filter(e -> e.getValue() != null)
+                    .sorted(Comparator.comparingLong((Map.Entry<String, Map<String, Object>> e) -> num(e.getValue().get("guiLuc"))).reversed())
+                    .forEach(e -> commentsList.add(toComment(e.getKey(), e.getValue(), List.of())));
+        }
+
+        List<Application> appsList = new ArrayList<>();
+        Map<String, Map<String, Object>> rawApps = rtdb.get("donOGhep/" + postId, MAP_OF_DOCS);
+        if (rawApps != null) {
+            rawApps.entrySet().stream()
+                    .filter(e -> e.getValue() != null)
+                    .sorted(Comparator.comparingLong((Map.Entry<String, Map<String, Object>> e) -> num(e.getValue().get("guiLuc"))).reversed())
+                    .forEach(e -> appsList.add(toApplication(e.getKey(), postId, e.getValue())));
+        }
+
+        return new AdminPostDetail(adminPost, commentsList, appsList);
+    }
+
+    public void adminHide(String postId, String reason) {
+        Map<String, Object> doc = requirePost(rtdb.get("baiOGhep/" + postId, SINGLE_MAP));
+        String admin = Optional.ofNullable(SecurityUtils.getCurrentUsername()).orElse("admin");
+        Map<String, Object> patch = new HashMap<>();
+        patch.put("trangThai", HIDDEN);
+        patch.put("lyDoAn", reason.strip());
+        patch.put("anBoi", admin);
+        patch.put("anLuc", Instant.now().toEpochMilli());
+        rtdb.patch("baiOGhep/" + postId, patch);
+
+        String maDatLich = str(doc.get("maDatLich"));
+        if (maDatLich != null && !maDatLich.isBlank()) {
+            rtdb.delete("baiOGhepDangMo/" + maDatLich);
+        }
+    }
+
+    public void adminRestore(String postId) {
+        Map<String, Object> doc = requirePost(rtdb.get("baiOGhep/" + postId, SINGLE_MAP));
+        long slots = num(doc.get("soSlotDaDuyet"));
+        long target = num(doc.get("soNguoiCanTim"));
+        String nextStatus = (target > 0 && slots >= target) ? CLOSED : OPEN;
+        Map<String, Object> patch = new HashMap<>();
+        patch.put("trangThai", nextStatus);
+        patch.put("lyDoAn", null);
+        patch.put("anBoi", null);
+        patch.put("anLuc", null);
+        rtdb.patch("baiOGhep/" + postId, patch);
+    }
+
+    public void adminDelete(String postId) {
+        Map<String, Object> doc = requirePost(rtdb.get("baiOGhep/" + postId, SINGLE_MAP));
+        String maDatLich = str(doc.get("maDatLich"));
+        if (maDatLich != null && !maDatLich.isBlank()) {
+            rtdb.delete("baiOGhepDangMo/" + maDatLich);
+        }
+        rtdb.delete("binhLuanOGhep/" + postId);
+        rtdb.delete("donOGhep/" + postId);
+        rtdb.delete("baiOGhep/" + postId);
+    }
+
+    public void adminDeleteComment(String postId, String commentId) {
+        requirePost(rtdb.get("baiOGhep/" + postId, SINGLE_MAP));
+        rtdb.delete("binhLuanOGhep/" + postId + "/" + commentId);
+    }
+
+    private AdminPost toAdminPost(String id, Map<String, Object> doc, boolean locked) {
+        long anLucMs = num(doc.get("anLuc"));
+        long taoLucMs = num(doc.get(CREATED));
+        return new AdminPost(
+                id,
+                str(doc.get("maPhongTro")),
+                str(doc.get("loaiPhong")),
+                str(doc.get("anhPhong")),
+                str(doc.get("khuVuc")),
+                num(doc.get("soNguoiCanTim")),
+                num(doc.get("soSlotDaDuyet")),
+                num(doc.get("chiPhiMoiNguoi")),
+                str(doc.get("ngayVaoO")),
+                str(doc.get("moTa")),
+                str(doc.get("gioiTinhUuTien")),
+                stringList(doc.get("tieuChi")),
+                str(doc.get("maNguoiDang")),
+                str(doc.get("tenNguoiDang")),
+                locked,
+                str(doc.get("trangThai")),
+                str(doc.get("lyDoAn")),
+                str(doc.get("anBoi")),
+                anLucMs > 0 ? Instant.ofEpochMilli(anLucMs).toString() : null,
+                num(doc.get("soBaoCao")),
+                taoLucMs > 0 ? Instant.ofEpochMilli(taoLucMs).toString() : null
+        );
+    }
+
+    private static boolean containsLower(String value, String needle) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(needle);
     }
 
     private static String emptyToNull(String value) {

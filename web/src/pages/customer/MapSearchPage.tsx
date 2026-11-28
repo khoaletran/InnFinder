@@ -18,6 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
+import { MapJourneyLoader } from '@/components/common/MapJourneyLoader';
 import { SkeletonList } from '@/components/common/SkeletonList';
 import { RoomMap, type MapBounds } from '@/components/map/RoomMap';
 import { MapRoomDetailCard } from '@/components/room/MapRoomDetailCard';
@@ -450,7 +451,7 @@ export const MapSearchPage: React.FC = () => {
         ref={popoverBarRef}
         className="bg-white border-b border-slate-200 py-2.5 z-30 shrink-0"
       >
-        <div className="max-w-[1360px] w-full mx-auto px-4 sm:px-6 flex flex-col lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between gap-2">
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 flex flex-col lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between gap-2">
           <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 xl:gap-1.5 w-full lg:flex-1 lg:min-w-0">
             {/* 0. Thanh tìm kiếm vị trí theo nhu cầu */}
             <div ref={locationSearchRef} className="relative w-full sm:w-64 lg:flex-1 lg:min-w-[145px] lg:max-w-[235px]">
@@ -476,7 +477,7 @@ export const MapSearchPage: React.FC = () => {
                   aria-label="Tìm vị trí trên bản đồ"
                   className={`w-full h-9 pl-3.5 ${
                     locationQuery ? 'pr-16' : 'pr-10'
-                  } bg-slate-50 focus:bg-white text-xs sm:text-sm text-slate-900 rounded-xl border border-slate-200 focus:border-teal-600 outline-none transition-colors placeholder:text-slate-500`}
+                  } bg-slate-50 focus:bg-white text-xs sm:text-sm text-slate-900 rounded-xl border border-slate-200 focus:border-teal-600 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 transition-colors placeholder:text-slate-500`}
                 />
                 {locationQuery && (
                   <button
@@ -952,7 +953,7 @@ export const MapSearchPage: React.FC = () => {
                         onClick={() => handleSelectRoom(room)}
                         onMouseEnter={() => setHoveredRoomId(room.maPhongTro)}
                         onMouseLeave={() => setHoveredRoomId(null)}
-                        className={`group bg-white rounded-2xl border p-2.5 flex items-center gap-3 cursor-pointer transition-all ${
+                        className={`group bg-white rounded-2xl border p-2.5 flex items-center gap-3 cursor-pointer transition-[background-color,border-color,color,box-shadow,transform] ${
                           isHovered
                             ? 'border-teal-600 ring-4 ring-teal-500/20 shadow-[0_10px_22px_rgba(13,148,136,0.25)] -translate-y-0.5'
                             : 'border-slate-200/90 shadow-xs hover:border-teal-600'
@@ -1045,6 +1046,17 @@ export const MapSearchPage: React.FC = () => {
               onBoundsChange={handleBoundsChange}
               focusTarget={focusTarget}
             />
+            {isLoading && rooms.length === 0 && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="absolute inset-0 z-20 bg-white/75 backdrop-blur-xs flex items-center justify-center p-4"
+              >
+                <div className="rounded-2xl bg-white/95 border border-slate-200 shadow-lg px-5 py-4">
+                  <MapJourneyLoader compact message="Đang tải bản đồ & vị trí phòng trọ…" />
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

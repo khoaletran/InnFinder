@@ -94,11 +94,15 @@ const AdminNotificationBellInner: React.FC<{ storageKey: string }> = ({ storageK
     refetchInterval: 60_000,
     queryFn: async (): Promise<AdminNotificationItem[]> => {
       const [roomsRes, landlordsRes, complaintsRes, transactionsRes] = await Promise.allSettled([
-        adminService.getPendingRooms(),
-        adminService.getLandlordRequests(),
-        adminService.getAllComplaints(),
+        adminService.getRoomsPaged('CHO_DUYET', 0, 5).then((res) => res.content),
         adminService
-          .getTransactionsPaged({ trangThai: 'CHO_THANH_TOAN', page: 0, size: 20 })
+          .getLandlordRequestsPaged({ trangThai: 'CHO_DUYET', page: 0, size: 5 })
+          .then((res) => res.content),
+        adminService
+          .getAllComplaintsPaged({ trangThai: 'CHO_DUYET', page: 0, size: 5 })
+          .then((res) => res.content),
+        adminService
+          .getTransactionsPaged({ trangThai: 'CHO_THANH_TOAN', page: 0, size: 5 })
           .then((res) => res.content),
       ]);
 

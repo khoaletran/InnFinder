@@ -33,6 +33,9 @@ import java.util.List;
 public class FavoriteService {
     private final NguoiDungRepository nguoiDungRepository;
     private final PhongTroRepository phongTroRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.innfinder.backend.repository.HinhAnhRepository hinhAnhRepository;
     /**
      * Thêm phòng trọ vào danh sách yêu thích của người dùng hiện tại
      */
@@ -68,6 +71,24 @@ public class FavoriteService {
         return currentUser.getDsPhongYeuThich().stream()
                 .map(RoomSummaryResponse::fromEntity)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<RoomSummaryResponse> getMyFavoritesPaged(int page, int size) {
+        NguoiDung currentUser = getAuthenticatedUser();
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                Math.max(0, page), Math.clamp(size, 1, 50));
+        org.springframework.data.domain.Page<PhongTro> pageData =
+                phongTroRepository.findFavoritedRoomsByUserId(currentUser.getMaNguoiDung(), pageable);
+        if (hinhAnhRepository == null || pageData.isEmpty()) {
+            return pageData.map(RoomSummaryResponse::fromEntity);
+        }
+        List<String> roomIds = pageData.getContent().stream()
+                .map(PhongTro::getMaPhongTro)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        java.util.Map<String, String> coverMap = hinhAnhRepository.findCoverImagesByRoomIds(roomIds);
+        return pageData.map(room -> RoomSummaryResponse.fromEntity(room, coverMap.get(room.getMaPhongTro())));
     }
     /**
      * Xóa một phòng trọ khỏi danh sách yêu thích

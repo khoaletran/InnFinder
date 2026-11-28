@@ -218,7 +218,7 @@ export const CommuteDistancePanel: React.FC<CommuteDistancePanelProps> = ({
                 if (suggestions.length > 0) setShowSuggestions(true);
               }}
               placeholder="Thêm địa chỉ cần kiểm tra (VD: Đại học Công nghiệp, Bến xe Miền Đông...)"
-              className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15 transition-all"
+              className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15 transition-[background-color,border-color,color,box-shadow,transform]"
             />
             {isSearching ? (
               <Loader2 className="w-4 h-4 text-teal-600 animate-spin absolute right-3 top-1/2 -translate-y-1/2" />
@@ -297,7 +297,7 @@ export const CommuteDistancePanel: React.FC<CommuteDistancePanelProps> = ({
                     setActivePlaceId(place.id);
                   }
                 }}
-                className={`group rounded-xl border p-3 transition-all cursor-pointer ${
+                className={`group rounded-xl border p-3 transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer ${
                   isActive
                     ? 'bg-teal-50/60 border-teal-500 shadow-xs'
                     : 'bg-slate-50/70 border-slate-200 hover:bg-white hover:border-slate-300'
@@ -334,7 +334,7 @@ export const CommuteDistancePanel: React.FC<CommuteDistancePanelProps> = ({
                   {isLoadingRoute && !route ? (
                     <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
                       <Loader2 className="w-3 h-3 animate-spin text-teal-600" />
-                      Đang tính đường đi...
+                      Đang tính đường đi…
                     </span>
                   ) : route ? (
                     <div className="flex flex-wrap items-center gap-3">

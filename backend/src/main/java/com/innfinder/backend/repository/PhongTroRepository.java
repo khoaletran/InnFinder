@@ -48,6 +48,14 @@ public interface PhongTroRepository extends JpaRepository<PhongTro, String>, Jpa
     @EntityGraph(attributePaths = {"hinhAnh", "loaiPhong", "chuPhongTro", "chuPhongTro.nguoiDung"})
     List<PhongTro> findByChuPhongTro_MaChuTro(String maChuTro);
 
+    @EntityGraph(attributePaths = {"loaiPhong", "chuPhongTro", "chuPhongTro.nguoiDung"})
+    Page<PhongTro> findByChuPhongTro_MaChuTroOrderByThoiGianDangDesc(String maChuTro, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"loaiPhong", "chuPhongTro", "chuPhongTro.nguoiDung"})
+    @Query(value = "SELECT r FROM NguoiDung u JOIN u.dsPhongYeuThich r WHERE u.maNguoiDung = :maNguoiDung ORDER BY r.thoiGianDang DESC",
+           countQuery = "SELECT COUNT(r) FROM NguoiDung u JOIN u.dsPhongYeuThich r WHERE u.maNguoiDung = :maNguoiDung")
+    Page<PhongTro> findFavoritedRoomsByUserId(@Param("maNguoiDung") String maNguoiDung, Pageable pageable);
+
     @EntityGraph(attributePaths = {"hinhAnh", "loaiPhong", "chuPhongTro", "chuPhongTro.nguoiDung"})
     List<PhongTro> findByTrangThai(TrangThaiPhongTro trangThai);
 
@@ -94,4 +102,7 @@ public interface PhongTroRepository extends JpaRepository<PhongTro, String>, Jpa
 
     @Query(value = "SELECT ma_phong_tro, COUNT(*) FROM phong_yeu_thich WHERE ma_phong_tro IN (:roomIds) GROUP BY ma_phong_tro", nativeQuery = true)
     List<Object[]> countFavoritesByRoomIds(@Param("roomIds") List<String> roomIds);
+
+    @Query(value = "SELECT ma_phong_tro FROM phong_tro WHERE ma_phong_tro LIKE CONCAT(:prefix, '%') AND CHAR_LENGTH(ma_phong_tro) = 14 ORDER BY ma_phong_tro DESC LIMIT 1", nativeQuery = true)
+    String findMaxMaPhongTroByPrefix(@Param("prefix") String prefix);
 }

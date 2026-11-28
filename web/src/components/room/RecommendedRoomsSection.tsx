@@ -1,13 +1,13 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PageContainer } from '@/components/common/PageContainer';
 import { RoomCard } from '@/components/room/RoomCard';
 import { recommendationService } from '@/services/room.service';
-import { useAuthStore } from '@/store/useAuthStore';
-
 import { getRecentRoomIds, recordViewedRoom } from '@/services/recommendationHistory';
+import { useAuthStore } from '@/store/useAuthStore';
+import type { RoomSummaryResponse } from '@/types/room.types';
 
 const VIEW_DWELL_MS = 5_000;
 
@@ -32,6 +32,7 @@ export const RecommendedRoomsSection: React.FC<RecommendedRoomsSectionProps> = (
   const impression = useRef<Record<string, Promise<string>>>({});
   const effectiveLimit = limit ?? (roomId ? 6 : 8);
   const recentIds = useMemo(() => (roomId ? [] : getRecentRoomIds(userId)), [roomId, userId]);
+  const source = roomId ? 'detail_similar' : 'home_personalized';
 
   useEffect(() => {
     if (!roomId) return;
@@ -57,19 +58,43 @@ export const RecommendedRoomsSection: React.FC<RecommendedRoomsSectionProps> = (
     impression.current = {};
     if (!roomKeys || !container.current) return;
     if (typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver((entries) => {
-      const ids = entries.filter((entry) => entry.isIntersecting)
-        .map((entry) => (entry.target as HTMLElement).dataset.roomId)
-        .filter((id): id is string => Boolean(id && !impression.current[id]));
-      if (!ids.length) return;
-      const request = recommendationService.trackImpression(ids, roomId ? 'detail_similar' : 'home_personalized');
-      ids.forEach((id) => { impression.current[id] = request; });
-      void request.catch(() => undefined);
-      entries.filter((entry) => entry.isIntersecting).forEach((entry) => observer.unobserve(entry.target));
-    }, { threshold: 0.1 });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const ids = entries
+          .filter((entry) => entry.isIntersecting)
+          .map((entry) => (entry.target as HTMLElement).dataset.roomId)
+          .filter((id): id is string => Boolean(id && !impression.current[id]));
+        if (!ids.length) return;
+        const request = recommendationService.trackImpression(ids, source);
+        ids.forEach((id) => {
+          impression.current[id] = request;
+        });
+        void request.catch(() => undefined);
+        entries
+          .filter((entry) => entry.isIntersecting)
+          .forEach((entry) => observer.unobserve(entry.target));
+      },
+      { threshold: 0.1 },
+    );
     container.current.querySelectorAll('[data-room-id]').forEach((card) => observer.observe(card));
     return () => observer.disconnect();
-  }, [roomKeys, roomId, userId]);
+  }, [roomKeys, source, userId]);
+
+  const handleRoomSelect = useCallback(
+    (selectedRoom: RoomSummaryResponse) => {
+      const id = selectedRoom.maPhongTro;
+      if (!id) return;
+      let request = impression.current[id];
+      if (!request) {
+        request = recommendationService.trackImpression([id], source);
+        impression.current[id] = request;
+      }
+      void request
+        .then((token) => (token ? recommendationService.trackClick(id, token) : undefined))
+        .catch(() => undefined);
+    },
+    [source],
+  );
 
   if (!isLoading && rooms.length === 0) {
     return null;
@@ -87,19 +112,19 @@ export const RecommendedRoomsSection: React.FC<RecommendedRoomsSectionProps> = (
     <div ref={container} className="space-y-5">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full mb-2">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent bg-accent-soft px-2.5 py-1 rounded-[var(--radius-badge)] mb-2">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Gợi ý thông minh</span>
           </div>
-          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+          <h2 className="text-lg sm:text-xl font-extrabold text-text tracking-tight">
             {heading}
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 mt-0.5">{desc}</p>
+          <p className="text-xs sm:text-sm text-text-muted mt-0.5">{desc}</p>
         </div>
 
         <Link
           to="/search"
-          className="text-xs sm:text-sm font-semibold text-teal-700 hover:text-teal-800 flex items-center gap-1 shrink-0"
+          className="text-xs sm:text-sm font-semibold text-accent hover:text-accent-hover flex items-center gap-1 shrink-0"
         >
           <span>Khám phá thêm</span>
           <ArrowRight className="w-4 h-4" />
@@ -109,7 +134,7 @@ export const RecommendedRoomsSection: React.FC<RecommendedRoomsSectionProps> = (
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {Array.from({ length: Math.min(4, effectiveLimit) }, (_, i) => (
-            <div key={i} className="h-72 rounded-2xl bg-slate-200/70 animate-pulse" />
+            <div key={i} className="h-72 rounded-[var(--radius-card)] bg-surface-muted animate-pulse" />
           ))}
         </div>
       ) : (
@@ -121,14 +146,8 @@ export const RecommendedRoomsSection: React.FC<RecommendedRoomsSectionProps> = (
           }
         >
           {rooms.map((room) => (
-            <div
-              key={room.maPhongTro}
-              data-room-id={room.maPhongTro}
-              onClick={() =>
-                void impression.current[room.maPhongTro]?.then((token) => recommendationService.trackClick(room.maPhongTro, token)).catch(() => undefined)
-              }
-            >
-              <RoomCard room={room} />
+            <div key={room.maPhongTro} data-room-id={room.maPhongTro}>
+              <RoomCard room={room} onSelect={handleRoomSelect} />
             </div>
           ))}
         </div>
@@ -137,7 +156,7 @@ export const RecommendedRoomsSection: React.FC<RecommendedRoomsSectionProps> = (
   );
 
   if (compact) {
-    return <section className="pt-8 border-t border-slate-200/80">{content}</section>;
+    return <section className="pt-8 border-t border-border">{content}</section>;
   }
 
   return (

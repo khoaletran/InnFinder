@@ -89,4 +89,11 @@ public class LandlordRoomController {
         List<RoomSummaryResponse> data = roomService.getMyRooms();
         return ApiResponse.ok(data, "Lấy danh sách phòng trọ của tôi thành công");
     }
+
+    @GetMapping("/my-rooms/paged")
+    public ApiResponse<org.springframework.data.domain.Page<RoomSummaryResponse>> getMyRoomsPaged(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size) {
+        return ApiResponse.ok(roomService.getMyRoomsPaged(page, size), "Lấy danh sách phòng trọ của tôi thành công");
+    }
 }

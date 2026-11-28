@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Card, Chip } from '@heroui/react';
+import React, { useMemo, useState } from 'react';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { Card } from '@heroui/react';
 import {
   AlertCircle,
   ArrowUpDown,
@@ -22,7 +23,10 @@ import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageContainer } from '@/components/common/PageContainer';
 import { SkeletonList } from '@/components/common/SkeletonList';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { RoommateBookingLink } from '@/components/roommate/RoommateCards';
+import { useInfiniteScrollSentinel } from '@/hooks/useInfiniteScrollSentinel';
+import { appointmentService } from '@/services/appointment.service';
 import { useBookingStore } from '@/store/useBookingStore';
 import type { TrangThaiDatLich } from '@/types/booking.types';
 import { formatDateTime, formatVND } from '@/utils/formatters';
@@ -45,17 +49,37 @@ const STATUS_TABS: StatusTabConfig[] = [
 
 export const AppointmentsPage: React.FC = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const {
-    appointments,
-    isLoading,
-    error,
-    fetchAppointments,
     cancelAppointment,
     paidAppointmentIds,
   } = useBookingStore();
 
+  const {
+    data,
+    isLoading,
+    error: queryError,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ['appointments', 'my-paged'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => appointmentService.getMyAppointmentsPaged(pageParam, 12),
+    getNextPageParam: (lastPage) => (lastPage.last ? undefined : lastPage.number + 1),
+  });
+
+  const appointments = useMemo(
+    () => data?.pages.flatMap((p) => p.content || []) ?? [],
+    [data],
+  );
+  const totalAppointments = data?.pages[0]?.totalElements ?? appointments.length;
+  const error = queryError instanceof Error ? queryError.message : null;
+  const fetchAppointments = () => void refetch();
+
   const [statusTab, setStatusTab] = useState<StatusFilter>('ALL');
-  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('asc');
+  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
   const [searchKeyword, setSearchKeyword] = useState<string>('');
 
   const [cancelModalVisible, setCancelModalVisible] = useState<boolean>(false);
@@ -68,10 +92,6 @@ export const AppointmentsPage: React.FC = () => {
     bankName?: string;
     accountNumber?: string;
   } | null>(null);
-
-  useEffect(() => {
-    fetchAppointments();
-  }, [fetchAppointments]);
 
   // Đếm số lượng theo từng trạng thái cho thanh tab Shopee
   const statusCounts = useMemo(() => {
@@ -117,6 +137,13 @@ export const AppointmentsPage: React.FC = () => {
     });
   }, [appointments, statusTab, searchKeyword, sortOrder]);
 
+  const { sentinelRef, triggerIndex } = useInfiniteScrollSentinel<HTMLTableRowElement>({
+    hasNextPage: Boolean(hasNextPage),
+    isFetchingNextPage,
+    fetchNextPage,
+    itemCount: filteredAppointments.length,
+  });
+
   const handleOpenCancel = (maDatLich: string) => {
     setSelectedAppointmentId(maDatLich);
     setCancelModalVisible(true);
@@ -137,6 +164,7 @@ export const AppointmentsPage: React.FC = () => {
     setCancelModalVisible(false);
 
     if (res.success) {
+      void queryClient.invalidateQueries({ queryKey: ['appointments', 'my-paged'] });
       const coCocHoan = targetAppt && targetAppt.daNopCoc && (targetAppt.coc || 0) > 0 && !isLate;
       if (coCocHoan) {
         setRefundModalData({
@@ -149,38 +177,9 @@ export const AppointmentsPage: React.FC = () => {
       } else {
         toast.success('Đã hủy lịch hẹn xem phòng thành công');
       }
-      await fetchAppointments(true);
+      fetchAppointments();
     } else {
       toast.error(res.message || 'Hủy lịch hẹn thất bại');
-    }
-  };
-
-  const renderStatusChip = (status: TrangThaiDatLich) => {
-    switch (status) {
-      case 'CHO_XAC_NHAN':
-        return (
-          <Chip size="sm" variant="soft" color="warning" className="font-bold">
-            Chờ xác nhận
-          </Chip>
-        );
-      case 'XAC_NHAN':
-        return (
-          <Chip size="sm" variant="soft" color="accent" className="font-bold">
-            Đã xác nhận
-          </Chip>
-        );
-      case 'HOAN_THANH':
-        return (
-          <Chip size="sm" variant="soft" color="success" className="font-bold">
-            Hoàn tất
-          </Chip>
-        );
-      case 'HUY':
-        return (
-          <Chip size="sm" variant="soft" color="danger" className="font-bold">
-            Đã hủy
-          </Chip>
-        );
     }
   };
 
@@ -192,14 +191,14 @@ export const AppointmentsPage: React.FC = () => {
             <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
             <span>{error}</span>
           </div>
-          <AppButton variant="secondary" size="sm" onClick={() => fetchAppointments(true)}>
+          <AppButton variant="secondary" size="sm" onClick={() => fetchAppointments()}>
             Thử lại
           </AppButton>
         </div>
       )}
 
-      <Card className="bg-surface rounded-xl border border-border overflow-x-clip p-0">
-        <Card.Header className="p-0 border-b border-border sticky top-[100px] z-30 bg-white/95 backdrop-blur-md rounded-t-xl">
+      <Card className="bg-surface rounded-[var(--radius-card)] border border-border overflow-x-clip p-0">
+        <Card.Header className="p-0 border-b border-border sticky top-16 z-30 bg-surface/95 backdrop-blur-md rounded-t-[var(--radius-card)]">
           {/* Hàng 1: Tìm kiếm + Sắp xếp + Làm mới + Đặt lịch mới (chung 1 dòng) */}
           <div className="p-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
@@ -207,10 +206,10 @@ export const AppointmentsPage: React.FC = () => {
                 <Search className="w-4 h-4 text-text-subtle absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Tìm theo tên phòng, địa chỉ, mã lịch..."
+                  placeholder="Tìm theo tên phòng, địa chỉ, mã lịch…"
                   value={searchKeyword}
                   onChange={(e) => setSearchKeyword(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface-subtle border border-border text-xs text-text placeholder:text-text-subtle focus:outline-none focus:bg-surface focus:border-accent"
+                  className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface-subtle border border-border text-xs text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-surface focus:border-accent"
                 />
               </div>
 
@@ -240,7 +239,7 @@ export const AppointmentsPage: React.FC = () => {
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => fetchAppointments(true)}
+                onClick={() => fetchAppointments()}
                 disabled={isLoading}
                 className="px-3 py-2 rounded-lg bg-white border border-border hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
@@ -342,7 +341,7 @@ export const AppointmentsPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredAppointments.map((item) => {
+                {filteredAppointments.map((item, idx) => {
                   const isPaid = Boolean(item.daNopCoc) || paidAppointmentIds.includes(item.maDatLich);
                   const hasUnpaidDeposit = (item.coc ?? 0) > 0 && !isPaid;
                   const canCancel =
@@ -359,6 +358,7 @@ export const AppointmentsPage: React.FC = () => {
                   return (
                     <tr
                       key={item.maDatLich}
+                      ref={idx === triggerIndex ? sentinelRef : undefined}
                       onClick={() => navigate(detailRoute)}
                       className="hover:bg-slate-50/80 transition-colors cursor-pointer"
                     >
@@ -397,7 +397,7 @@ export const AppointmentsPage: React.FC = () => {
                         </p>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        {renderStatusChip(item.trangThai)}
+                        <StatusBadge status={item.trangThai} domain="appointment" />
                       </td>
                       <td
                         className="py-3.5 px-4 text-right whitespace-nowrap"
@@ -464,6 +464,24 @@ export const AppointmentsPage: React.FC = () => {
         </Card.Content>
       </Card>
 
+      {filteredAppointments.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex items-center justify-between text-xs text-slate-700 shadow-xs">
+          <span className="font-medium">
+            Đang hiển thị {filteredAppointments.length} / {totalAppointments} lịch hẹn
+          </span>
+          {hasNextPage && (
+            <AppButton
+              variant="secondary"
+              size="sm"
+              onClick={() => void fetchNextPage()}
+              disabled={isFetchingNextPage}
+            >
+              {isFetchingNextPage ? 'Đang tải thêm…' : 'Tải thêm…'}
+            </AppButton>
+          )}
+        </div>
+      )}
+
       {(() => {
         const selectedAppt = appointments.find((a) => a.maDatLich === selectedAppointmentId);
         const isLateCancel =
@@ -489,7 +507,7 @@ export const AppointmentsPage: React.FC = () => {
             }
             cancelButtonText={
               isCanceling
-                ? 'Đang hủy...'
+                ? 'Đang hủy…'
                 : isLateCancel
                   ? 'Chấp nhận mất cọc & Hủy'
                   : selectedAppt?.daNopCoc && (selectedAppt?.coc || 0) > 0

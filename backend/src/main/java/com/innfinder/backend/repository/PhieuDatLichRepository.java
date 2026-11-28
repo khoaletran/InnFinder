@@ -3,6 +3,7 @@ package com.innfinder.backend.repository;
 import com.innfinder.backend.entity.PhieuDatLich;
 import com.innfinder.backend.entity.enums.TrangThaiDatLich;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,11 +16,18 @@ import java.util.List;
 import java.util.Optional;
 
 public interface PhieuDatLichRepository extends JpaRepository<PhieuDatLich, String> {
-    @Query("SELECT MAX(p.maDatLich) FROM PhieuDatLich p WHERE p.maDatLich LIKE CONCAT(:prefix, '%')")
+    @Query(value = "SELECT ma_dat_lich FROM phieu_dat_lich WHERE ma_dat_lich LIKE CONCAT(:prefix, '%') ORDER BY CHAR_LENGTH(ma_dat_lich) DESC, ma_dat_lich DESC LIMIT 1", nativeQuery = true)
     String findMaxMaDatLichByPrefix(@Param("prefix") String prefix);
 
     @EntityGraph(attributePaths = {"khachHang", "phongTro", "phongTro.hinhAnh", "phongTro.chuPhongTro", "phongTro.chuPhongTro.nguoiDung"})
     List<PhieuDatLich> findByKhachHang_MaNguoiDungOrderByThoiGianDatDesc(String khachHangMaNguoiDung);
+
+    @EntityGraph(attributePaths = {"khachHang", "phongTro", "phongTro.loaiPhong", "phongTro.chuPhongTro", "phongTro.chuPhongTro.nguoiDung"})
+    org.springframework.data.domain.Slice<PhieuDatLich> findByKhachHang_MaNguoiDungOrderByThoiGianDatDesc(String khachHangMaNguoiDung, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"khachHang", "phongTro", "phongTro.loaiPhong", "phongTro.chuPhongTro", "phongTro.chuPhongTro.nguoiDung"})
+    @Query("select p from PhieuDatLich p where p.phongTro.chuPhongTro.maChuTro = :maChuTro order by p.thoiGianDat desc")
+    org.springframework.data.domain.Slice<PhieuDatLich> findAppointmentsByLandlordIdPaged(@Param("maChuTro") String maChuTro, Pageable pageable);
 
     /**
      * 2. Lấy danh sách lịch hẹn đặt vào các phòng thuộc sở hữu của một Chủ trọ
@@ -147,6 +155,39 @@ public interface PhieuDatLichRepository extends JpaRepository<PhieuDatLich, Stri
     /**
      * 7. Lấy toàn bộ phiếu đặt lịch cho Admin giám sát
      */
+    @EntityGraph(attributePaths = {"khachHang", "phongTro", "phongTro.loaiPhong", "phongTro.chuPhongTro", "phongTro.chuPhongTro.nguoiDung"})
+    Page<PhieuDatLich> findAllByOrderByThoiGianDatDesc(Pageable pageable);
+
+    @EntityGraph(attributePaths = {"khachHang", "phongTro", "phongTro.loaiPhong", "phongTro.chuPhongTro", "phongTro.chuPhongTro.nguoiDung"})
+    Page<PhieuDatLich> findByTrangThaiOrderByThoiGianDatDesc(TrangThaiDatLich trangThai, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"khachHang", "phongTro", "phongTro.loaiPhong", "phongTro.chuPhongTro", "phongTro.chuPhongTro.nguoiDung"})
+    @Query(value = "SELECT p FROM PhieuDatLich p WHERE " +
+           "(:trangThai IS NULL OR p.trangThai = :trangThai) AND (" +
+           "p.maDatLich LIKE CONCAT(:kw, '%') OR " +
+           "p.phongTro.maPhongTro LIKE CONCAT(:kw, '%') OR " +
+           "p.khachHang.maNguoiDung LIKE CONCAT(:kw, '%') OR " +
+           "p.khachHang.sdt LIKE CONCAT(:kw, '%') OR " +
+           "p.phongTro.chuPhongTro.maChuTro LIKE CONCAT(:kw, '%') OR " +
+           "p.phongTro.chuPhongTro.nguoiDung.sdt LIKE CONCAT(:kw, '%')) " +
+           "ORDER BY p.thoiGianDat DESC",
+           countQuery = "SELECT COUNT(p) FROM PhieuDatLich p WHERE " +
+           "(:trangThai IS NULL OR p.trangThai = :trangThai) AND (" +
+           "p.maDatLich LIKE CONCAT(:kw, '%') OR " +
+           "p.phongTro.maPhongTro LIKE CONCAT(:kw, '%') OR " +
+           "p.khachHang.maNguoiDung LIKE CONCAT(:kw, '%') OR " +
+           "p.khachHang.sdt LIKE CONCAT(:kw, '%') OR " +
+           "p.phongTro.chuPhongTro.maChuTro LIKE CONCAT(:kw, '%') OR " +
+           "p.phongTro.chuPhongTro.nguoiDung.sdt LIKE CONCAT(:kw, '%'))")
+    Page<PhieuDatLich> searchByCodeOrPhonePaged(
+            @Param("kw") String kw,
+            @Param("trangThai") TrangThaiDatLich trangThai,
+            Pageable pageable);
+
+    @Query("SELECT p FROM PhieuDatLich p WHERE p.trangThai = com.innfinder.backend.entity.enums.TrangThaiDatLich.CHO_XAC_NHAN " +
+           "AND p.thoiGianDat < :cutoff ORDER BY p.thoiGianDat ASC")
+    List<PhieuDatLich> findExpiredPendingAppointments(@Param("cutoff") LocalDateTime cutoff, Pageable pageable);
+
     @EntityGraph(attributePaths = {"khachHang", "phongTro", "phongTro.loaiPhong", "phongTro.chuPhongTro", "phongTro.chuPhongTro.nguoiDung"})
     List<PhieuDatLich> findAllByOrderByNgayHenDesc();
 

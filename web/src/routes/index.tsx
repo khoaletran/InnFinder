@@ -21,6 +21,7 @@ import { ComplaintsAdminPage } from '@/pages/admin/ComplaintsAdminPage';
 import { DashboardPage } from '@/pages/admin/DashboardPage';
 import { PostsPage } from '@/pages/admin/PostsPage';
 import { ReviewsPage } from '@/pages/admin/ReviewsPage';
+import { RoommatesAdminPage } from '@/pages/admin/RoommatesAdminPage';
 import { ViewingsPage } from '@/pages/admin/ViewingsPage';
 import { StatisticsPage } from '@/pages/admin/StatisticsPage';
 import { TransactionsPage } from '@/pages/admin/TransactionsPage';
@@ -66,11 +67,13 @@ import { WalletPage as CustomerWalletPage } from '@/pages/customer/WalletPage';
 
 // Landlord Portal Pages (Thành viên 4)
 import { AppointmentsPage as LandlordAppointmentsPage } from '@/pages/landlord/AppointmentsPage';
+import { LandlordAppointmentDetailPage } from '@/pages/landlord/AppointmentDetailPage';
 import { LandlordChatPage } from '@/pages/landlord/ChatPage';
 import { CreateRoomPage } from '@/pages/landlord/CreateRoomPage';
 import { DashboardPage as LandlordDashboardPage } from '@/pages/landlord/DashboardPage';
 import { ProfilePage as LandlordProfilePage } from '@/pages/landlord/ProfilePage';
 import { ReviewsComplaintsPage } from '@/pages/landlord/ReviewsComplaintsPage';
+import { LandlordRoomDetailPage } from '@/pages/landlord/RoomDetailPage';
 import { RoomsPage } from '@/pages/landlord/RoomsPage';
 import { StatisticsPage as LandlordStatisticsPage } from '@/pages/landlord/StatisticsPage';
 import { WalletPage as LandlordWalletPage } from '@/pages/landlord/WalletPage';
@@ -205,10 +208,13 @@ export const AppRoutes: React.FC = () => {
         <Route path="rooms" element={<RoomsPage />} />
         <Route path="rooms/create" element={<CreateRoomPage />} />
         <Route path="rooms/edit/:id" element={<CreateRoomPage isEdit={true} />} />
+        <Route path="rooms/:id" element={<LandlordRoomDetailPage />} />
         <Route path="appointments" element={<LandlordAppointmentsPage />} />
+        <Route path="appointments/:id" element={<LandlordAppointmentDetailPage />} />
         <Route path="chat" element={<LandlordChatPage />} />
         <Route path="wallet" element={<LandlordWalletPage />} />
-        <Route path="reviews" element={<ReviewsComplaintsPage />} />
+        <Route path="reviews" element={<ReviewsComplaintsPage key="reviews" initialTab="reviews" />} />
+        <Route path="complaints" element={<ReviewsComplaintsPage key="complaints" initialTab="complaints" />} />
         <Route path="profile" element={<LandlordProfilePage />} />
       </Route>
 
@@ -226,6 +232,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="users" element={<UsersPage />} />
         <Route path="users/:id" element={<UserDetailPage />} />
         <Route path="posts" element={<PostsPage />} />
+        <Route path="roommates" element={<RoommatesAdminPage />} />
         <Route path="viewings" element={<ViewingsPage />} />
         <Route path="transactions" element={<TransactionsPage />} />
         <Route path="reviews" element={<ReviewsPage />} />

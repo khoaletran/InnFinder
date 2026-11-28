@@ -59,13 +59,13 @@ public class BankingWebhookService {
     private String cassoSecureToken;
 
     // Pattern 1: IFCOC hoặc DL theo sau là 11 số (Ví dụ: IFCOC20261119001 hoặc DL20261119001)
-    private static final Pattern PATTERN_PREFIX = Pattern.compile("(?i)(?:IFCOC|DL)\\s*(\\d{11})");
+    private static final Pattern PATTERN_PREFIX = Pattern.compile("(?i)(?:IFCOC|DL)\\s*(\\d{11,12})");
     // Pattern 2: Cụm 11 số độc lập có dạng ngày yyyyMMdd (VD: 20261119001)
-    private static final Pattern PATTERN_DATE_SEQUENCE = Pattern.compile("\\b(20\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01])\\d{3})\\b");
+    private static final Pattern PATTERN_DATE_SEQUENCE = Pattern.compile("\\b(20\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01])\\d{3,4})\\b");
 
     // Pattern nhận diện mã giao dịch tiền ra: GD + 11 số (Ví dụ: GD20261122001)
-    private static final Pattern PATTERN_GD_PREFIX = Pattern.compile("(?i)(?:GD)\\s*(\\d{11})");
-    private static final Pattern PATTERN_GD_FULL = Pattern.compile("(?i)\\b(GD20\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01])\\d{3})\\b");
+    private static final Pattern PATTERN_GD_PREFIX = Pattern.compile("(?i)(?:GD)\\s*(\\d{11,12})");
+    private static final Pattern PATTERN_GD_FULL = Pattern.compile("(?i)\\b(GD20\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01])\\d{3,4})\\b");
 
     /**
      * Xử lý webhook từ SePay khi có biến động số dư tài khoản

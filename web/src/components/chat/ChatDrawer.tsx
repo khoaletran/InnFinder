@@ -170,7 +170,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-bold text-slate-900 truncate">
-                  {thread?.partnerName || 'Đang kết nối...'}
+                  {thread?.partnerName || 'Đang kết nối…'}
                 </h3>
                 {thread?.partnerRoleLabel && (
                   <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10px] font-bold shrink-0">
@@ -203,13 +203,13 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
           {threadQuery.isFetchingNextPage && (
             <div className="py-1.5 flex items-center justify-center gap-1.5 text-slate-400">
               <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-600" />
-              <span className="text-[11px]">Đang tải tin nhắn cũ hơn...</span>
+              <span className="text-[11px]">Đang tải tin nhắn cũ hơn…</span>
             </div>
           )}
           {threadQuery.isPending ? (
             <div className="h-full flex flex-col items-center justify-center text-slate-400 gap-2">
               <Loader2 className="w-5 h-5 animate-spin text-teal-600" />
-              <span className="text-xs">Đang tải cuộc trò chuyện...</span>
+              <span className="text-xs">Đang tải cuộc trò chuyện…</span>
             </div>
           ) : threadQuery.error ? (
             <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-700">
@@ -263,9 +263,9 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
             maxLength={1000}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Nhập tin nhắn..."
+            placeholder="Nhập tin nhắn…"
             disabled={Boolean(threadQuery.error)}
-            className="flex-1 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+            className="flex-1 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30"
           />
           <button
             type="submit"

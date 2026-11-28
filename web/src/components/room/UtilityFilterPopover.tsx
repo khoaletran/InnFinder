@@ -144,7 +144,7 @@ const UtilityFilterPanel: React.FC<UtilityFilterPanelProps> = ({ value, onApply,
             onChange={(e) => setMinElecInput(e.target.value)}
             placeholder="Từ (VD: 3000)"
             aria-label="Giá điện tối thiểu"
-            className="w-full h-8 px-2.5 rounded-lg bg-slate-50 focus:bg-white border border-slate-200 focus:border-teal-600 text-xs text-slate-800 outline-none"
+            className="w-full h-8 px-2.5 rounded-lg bg-slate-50 focus:bg-white border border-slate-200 focus:border-teal-600 text-xs text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30"
           />
           <input
             type="number"
@@ -154,7 +154,7 @@ const UtilityFilterPanel: React.FC<UtilityFilterPanelProps> = ({ value, onApply,
             onChange={(e) => setMaxElecInput(e.target.value)}
             placeholder="Đến (VD: 4000)"
             aria-label="Giá điện tối đa"
-            className="w-full h-8 px-2.5 rounded-lg bg-slate-50 focus:bg-white border border-slate-200 focus:border-teal-600 text-xs text-slate-800 outline-none"
+            className="w-full h-8 px-2.5 rounded-lg bg-slate-50 focus:bg-white border border-slate-200 focus:border-teal-600 text-xs text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30"
           />
         </div>
       </div>
@@ -204,7 +204,7 @@ const UtilityFilterPanel: React.FC<UtilityFilterPanelProps> = ({ value, onApply,
                 }
                 className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
                   selected
-                    ? 'bg-sky-50 text-sky-800 border-sky-500'
+                    ? 'bg-teal-50 text-teal-800 border-teal-600'
                     : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                 }`}
               >
@@ -252,7 +252,7 @@ const UtilityFilterPanel: React.FC<UtilityFilterPanelProps> = ({ value, onApply,
             onChange={(e) => setMinWaterInput(e.target.value)}
             placeholder="Từ (VD: 20000)"
             aria-label="Giá nước tối thiểu"
-            className="w-full h-8 px-2.5 rounded-lg bg-slate-50 focus:bg-white border border-slate-200 focus:border-teal-600 text-xs text-slate-800 outline-none"
+            className="w-full h-8 px-2.5 rounded-lg bg-slate-50 focus:bg-white border border-slate-200 focus:border-teal-600 text-xs text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30"
           />
           <input
             type="number"
@@ -262,7 +262,7 @@ const UtilityFilterPanel: React.FC<UtilityFilterPanelProps> = ({ value, onApply,
             onChange={(e) => setMaxWaterInput(e.target.value)}
             placeholder="Đến (VD: 100000)"
             aria-label="Giá nước tối đa"
-            className="w-full h-8 px-2.5 rounded-lg bg-slate-50 focus:bg-white border border-slate-200 focus:border-teal-600 text-xs text-slate-800 outline-none"
+            className="w-full h-8 px-2.5 rounded-lg bg-slate-50 focus:bg-white border border-slate-200 focus:border-teal-600 text-xs text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30"
           />
         </div>
       </div>

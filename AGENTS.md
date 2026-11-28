@@ -178,7 +178,7 @@ sequenceDiagram
   1. Chủ trọ chọn chức năng "Thêm phòng trọ".
   2. Điền đầy đủ thông tin: Tiêu đề, địa chỉ, tọa độ bản đồ (`kinhDo`, `viDo`), giá thuê (`giaThue`), diện tích (`dienTich`), số người tối đa, loại phòng (`LoaiPhongTro`), tiền cọc hợp đồng (`cocPhong`), chọn danh sách tiện ích (`TienIchPhong`) và upload tối thiểu 1 hình ảnh đại diện (`HinhAnh`).
   3. Bấm "Gửi duyệt bài".
-  4. Hệ thống kiểm tra hợp lệ và sinh mã phòng tự động theo định dạng `PTDDMMYYHHmmSS`.
+  4. Hệ thống kiểm tra hợp lệ và sinh mã phòng tự động theo định dạng `PTddMMyyyyXXXX` (`^PT\d{12}$`, 14 ký tự).
   5. Hệ thống lưu phòng với trạng thái `TrangThaiPhongTro = CHO_DUYET`.
   6. Admin truy cập màn hình kiểm duyệt:
      - *Nếu duyệt*: Trạng thái chuyển thành `DA_DUYET` ➔ Phòng hiển thị công khai trên ứng dụng.
@@ -335,7 +335,7 @@ sequenceDiagram
 ### 4. `PhongTro`
 | STT | Thuộc tính | Kiểu dữ liệu | Ràng buộc & Regex | Ghi chú |
 |:---:|:---|:---|:---|:---|
-| 1 | `maPhongTro` | String | Đúng 14 ký tự định dạng `PTDDMMYYHHmmSS` | Tiền tố `PT` + Ngày-Tháng-Năm-Giờ-Phút-Giây |
+| 1 | `maPhongTro` | String | `^PT\d{12}$` (Đúng 14 ký tự định dạng `PTddMMyyyyXXXX`) | Tiền tố `PT` + Ngày-Tháng-Năm (`ddMMyyyy`) + 4 số thứ tự (`XXXX`) |
 | 2 | `chuPhongTro` | ChuTro | Không được rỗng | Chủ sở hữu phòng trọ |
 | 3 | `giaThue` | long | `>= 0` | Giá thuê mỗi tháng |
 | 4 | `dienTich` | int | `>= 0` | Diện tích ($m^2$) |
@@ -399,7 +399,7 @@ sequenceDiagram
 ### 8. `PhieuDatLich`
 | STT | Thuộc tính | Kiểu dữ liệu | Ràng buộc & Regex | Ghi chú |
 |:---:|:---|:---|:---|:---|
-| 1 | `maDatLich` | String | Không được rỗng | Mã phiếu đặt lịch |
+| 1 | `maDatLich` | String | `^DL\d{8}\d{4}$` (Định dạng `DL` + `yyyyMMdd` + `XXXX`, 14 ký tự; tương thích mã cũ 3 số cuối `^DL\d{8}\d{3,4}$`) | Mã phiếu đặt lịch |
 | 2 | `khachHang` | NguoiDung | Không được rỗng | Khách hàng đặt lịch hẹn xem (NguoiDung) |
 | 3 | `phongTro` | PhongTro | Không được rỗng | Phòng trọ được hẹn xem |
 | 4 | `ngayHen` | LocalDateTime | `>= LocalDateTime.now()` | Thời gian hẹn gặp |
@@ -502,7 +502,7 @@ sequenceDiagram
 ### 15. `GiaoDich`
 | STT | Thuộc tính | Kiểu dữ liệu | Ràng buộc & Regex | Ghi chú |
 |:---:|:---|:---|:---|:---|
-| 1 | `maGiaoDich` | String | Không được rỗng | Mã giao dịch tiền tệ |
+| 1 | `maGiaoDich` | String | `^GD\d{8}\d{4}$` (Định dạng `GD` + `yyyyMMdd` + `XXXX`, 14 ký tự; tương thích mã cũ 3 số cuối `^GD\d{8}\d{3,4}$`) | Mã giao dịch tiền tệ |
 | 2 | `nguoiDung` | NguoiDung | Không được rỗng | Tài khoản thực hiện / nhận biến động giao dịch |
 | 3 | `soTien` | long | `> 0` | Số tiền giao dịch |
 | 4 | `loaiGiaoDich` | String | Ví dụ: `COC_XEM_PHONG`, `HOAN_COC`, `THU_HOA_HONG`, `RUT_TIEN` | Loại giao dịch |
@@ -524,7 +524,7 @@ sequenceDiagram
 ### 16. `YeuCauChuTro` (Hồ sơ đăng ký / Nâng cấp làm Chủ trọ)
 | STT | Thuộc tính | Kiểu dữ liệu | Ràng buộc & Regex | Ghi chú |
 |:---:|:---|:---|:---|:---:|
-| 1 | `maYeuCau` | String | Định dạng `^YC\d{8}\d{4,6}$` | Mã yêu cầu nâng cấp |
+| 1 | `maYeuCau` | String | `^YC\d{8}\d{4,6}$` (Sinh mới `YC` + `ddMMyyyy` + `XXXX`, 14 ký tự) | Mã yêu cầu nâng cấp |
 | 2 | `nguoiDung` | NguoiDung | Không được rỗng | Người dùng yêu cầu làm Chủ trọ |
 | 3 | `cccd` | String | `^\d{12}$` | Số CCCD người yêu cầu |
 | 4 | `anhCccdTruoc` | String | URL Cloudinary | Ảnh mặt trước CCCD |
@@ -749,7 +749,10 @@ web/src/
      * CCCD: `/^\d{12}$/`
      * Số tài khoản ngân hàng: `/^\d{6,20}$/`
      * Mã người dùng: `/^ND\d{8}\d{4}$/`
-     * Mã phòng trọ: `/^PT\d{12}$/`
+     * Mã phòng trọ: `/^PT\d{12}$/` (sinh mới `PTddMMyyyyXXXX`)
+     * Mã phiếu đặt lịch: `/^DL\d{8}\d{3,4}$/` (sinh mới 4 số cuối `^DL\d{8}\d{4}$`)
+     * Mã giao dịch: `/^GD\d{8}\d{3,4}$/` (sinh mới 4 số cuối `^GD\d{8}\d{4}$`)
+     * Mã yêu cầu chủ trọ: `/^YC\d{8}\d{4,6}$/` (sinh mới `YCddMMyyyyXXXX`)
 6. **Nhắc lại Quy tắc Bất Khả Xâm Phạm về Doanh thu Sàn (Platform Revenue)**:
    - Doanh thu Sàn hiển thị trên Web (Admin Dashboard, Báo cáo) **BẮT BUỘC ĐƯỢC TÍNH BẰNG TỔNG `phiThu` CỦA CÁC PHIẾU ĐẶT LỊCH CÓ TRẠNG THÁI `HOAN_THANH`**.
    - Tuyệt đối **KHÔNG** lấy tổng số tiền trong bảng `GiaoDich` làm doanh thu sàn. Bảng `GiaoDich` chỉ là sổ cái dòng tiền đối soát.

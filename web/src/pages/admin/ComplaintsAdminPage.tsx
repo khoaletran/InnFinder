@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, Spinner } from '@heroui/react';
-import { CalendarCheck, CheckCircle2, Clock, Gavel, RotateCcw, SearchCode } from 'lucide-react';
+import { CalendarCheck, CheckCircle2, Clock, Gavel, Plus, RotateCcw, Search, SearchCode } from 'lucide-react';
 import { toast } from 'sonner';
 import { adminService } from '@/services/admin.service';
 import { Modal } from '@/components/common/Modal';
@@ -11,7 +11,7 @@ import {
   AdminTableSkeleton,
 } from '@/components/common/AdminStates';
 import { formatDateTime, formatVND } from '@/utils/formatters';
-import type { AdminComplaintItem } from '@/types/admin.types';
+import type { AdminAppointmentItem, AdminComplaintItem, AdminUserItem } from '@/types/admin.types';
 import type { TrangThaiDatLich } from '@/types/booking.types';
 import type { MucDoViPham, TrangThaiKhieuNai } from '@/types/auth-user.types';
 
@@ -24,6 +24,7 @@ const VIOLATION_OPTIONS: Array<{ val: MucDoViPham; label: string; desc: string }
 export const ComplaintsAdminPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<TrangThaiKhieuNai>('CHO_DUYET');
+  const [page, setPage] = useState(0);
   const [selectedComplaint, setSelectedComplaint] = useState<AdminComplaintItem | null>(null);
 
   // Form giải quyết chuẩn Enum TrangThaiKhieuNai & MucDoViPham
@@ -33,16 +34,120 @@ export const ComplaintsAdminPage: React.FC = () => {
   const [refundDeposit, setRefundDeposit] = useState(false);
   const [selectedRefundBookingId, setSelectedRefundBookingId] = useState('');
 
+  // Modal tạo phiếu hỗ trợ từ cuộc gọi khách hàng
+  const [createTicketOpen, setCreateTicketOpen] = useState(false);
+  const [ticketSearch, setTicketSearch] = useState('');
+  const [selectedTicketCustomer, setSelectedTicketCustomer] = useState<{
+    id: string;
+    name: string;
+    phone?: string;
+  } | null>(null);
+  const [selectedTicketAppointment, setSelectedTicketAppointment] =
+    useState<AdminAppointmentItem | null>(null);
+  const [ticketContent, setTicketContent] = useState('');
+  const [ticketStatus, setTicketStatus] = useState<TrangThaiKhieuNai>('DANG_XU_LY');
+  const [ticketNote, setTicketNote] = useState('');
+  const [ticketRefund, setTicketRefund] = useState(false);
+
+  const { data: ticketAppointmentsPage, isFetching: isFetchingTicketApts } = useQuery({
+    queryKey: ['admin', 'support-ticket-apts', ticketSearch],
+    queryFn: () =>
+      adminService.getMonitoredViewingsPaged({
+        keyword: ticketSearch.trim() || undefined,
+        page: 0,
+        size: 6,
+      }),
+    enabled: createTicketOpen,
+  });
+
+  const { data: ticketUsersPage } = useQuery({
+    queryKey: ['admin', 'support-ticket-users', ticketSearch],
+    queryFn: () => adminService.getUsers(ticketSearch.trim(), 0, 5),
+    enabled: createTicketOpen && ticketSearch.trim().length >= 2,
+  });
+
+  const createTicketMutation = useMutation({
+    mutationFn: adminService.createSupportTicket,
+    onSuccess: (created) => {
+      toast.success(
+        ticketRefund
+          ? 'Đã tạo phiếu hỗ trợ và lập yêu cầu hoàn tiền cọc!'
+          : 'Đã tạo phiếu hỗ trợ khách hàng thành công!',
+      );
+      setCreateTicketOpen(false);
+      setStatusFilter(created.trangThai || ticketStatus);
+      setPage(0);
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'complaints'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'complaints-paged'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'transactions'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'treasury-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'viewings'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Không thể tạo phiếu hỗ trợ');
+    },
+  });
+
+  const handleOpenCreateTicket = () => {
+    setTicketSearch('');
+    setSelectedTicketCustomer(null);
+    setSelectedTicketAppointment(null);
+    setTicketContent('');
+    setTicketStatus('DANG_XU_LY');
+    setTicketNote('');
+    setTicketRefund(false);
+    setCreateTicketOpen(true);
+  };
+
+  const handleCreateTicketSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTicketCustomer?.id) {
+      toast.error('Vui lòng tìm và chọn khách hàng cần hỗ trợ');
+      return;
+    }
+    if (ticketContent.trim().length < 5) {
+      toast.error('Nội dung cần hỗ trợ phải có ít nhất 5 ký tự');
+      return;
+    }
+    if (ticketRefund && !selectedTicketAppointment?.maDatLich) {
+      toast.error('Vui lòng chọn lịch hẹn có cọc để tạo yêu cầu hoàn tiền');
+      return;
+    }
+
+    createTicketMutation.mutate({
+      maNguoiGui: selectedTicketCustomer.id,
+      maDatLich: selectedTicketAppointment?.maDatLich,
+      vanDe: ticketContent.trim(),
+      trangThai: ticketStatus,
+      ketQua: ticketNote.trim() || undefined,
+      hoanCoc: ticketRefund,
+    });
+  };
+
   const {
-    data: complaints = [],
+    data: complaintsPage,
     isLoading,
     isError,
     error,
     refetch,
   } = useQuery({
-    queryKey: ['admin', 'complaints'],
-    queryFn: () => adminService.getAllComplaints(),
+    queryKey: ['admin', 'complaints-paged', statusFilter, page],
+    queryFn: () => adminService.getAllComplaintsPaged({ trangThai: statusFilter, page, size: 15 }),
+    placeholderData: keepPreviousData,
   });
+
+  const complaints = complaintsPage?.content ?? [];
+  const totalPages = Math.max(1, complaintsPage?.totalPages ?? 1);
+  const totalElements = complaintsPage?.totalElements ?? 0;
+
+  const { data: complaintDetail } = useQuery({
+    queryKey: ['admin', 'complaint-detail', selectedComplaint?.maKhieuNai],
+    queryFn: () => adminService.getComplaintById(selectedComplaint!.maKhieuNai),
+    enabled: !!selectedComplaint?.maKhieuNai,
+  });
+
+  const activeComplaint = complaintDetail ?? selectedComplaint;
 
   const resolveMutation = useMutation({
     mutationFn: ({
@@ -75,6 +180,7 @@ export const ComplaintsAdminPage: React.FC = () => {
       );
       setSelectedComplaint(null);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'complaints'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'complaints-paged'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard-stats'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'transactions'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'treasury-stats'] });
@@ -172,27 +278,37 @@ export const ComplaintsAdminPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-[1280px] space-y-6">
-      {/* Filter Tabs */}
-      <StatusTabBar
-        ariaLabel="Lọc khiếu nại theo trạng thái"
-        activeKey={statusFilter}
-        onChange={setStatusFilter}
-        tabs={[
-          { key: 'CHO_DUYET', label: 'Chờ duyệt', count: statusCounts.CHO_DUYET, icon: Clock },
-          {
-            key: 'DANG_XU_LY',
-            label: 'Đang xác minh',
-            count: statusCounts.DANG_XU_LY,
-            icon: SearchCode,
-          },
-          {
-            key: 'DA_XU_LI',
-            label: 'Đã xử lý',
-            count: statusCounts.DA_XU_LI,
-            icon: CheckCircle2,
-          },
-        ]}
-      />
+      {/* Filter Tabs & Create Support Ticket Button */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <StatusTabBar
+          ariaLabel="Lọc khiếu nại theo trạng thái"
+          activeKey={statusFilter}
+          onChange={setStatusFilter}
+          tabs={[
+            { key: 'CHO_DUYET', label: 'Chờ duyệt', count: statusCounts.CHO_DUYET, icon: Clock },
+            {
+              key: 'DANG_XU_LY',
+              label: 'Đang xác minh',
+              count: statusCounts.DANG_XU_LY,
+              icon: SearchCode,
+            },
+            {
+              key: 'DA_XU_LI',
+              label: 'Đã xử lý',
+              count: statusCounts.DA_XU_LI,
+              icon: CheckCircle2,
+            },
+          ]}
+        />
+        <button
+          type="button"
+          onClick={handleOpenCreateTicket}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Tạo phiếu hỗ trợ</span>
+        </button>
+      </div>
 
       {/* Main Table */}
       {isError ? (
@@ -261,6 +377,32 @@ export const ComplaintsAdminPage: React.FC = () => {
         </Card>
       )}
 
+      {!isLoading && !isError && (
+        <div className="flex items-center justify-between px-4 py-3 bg-surface border border-border rounded-xl text-xs text-text-secondary">
+          <span>
+            Trang <strong>{page + 1}</strong> / {totalPages} · Tổng {totalElements} khiếu nại (15 dòng/trang)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page <= 0}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              className="px-3 py-1.5 rounded-lg border border-border hover:bg-surface-subtle disabled:opacity-40 cursor-pointer font-semibold"
+            >
+              Trước
+            </button>
+            <button
+              type="button"
+              disabled={page + 1 >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+              className="px-3 py-1.5 rounded-lg border border-border hover:bg-surface-subtle disabled:opacity-40 cursor-pointer font-semibold"
+            >
+              Sau
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* MODAL PHÁN QUYẾT XỬ LÝ KHIẾU NẠI */}
       <Modal
         isOpen={!!selectedComplaint}
@@ -277,9 +419,9 @@ export const ComplaintsAdminPage: React.FC = () => {
         }
         maxWidth="lg"
       >
-        {selectedComplaint && (() => {
-          const isResolved = selectedComplaint.trangThai === 'DA_XU_LI';
-          const relatedBookings = selectedComplaint.lichHenLienQuan ?? [];
+        {activeComplaint && (() => {
+          const isResolved = activeComplaint.trangThai === 'DA_XU_LI';
+          const relatedBookings = activeComplaint.lichHenLienQuan ?? [];
           const eligibleBookings = relatedBookings.filter((b) => b.duDieuKienHoanCoc);
           return (
           <form onSubmit={handleResolveSubmit} className="space-y-4">
@@ -468,7 +610,7 @@ export const ComplaintsAdminPage: React.FC = () => {
                     <select
                       value={selectedRefundBookingId}
                       onChange={(e) => setSelectedRefundBookingId(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs font-medium text-text focus:outline-none focus:border-accent"
+                      className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs font-medium text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
                     >
                       {eligibleBookings.map((b) => (
                         <option key={b.maDatLich} value={b.maDatLich}>
@@ -488,10 +630,10 @@ export const ComplaintsAdminPage: React.FC = () => {
               <textarea
                 rows={3}
                 readOnly={isResolved}
-                placeholder="Ghi rõ phương án hoàn cọc, chế tài áp dụng hoặc cảnh cáo đối với tài khoản vi phạm..."
+                placeholder="Ghi rõ phương án hoàn cọc, chế tài áp dụng hoặc cảnh cáo đối với tài khoản vi phạm…"
                 value={conclusion}
                 onChange={(e) => setConclusion(e.target.value)}
-                className={`w-full p-2.5 rounded-lg border border-border text-xs text-text placeholder:text-text-subtle focus:outline-none ${
+                className={`w-full p-2.5 rounded-lg border border-border text-xs text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 ${
                   isResolved
                     ? 'bg-surface-subtle text-text-secondary'
                     : 'bg-surface focus:border-accent'
@@ -521,6 +663,230 @@ export const ComplaintsAdminPage: React.FC = () => {
           </form>
           );
         })()}
+      </Modal>
+
+      {/* Modal tạo phiếu hỗ trợ từ cuộc gọi tổng đài */}
+      <Modal
+        isOpen={createTicketOpen}
+        onClose={() => setCreateTicketOpen(false)}
+        title="Tạo phiếu hỗ trợ khách hàng"
+        subtitle="Ghi nhận yêu cầu hỗ trợ qua điện thoại, cập nhật trạng thái và tạo lệnh hoàn cọc nếu đủ điều kiện"
+        maxWidth="lg"
+      >
+        <form onSubmit={handleCreateTicketSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <label className="block text-xs font-medium text-text-secondary">
+              Tìm khách hàng hoặc mã lịch hẹn <span className="text-danger-text">*</span>
+            </label>
+            <div className="relative">
+              <Search className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={ticketSearch}
+                onChange={(e) => setTicketSearch(e.target.value)}
+                placeholder="Nhập SĐT khách, tên khách hoặc mã lịch hẹn (DL...)…"
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-border bg-surface text-text placeholder:text-text-subtle focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            {selectedTicketCustomer && (
+              <div className="p-3 rounded-lg bg-accent-soft/40 border border-accent-border flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <p className="font-semibold text-text truncate">
+                    Khách hàng: {selectedTicketCustomer.name}
+                    {selectedTicketCustomer.phone ? ` (${selectedTicketCustomer.phone})` : ''}
+                  </p>
+                  {selectedTicketAppointment ? (
+                    <p className="text-[11px] text-text-secondary mt-0.5 truncate">
+                      Lịch hẹn <code className="font-mono text-accent">{selectedTicketAppointment.maDatLich}</code> •{' '}
+                      {selectedTicketAppointment.tenPhongTro} • Cọc {formatVND(selectedTicketAppointment.tienCoc ?? 0)}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-text-muted mt-0.5">
+                      Hỗ trợ chung (chưa gắn lịch hẹn cụ thể)
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTicketCustomer(null);
+                    setSelectedTicketAppointment(null);
+                    setTicketRefund(false);
+                  }}
+                  className="text-[11px] font-medium text-danger-text hover:underline shrink-0 cursor-pointer"
+                >
+                  Đổi
+                </button>
+              </div>
+            )}
+
+            {!selectedTicketCustomer && (
+              <div className="max-h-48 overflow-y-auto rounded-lg border border-border divide-y divide-border/70 bg-surface-subtle text-xs">
+                {isFetchingTicketApts && (
+                  <p className="p-3 text-text-muted">Đang tìm lịch hẹn & khách hàng…</p>
+                )}
+                {(ticketAppointmentsPage?.content ?? []).map((apt) => (
+                  <button
+                    key={apt.maDatLich}
+                    type="button"
+                    onClick={() => {
+                      if (!apt.maKhachHang) {
+                        toast.error('Lịch hẹn này thiếu mã khách hàng');
+                        return;
+                      }
+                      setSelectedTicketCustomer({
+                        id: apt.maKhachHang,
+                        name: apt.tenKhachHang,
+                        phone: apt.sdtKhachHang,
+                      });
+                      setSelectedTicketAppointment(apt);
+                      setTicketRefund(false);
+                    }}
+                    className="w-full p-2.5 text-left hover:bg-surface flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-text truncate">
+                        {apt.tenKhachHang} ({apt.sdtKhachHang})
+                      </p>
+                      <p className="text-[11px] text-text-muted truncate">
+                        <span className="font-mono text-accent">{apt.maDatLich}</span> • {apt.tenPhongTro}
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-semibold text-text tabular-nums shrink-0">
+                      {(apt.tienCoc ?? 0) > 0 ? `Cọc ${formatVND(apt.tienCoc ?? 0)}` : 'Không cọc'}
+                    </span>
+                  </button>
+                ))}
+                {(ticketUsersPage?.content ?? []).map((u: AdminUserItem) => (
+                  <button
+                    key={u.maNguoiDung}
+                    type="button"
+                    onClick={() => {
+                      setSelectedTicketCustomer({
+                        id: u.maNguoiDung,
+                        name: u.hoVaTen || u.tenDangNhap,
+                        phone: u.sdt,
+                      });
+                      setSelectedTicketAppointment(null);
+                      setTicketRefund(false);
+                    }}
+                    className="w-full p-2.5 text-left hover:bg-surface flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-text truncate">
+                        {u.hoVaTen || u.tenDangNhap} {u.sdt ? `(${u.sdt})` : ''}
+                      </p>
+                      <p className="text-[11px] text-text-muted truncate">{u.email}</p>
+                    </div>
+                    <span className="text-[11px] text-text-muted shrink-0">Tài khoản</span>
+                  </button>
+                ))}
+                {!isFetchingTicketApts &&
+                  (ticketAppointmentsPage?.content?.length ?? 0) === 0 &&
+                  (ticketUsersPage?.content?.length ?? 0) === 0 && (
+                    <p className="p-3 text-text-muted">Không tìm thấy lịch hẹn hoặc khách hàng phù hợp.</p>
+                  )}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-text-secondary mb-1">
+              Nội dung cần hỗ trợ <span className="text-danger-text">*</span>
+            </label>
+            <textarea
+              rows={3}
+              required
+              value={ticketContent}
+              onChange={(e) => setTicketContent(e.target.value)}
+              placeholder="Ghi lại yêu cầu của khách hàng khi gọi điện (ví dụ: Khách báo chủ trọ hủy sát giờ và yêu cầu hoàn tiền cọc)…"
+              className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text placeholder:text-text-subtle focus:outline-none focus:border-accent"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-text-secondary mb-1.5">
+              Trạng thái hỗ trợ
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { val: 'CHO_DUYET', label: 'Chờ duyệt' },
+                  { val: 'DANG_XU_LY', label: 'Đang xử lý' },
+                  { val: 'DA_XU_LI', label: 'Đã xử lý' },
+                ] as const
+              ).map((st) => (
+                <button
+                  key={st.val}
+                  type="button"
+                  onClick={() => setTicketStatus(st.val)}
+                  className={`py-2 px-2.5 rounded-lg text-xs border transition-colors cursor-pointer ${
+                    ticketStatus === st.val
+                      ? 'bg-accent-soft border-accent-border text-accent font-semibold'
+                      : 'border-border text-text-secondary hover:bg-surface-subtle font-medium'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {selectedTicketAppointment &&
+            (selectedTicketAppointment.tienCoc ?? 0) > 0 &&
+            selectedTicketAppointment.trangThai !== 'HOAN_THANH' && (
+              <div className="p-3 rounded-lg border border-border bg-surface-subtle space-y-1.5">
+                <label className="flex items-start gap-2 cursor-pointer text-xs">
+                  <input
+                    type="checkbox"
+                    checked={ticketRefund}
+                    onChange={(e) => setTicketRefund(e.target.checked)}
+                    className="mt-0.5 rounded border-border-strong text-accent focus:ring-teal-500 cursor-pointer"
+                  />
+                  <span>
+                    <strong className="font-semibold text-text">
+                      Tạo yêu cầu hoàn tiền cọc ({formatVND(selectedTicketAppointment.tienCoc ?? 0)})
+                    </strong>
+                    <span className="block text-[11px] text-text-muted mt-0.5">
+                      Hệ thống sẽ hủy lịch hẹn (nếu đang mở) và tạo lệnh hoàn cọc sang Sổ cái giao dịch để Admin chuyển khoản cho khách.
+                    </span>
+                  </span>
+                </label>
+              </div>
+            )}
+
+          <div>
+            <label className="block text-xs font-medium text-text-secondary mb-1">
+              Ghi chú / Kết quả xử lý (tùy chọn)
+            </label>
+            <textarea
+              rows={2}
+              value={ticketNote}
+              onChange={(e) => setTicketNote(e.target.value)}
+              placeholder="Ghi chú hướng xử lý đã trao đổi với khách…"
+              className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text placeholder:text-text-subtle focus:outline-none focus:border-accent"
+            />
+          </div>
+
+          <div className="flex gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setCreateTicketOpen(false)}
+              className="w-1/2 border border-border bg-surface text-text-secondary hover:bg-surface-subtle py-2.5 rounded-lg text-xs font-medium cursor-pointer transition-colors"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={createTicketMutation.isPending}
+              className="w-1/2 py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer transition-colors"
+            >
+              {createTicketMutation.isPending && <Spinner size="sm" color="current" />}
+              Lưu phiếu hỗ trợ
+            </button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

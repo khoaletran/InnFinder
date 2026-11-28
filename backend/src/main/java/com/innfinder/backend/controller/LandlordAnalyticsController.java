@@ -28,9 +28,12 @@ public class LandlordAnalyticsController {
     @Operation(summary = "Thống kê hiệu suất kinh doanh, phễu từng phòng và đề xuất tối ưu cho Chủ trọ")
     @GetMapping("/analytics")
     public ApiResponse<LandlordAnalyticsResponseDTO> getMyAnalytics(
-            @RequestParam(defaultValue = "6") @Min(1) @Max(24) int months) {
+            @RequestParam(defaultValue = "6") @Min(1) @Max(24) int months,
+            @RequestParam(required = false) @Min(1) @Max(31) Integer day,
+            @RequestParam(required = false) @Min(1) @Max(12) Integer month,
+            @RequestParam(required = false) @Min(2000) @Max(2100) Integer year) {
         return ApiResponse.ok(
-                landlordAnalyticsService.getAnalyticsForCurrentLandlord(months),
+                landlordAnalyticsService.getAnalyticsForCurrentLandlord(months, day, month, year),
                 "Lấy thống kê hiệu suất và đề xuất cho chủ trọ thành công"
         );
     }

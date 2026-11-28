@@ -29,23 +29,32 @@ export const FaqSection: React.FC = () => {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   return (
-    <section aria-labelledby="home-faq-title" className="border-t border-slate-200 bg-white py-7 sm:py-8">
+    <section aria-labelledby="home-faq-title" className="border-t border-border bg-surface py-8 sm:py-10">
       <PageContainer width="wide" className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12">
         <div>
-          <span className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+          <span className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] bg-accent-soft text-accent">
             <MessageCircleQuestion className="h-[18px] w-[18px]" aria-hidden="true" />
           </span>
-          <h2 id="home-faq-title" className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">Bạn hỏi, InnFinder đáp</h2>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600">Một vài điều cần biết trước khi hẹn xem phòng.</p>
+          <h2 id="home-faq-title" className="text-xl font-extrabold tracking-tight text-text sm:text-2xl">
+            Bạn hỏi, InnFinder đáp
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-text-muted max-w-[42ch]">
+            Một vài điều cần biết trước khi đặt lịch xem phòng.
+          </p>
         </div>
 
-        <div className="min-w-0 divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200">
+        <div className="min-w-0 divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border">
           {FAQ_ITEMS.map((item, index) => {
             const isOpen = openIndex === index;
             const buttonId = 'home-faq-question-' + index;
             const panelId = 'home-faq-answer-' + index;
             return (
-              <div key={item.question} className={isOpen ? 'bg-teal-50/50' : 'bg-white'}>
+              <div
+                key={item.question}
+                className={`transition-colors duration-[var(--dur-fast)] ${
+                  isOpen ? 'bg-accent-soft/45' : 'bg-surface'
+                }`}
+              >
                 <h3>
                   <button
                     id={buttonId}
@@ -53,14 +62,31 @@ export const FaqSection: React.FC = () => {
                     onClick={() => setOpenIndex(isOpen ? null : index)}
                     aria-expanded={isOpen}
                     aria-controls={panelId}
-                    className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-600 cursor-pointer"
+                    className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-semibold text-text transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent cursor-pointer"
                   >
-                    {item.question}
-                    <ChevronDown aria-hidden="true" className={'h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 motion-reduce:transition-none ' + (isOpen ? 'rotate-180 text-teal-700' : '')} />
+                    <span>{item.question}</span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={`h-4 w-4 shrink-0 text-text-subtle transition-transform duration-[var(--dur-base)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                        isOpen ? 'rotate-180 text-accent' : ''
+                      }`}
+                    />
                   </button>
                 </h3>
-                <div id={panelId} role="region" aria-labelledby={buttonId} hidden={!isOpen} className="px-4 pb-4 text-sm leading-relaxed text-slate-600">
-                  {item.answer}
+                <div
+                  id={panelId}
+                  role="region"
+                  aria-labelledby={buttonId}
+                  aria-hidden={!isOpen}
+                  className={`grid transition-[grid-template-rows] duration-[var(--dur-base)] ease-[var(--ease-standard)] ${
+                    isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <p className="px-4 pb-4 text-sm leading-relaxed text-text-secondary max-w-[68ch]">
+                      {item.answer}
+                    </p>
+                  </div>
                 </div>
               </div>
             );

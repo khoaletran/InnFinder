@@ -68,6 +68,16 @@ public class AppointmentResponse {
      * Hàm tiện ích chuyển đổi từ Entity sang Response DTO kèm trạng thái đã nộp cọc
      */
     public static AppointmentResponse fromEntity(PhieuDatLich entity, Boolean daNopCoc) {
+        return fromEntityInternal(entity, daNopCoc, null, false);
+    }
+
+    public static AppointmentResponse fromEntity(
+            PhieuDatLich entity, Boolean daNopCoc, String preloadedAnhDaiDien) {
+        return fromEntityInternal(entity, daNopCoc, preloadedAnhDaiDien, true);
+    }
+
+    private static AppointmentResponse fromEntityInternal(
+            PhieuDatLich entity, Boolean daNopCoc, String preloadedAnhDaiDien, boolean usePreloaded) {
         if (entity == null) return null;
         var builder = AppointmentResponse.builder()
                 .maDatLich(entity.getMaDatLich())
@@ -110,7 +120,11 @@ public class AppointmentResponse {
             }
 
             // Lấy URL ảnh đại diện hoặc ảnh đầu tiên
-            if (entity.getPhongTro().getHinhAnh() != null && !entity.getPhongTro().getHinhAnh().isEmpty()) {
+            if (usePreloaded) {
+                if (preloadedAnhDaiDien != null) {
+                    builder.hinhAnh(preloadedAnhDaiDien);
+                }
+            } else if (entity.getPhongTro().getHinhAnh() != null && !entity.getPhongTro().getHinhAnh().isEmpty()) {
                 String anhDaiDien = entity.getPhongTro().getHinhAnh().stream()
                         .filter(HinhAnh::getLaDaiDien)
                         .map(HinhAnh::getUrl)

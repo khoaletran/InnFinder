@@ -40,7 +40,7 @@ export const DeleteRoomModal: React.FC<DeleteRoomModalProps> = ({
             className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            {loading ? 'Đang xử lý...' : 'Gỡ bài đăng'}
+            {loading ? 'Đang xử lý…' : 'Gỡ bài đăng'}
           </button>
         </>
       }

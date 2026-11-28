@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '@heroui/react';
+import { MapJourneyLoader } from '@/components/common/MapJourneyLoader';
 import {
   Activity,
   AlertTriangle,
@@ -33,6 +34,7 @@ import {
 import { toast } from 'sonner';
 import type { AdminRevenueInsightResponse, AdminStatisticsFilter } from '@/types/admin.types';
 import { adminService } from '@/services/admin.service';
+import { InfoHint } from '@/components/common/InfoHint';
 import { PlatformRevenueChart } from './StatisticsRevenueChart';
 import { AdminErrorState } from '@/components/common/AdminStates';
 import { formatVND } from '@/utils/formatters';
@@ -147,7 +149,33 @@ function renderToneIcon(tone: QuickBadgeTone) {
   return <Minus className="w-3.5 h-3.5" />;
 }
 
+const AI_INSIGHTS_STORAGE_KEY = 'innfinder:admin:revenue-insights:v1';
+
+function readStoredInsights(): Record<string, AdminRevenueInsightResponse> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(AI_INSIGHTS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, AdminRevenueInsightResponse>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeStoredInsights(data: Record<string, AdminRevenueInsightResponse>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(AI_INSIGHTS_STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // Bỏ qua lỗi quota hoặc chế độ ẩn danh
+  }
+}
+
 export const StatisticsPage: React.FC = () => {
+  const queryClient = useQueryClient();
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
@@ -178,14 +206,25 @@ export const StatisticsPage: React.FC = () => {
     placeholderData: (previousData) => previousData,
   });
 
-  const [insightsByPeriod, setInsightsByPeriod] = useState<Record<string, AdminRevenueInsightResponse>>({});
+  const [insightsByPeriod, setInsightsByPeriod] = useState<Record<string, AdminRevenueInsightResponse>>(
+    () => readStoredInsights(),
+  );
   const insightFilters: AdminStatisticsFilter = { day: selectedDay, month: selectedMonth, year: selectedYear };
-  const currentInsight = insightsByPeriod[JSON.stringify(insightFilters)];
+  const periodKey = JSON.stringify(insightFilters);
+  const currentInsight =
+    insightsByPeriod[periodKey] ??
+    queryClient.getQueryData<AdminRevenueInsightResponse>(['admin', 'revenue-insights', periodKey]);
 
   const insightMutation = useMutation({
     mutationFn: (filters: AdminStatisticsFilter) => adminService.generateRevenueInsights(filters),
     onSuccess: (res, filters) => {
-      setInsightsByPeriod((previous) => ({ ...previous, [JSON.stringify(filters)]: res }));
+      const key = JSON.stringify(filters);
+      queryClient.setQueryData(['admin', 'revenue-insights', key], res);
+      setInsightsByPeriod((previous) => {
+        const next = { ...previous, [key]: res };
+        writeStoredInsights(next);
+        return next;
+      });
       toast.success(
         res.nguonPhanTich === 'AI'
           ? 'Đã phân tích bằng AI'
@@ -350,10 +389,10 @@ export const StatisticsPage: React.FC = () => {
       funnelTone = rate >= 50 ? 'emerald' : rate >= 25 ? 'blue' : 'amber';
       funnelBadge = `Chốt ${rate}%`;
       funnelHeadline = `${funnel.soLichHoanThanh}/${funnel.soLichDatCoc} lịch chốt thuê`;
-      funnelDetail = `Xem thực tế ${funnel.soLichDaXem} lịch · Khách từ chối ${funnel.soLichKhachTuChoi} · No-show ${funnel.soCaNoShow}.`;
+      funnelDetail = `Xem thực tế ${funnel.soLichDaXem} lịch · Khách từ chối ${funnel.soLichKhachTuChoi} · Vắng mặt ${funnel.soCaNoShow}.`;
     } else if (funnel && (funnel.luotXemChiTiet > 0 || funnel.luotHienThiGoiY > 0)) {
       funnelTone = 'blue';
-      funnelBadge = `CTR ${funnel.ctrGoiYPercent}%`;
+      funnelBadge = `Tỷ lệ bấm ${funnel.ctrGoiYPercent}%`;
       funnelHeadline = `${funnel.luotXemChiTiet} lượt xem phòng`;
       funnelDetail = `${funnel.luotHienThiGoiY} hiển thị gợi ý · ${funnel.luotXemTour360} lượt xem Tour 360° · ${funnel.luotYeuThich} yêu thích.`;
     }
@@ -361,15 +400,15 @@ export const StatisticsPage: React.FC = () => {
     const ai = stats.tongQuanAiTracking;
     let aiTone: QuickBadgeTone = 'slate';
     let aiBadge = 'Theo dõi';
-    let aiHeadline = 'AI & Tracking';
-    let aiDetail = 'Chưa có dữ liệu gọi AI hoặc lập chỉ mục Vector.';
+    let aiHeadline = 'AI & Theo dõi';
+    let aiDetail = 'Chưa có dữ liệu gọi AI hoặc đồng bộ tìm kiếm thông minh.';
     if (ai) {
       aiTone = ai.vectorCoveragePercent >= 85 && !ai.quotaWarning ? 'emerald' : 'amber';
-      aiBadge = `Vector ${ai.vectorCoveragePercent}%`;
+      aiBadge = `Phủ AI ${ai.vectorCoveragePercent}%`;
       aiHeadline = ai.pricingConfigured
         ? `Chi phí AI: ${formatVND(ai.chiPhiUocTinhVnd)}`
         : `${ai.tongLuotGoiProvider + ai.tongLuotBypass} lượt AI`;
-      aiDetail = `Bypass tiết kiệm ${ai.tyLeTietKiemBypassPercent}% · Biên sau AI: ${formatVND(ai.bienLoiNhuanSauAiVnd)} · ${ai.indexedRooms}/${ai.totalApprovedRooms} phòng đã index.`;
+      aiDetail = `Xử lý nội bộ tiết kiệm ${ai.tyLeTietKiemBypassPercent}% · Biên sau AI: ${formatVND(ai.bienLoiNhuanSauAiVnd)} · ${ai.indexedRooms}/${ai.totalApprovedRooms} phòng đã đồng bộ tìm kiếm.`;
     }
 
     return [
@@ -391,7 +430,7 @@ export const StatisticsPage: React.FC = () => {
       },
       {
         key: 'ai-roi',
-        title: 'Hiệu suất AI & Vector',
+        title: 'Hiệu suất Tìm kiếm AI',
         badgeText: aiBadge,
         tone: aiTone,
         headline: aiHeadline,
@@ -431,11 +470,11 @@ export const StatisticsPage: React.FC = () => {
       ['Tổng người dùng', stats.tongNguoiDung],
       ['Chủ trọ', stats.soChuTro],
       [],
-      ['II. PHỄU CHUYỂN ĐỔI TRACKING -> CHỐT THUÊ', 'Số lượng'],
+      ['II. PHỄU CHUYỂN ĐỔI TƯƠNG TÁC -> CHỐT THUÊ', 'Số lượng'],
       ['Lượt tìm kiếm AI', funnel?.luotTimKiemAi ?? 0],
       ['Hiển thị gợi ý phòng', funnel?.luotHienThiGoiY ?? 0],
-      ['Click gợi ý phòng', funnel?.luotClickGoiY ?? 0],
-      ['CTR gợi ý (%)', funnel?.ctrGoiYPercent ?? 0],
+      ['Lượt bấm gợi ý phòng', funnel?.luotClickGoiY ?? 0],
+      ['Tỷ lệ bấm gợi ý (%)', funnel?.ctrGoiYPercent ?? 0],
       ['Lượt xem chi tiết phòng', funnel?.luotXemChiTiet ?? 0],
       ['Lượt xem Tour 360°', funnel?.luotXemTour360 ?? 0],
       ['Lượt lưu yêu thích', funnel?.luotYeuThich ?? 0],
@@ -445,7 +484,7 @@ export const StatisticsPage: React.FC = () => {
       ['Lịch hủy / không thuê', funnel?.soLichHuy ?? 0],
       ['Khách từ chối sau xem', funnel?.soLichKhachTuChoi ?? 0],
       ['Chủ trọ từ chối', funnel?.soLichChuTroTuChoi ?? 0],
-      ['Ca khách vắng mặt (No-show)', funnel?.soCaNoShow ?? 0],
+      ['Ca khách vắng mặt', funnel?.soCaNoShow ?? 0],
       [],
       ['III. DOANH THU HOA HỒNG THEO MỐC THỜI GIAN', 'Doanh thu hoa hồng (VNĐ)', 'Lịch đặt', 'Lịch hoàn tất'],
       ...stats.bieuDoDoanhThu.map((point) => [
@@ -472,13 +511,13 @@ export const StatisticsPage: React.FC = () => {
       rows.push(
         [],
         ['V. HIỆU SUẤT & CHI PHÍ AI', 'Giá trị'],
-        ['Lượt gọi Gemini Provider', ai.tongLuotGoiProvider],
-        ['Lượt Bypass cục bộ', ai.tongLuotBypass],
-        ['Tỷ lệ tiết kiệm Bypass (%)', ai.tyLeTietKiemBypassPercent],
-        ['Tổng Token', ai.tongToken],
+        ['Lượt gọi AI (Gemini)', ai.tongLuotGoiProvider],
+        ['Lượt xử lý nội bộ (tiết kiệm AI)', ai.tongLuotBypass],
+        ['Tỷ lệ tiết kiệm chi phí AI (%)', ai.tyLeTietKiemBypassPercent],
+        ['Tổng ký tự xử lý', ai.tongToken],
         ['Chi phí AI ước tính (VNĐ)', ai.chiPhiUocTinhVnd],
         ['Biên lợi nhuận sau chi phí AI (VNĐ)', ai.bienLoiNhuanSauAiVnd],
-        ['Độ phủ Vector (%)', ai.vectorCoveragePercent],
+        ['Độ phủ tìm kiếm thông minh (%)', ai.vectorCoveragePercent],
       );
     }
 
@@ -548,12 +587,42 @@ export const StatisticsPage: React.FC = () => {
     const discovery = f.luotHienThiGoiY + f.luotTimKiemAi;
     const views = f.luotXemChiTiet + f.luotXemTour360;
     return [
-      { label: 'Hiển thị gợi ý & Tìm AI', count: discovery, sub: `${f.luotHienThiGoiY} gợi ý · ${f.luotTimKiemAi} AI search` },
-      { label: 'Xem phòng & Tour 360°', count: views, sub: `${f.luotXemChiTiet} chi tiết · ${f.luotXemTour360} tour 360°` },
-      { label: 'Lưu yêu thích', count: f.luotYeuThich, sub: 'Tổng lượt quan tâm lưu tin' },
-      { label: 'Đặt lịch nộp cọc', count: f.soLichDatCoc, sub: 'Khách đã tạo lịch giữ chân' },
-      { label: 'Đã gặp xem thực tế', count: f.soLichDaXem, sub: 'Xác nhận đã nhận lại cọc / xem' },
-      { label: 'Chốt thuê (Thu phí sàn)', count: f.soLichHoanThanh, sub: `${f.tyLeChotTuDatLichPercent}% từ lịch đặt` },
+      {
+        label: 'Hiển thị gợi ý & Tìm AI',
+        count: discovery,
+        sub: `${f.luotHienThiGoiY} gợi ý · ${f.luotTimKiemAi} tìm kiếm AI`,
+        hint: 'Tổng số lần phòng xuất hiện trong mục Gợi ý thông minh cộng với số lượt tìm kiếm bằng AI trong kỳ.',
+      },
+      {
+        label: 'Xem phòng & Tour 360°',
+        count: views,
+        sub: `${f.luotXemChiTiet} chi tiết · ${f.luotXemTour360} tour 360°`,
+        hint: 'Tổng lượt mở xem trang chi tiết phòng và mở xem Tour 360°. Bước này có thể lớn hơn bước 1 vì khách có thể vào xem trực tiếp từ Tìm kiếm thường hoặc Bản đồ.',
+      },
+      {
+        label: 'Lưu yêu thích',
+        count: f.luotYeuThich,
+        sub: 'Tổng lượt quan tâm lưu tin',
+        hint: 'Tổng số lượt người dùng bấm biểu tượng tim lưu phòng vào danh sách Yêu thích.',
+      },
+      {
+        label: 'Đặt lịch nộp cọc',
+        count: f.soLichDatCoc,
+        sub: 'Khách đã tạo lịch giữ chân',
+        hint: 'Số phiếu đặt lịch xem phòng đã tạo (kèm cọc giữ chân) trong kỳ lọc.',
+      },
+      {
+        label: 'Đã gặp xem thực tế',
+        count: f.soLichDaXem,
+        sub: 'Xác nhận đã nhận lại cọc / xem',
+        hint: 'Số lịch hẹn mà khách đã xác nhận nhận lại 100% cọc từ chủ trọ tại buổi xem phòng thực tế.',
+      },
+      {
+        label: 'Chốt thuê (Thu phí sàn)',
+        count: f.soLichHoanThanh,
+        sub: `${f.tyLeChotTuDatLichPercent}% từ lịch đặt`,
+        hint: 'Số giao dịch cả 2 bên cùng bấm đồng ý thuê (trạng thái Hoàn thành) và hệ thống đã trích thu phí hoa hồng sàn.',
+      },
     ];
   }, [stats?.pheuChuyenDoi]);
 
@@ -614,14 +683,14 @@ export const StatisticsPage: React.FC = () => {
             aria-label="Chọn nhanh theo lịch"
             value={dateInputValue}
             onChange={handleDateInputChange}
-            className="h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 outline-none focus:bg-white focus:border-teal-500 transition-colors"
+            className="h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-white focus:border-teal-500 transition-colors"
           />
 
           <select
             aria-label="Lọc theo ngày"
             value={selectedDay ?? ''}
             onChange={handleDayChange}
-            className="h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 outline-none focus:bg-white focus:border-teal-500 cursor-pointer transition-colors"
+            className="h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-white focus:border-teal-500 cursor-pointer transition-colors"
           >
             <option value="">Tất cả ngày</option>
             {dayOptions.map((d) => (
@@ -635,7 +704,7 @@ export const StatisticsPage: React.FC = () => {
             aria-label="Lọc theo tháng"
             value={selectedMonth ?? ''}
             onChange={handleMonthChange}
-            className="h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 outline-none focus:bg-white focus:border-teal-500 cursor-pointer transition-colors"
+            className="h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-white focus:border-teal-500 cursor-pointer transition-colors"
           >
             <option value="">Tất cả tháng</option>
             {monthOptions.map((m) => (
@@ -649,7 +718,7 @@ export const StatisticsPage: React.FC = () => {
             aria-label="Lọc theo năm"
             value={selectedYear ?? ''}
             onChange={handleYearChange}
-            className="h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 outline-none focus:bg-white focus:border-teal-500 cursor-pointer transition-colors"
+            className="h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-white focus:border-teal-500 cursor-pointer transition-colors"
           >
             <option value="">Tất cả năm</option>
             {yearOptions.map((y) => (
@@ -686,7 +755,10 @@ export const StatisticsPage: React.FC = () => {
         <Card className="p-4 rounded-2xl bg-white border border-teal-200/80 shadow-xs">
           <Card.Content className="p-0 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-500">Doanh thu hoa hồng</span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                <span>Doanh thu hoa hồng</span>
+                <InfoHint text="Tổng phí hoa hồng sàn (phiThu) thu từ các phiếu đặt lịch đã hoàn tất thuê (HOAN_THANH). Sau AI = Doanh thu trừ chi phí gọi Gemini ước tính." />
+              </span>
               {cmp?.coSoSanh && cmp.phanTramBienDongDoanhThu !== null && (
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -715,7 +787,10 @@ export const StatisticsPage: React.FC = () => {
         <Card className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
           <Card.Content className="p-0 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-500">Tỷ lệ chốt từ đặt lịch</span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                <span>Tỷ lệ chốt từ đặt lịch</span>
+                <InfoHint text="Công thức: (Số lịch chốt thuê thành công / Tổng lịch hẹn đã đặt trong kỳ) × 100%." />
+              </span>
               <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold">
                 {funnel?.soLichDatCoc ?? 0} lịch cọc
               </span>
@@ -724,7 +799,7 @@ export const StatisticsPage: React.FC = () => {
               {(funnel?.tyLeChotTuDatLichPercent ?? 0).toFixed(1)}%
             </div>
             <div className="text-[11px] text-slate-500">
-              Xem thực tế: {funnel?.soLichDaXem ?? 0} · Hủy: {funnel?.soLichHuy ?? 0} · No-show:{' '}
+              Xem thực tế: {funnel?.soLichDaXem ?? 0} · Hủy: {funnel?.soLichHuy ?? 0} · Vắng mặt:{' '}
               {funnel?.soCaNoShow ?? 0}
             </div>
           </Card.Content>
@@ -733,7 +808,10 @@ export const StatisticsPage: React.FC = () => {
         <Card className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
           <Card.Content className="p-0 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-500">Tổng két thực tế</span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                <span>Tổng két thực tế</span>
+                <InfoHint text="Tổng tiền thực tế sàn đang giữ = Doanh thu hoa hồng + Quỹ giữ hộ (Cọc tạm giữ + Số dư ví Chủ trọ + Tiền chờ rút)." />
+              </span>
               {(stats?.soLenhRutChoDuyet ?? 0) > 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold">
                   {stats?.soLenhRutChoDuyet} chờ rút
@@ -752,13 +830,16 @@ export const StatisticsPage: React.FC = () => {
         <Card className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
           <Card.Content className="p-0 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-500">Hiệu quả Gợi ý & Vector</span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                <span>Hiệu quả Gợi ý &amp; Tìm kiếm AI</span>
+                <InfoHint text="Tỷ lệ bấm = (Lượt bấm từ mục Gợi ý / Lượt hiển thị ở mục Gợi ý) × 100%. Độ phủ AI là tỷ lệ phòng đã duyệt được đồng bộ tìm kiếm thông minh." />
+              </span>
               <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10px] font-bold">
-                Vector {aiStats?.vectorCoveragePercent ?? 0}%
+                Phủ AI {aiStats?.vectorCoveragePercent ?? 0}%
               </span>
             </div>
             <div className="text-2xl font-black text-slate-900 tracking-tight tabular-nums">
-              CTR {(funnel?.ctrGoiYPercent ?? 0).toFixed(1)}%
+              Tỷ lệ bấm {(funnel?.ctrGoiYPercent ?? 0).toFixed(1)}%
             </div>
             <div className="text-[11px] text-slate-500">
               {funnel?.luotXemChiTiet ?? 0} lượt xem phòng · {funnel?.luotXemTour360 ?? 0} Tour 360° ·{' '}
@@ -980,8 +1061,9 @@ export const StatisticsPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <Card className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
             <Card.Header className="p-0 pb-4">
-              <Card.Title className="text-sm font-bold text-slate-900">
-                Phễu Chuyển đổi Toàn Sàn (Tracking ➔ Chốt thuê)
+              <Card.Title className="text-sm font-bold text-slate-900 inline-flex items-center gap-1.5">
+                <span>Phễu Chuyển đổi Toàn Sàn (Tương tác ➔ Chốt thuê)</span>
+                <InfoHint text="Đo từng chặng hành vi từ lúc tìm kiếm/gợi ý tới khi chốt thuê. Độ dài thanh tỷ lệ theo bước lớn nhất; 'Chuyển đổi bước' là tỷ lệ bước sau so với bước liền trước." />
               </Card.Title>
               <Card.Description className="text-xs text-slate-500 mt-0.5">
                 Đo lường tỷ lệ chuyển đổi qua 6 bước từ khám phá tới thu hoa hồng ({activePeriodLabel})
@@ -998,13 +1080,15 @@ export const StatisticsPage: React.FC = () => {
                 return (
                   <div key={step.label} className="space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <div className="font-semibold text-slate-800">
-                        {index + 1}. {step.label}
+                      <div className="font-semibold text-slate-800 inline-flex items-center gap-1.5">
+                        <span>{index + 1}. {step.label}</span>
+                        <InfoHint text={step.hint} />
                       </div>
                       <div className="flex items-center gap-2">
                         {stepConv && (
-                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">
-                            Chuyển đổi bước: {stepConv}
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                            <span>Chuyển đổi bước: {stepConv}</span>
+                            <InfoHint text="Tỷ lệ chuyển tiếp từ bước liền trước sang bước này = min(100%, Bước hiện tại / Bước trước × 100%)." />
                           </span>
                         )}
                         <span className="font-black text-slate-900 tabular-nums">
@@ -1014,7 +1098,7 @@ export const StatisticsPage: React.FC = () => {
                     </div>
                     <div className="h-3 w-full rounded-full bg-slate-100 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-500 transition-all duration-300"
+                        className="h-full rounded-full bg-accent transition-[background-color,border-color,color,box-shadow,transform] duration-300"
                         style={{ width: `${step.count === 0 ? 0 : widthPct}%` }}
                       />
                     </div>
@@ -1050,7 +1134,7 @@ export const StatisticsPage: React.FC = () => {
                     hint: 'Kiểm tra tình trạng phòng đã thuê nhưng chưa ẩn tin',
                   },
                   {
-                    label: 'Khách vắng mặt (No-show)',
+                    label: 'Khách vắng mặt',
                     value: funnel?.soCaNoShow ?? 0,
                     tone: 'bg-slate-100 text-slate-700 border-slate-200',
                     hint: 'Đã xử lý bồi thường cọc giữ chân cho chủ trọ',
@@ -1103,13 +1187,13 @@ export const StatisticsPage: React.FC = () => {
             <Card.Content className="p-0 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                  <div className="text-[11px] text-slate-500 font-medium">Chi phí token AI ước tính</div>
+                  <div className="text-[11px] text-slate-500 font-medium">Chi phí AI ước tính</div>
                   <div className="text-lg font-black text-slate-900 mt-1 tabular-nums">
                     {aiStats?.pricingConfigured ? formatVND(aiStats.chiPhiUocTinhVnd) : 'Chưa cấu hình giá'}
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">
-                    {(aiStats?.tongToken ?? 0).toLocaleString('vi-VN')} tokens ·{' '}
-                    {aiStats?.tongLuotGoiProvider ?? 0} provider calls
+                    {(aiStats?.tongToken ?? 0).toLocaleString('vi-VN')} ký tự xử lý ·{' '}
+                    {aiStats?.tongLuotGoiProvider ?? 0} lượt gọi AI
                   </div>
                 </div>
 
@@ -1126,7 +1210,7 @@ export const StatisticsPage: React.FC = () => {
 
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs">
-                  <span className="font-semibold text-slate-700">Quota Token trong ngày</span>
+                  <span className="font-semibold text-slate-700">Hạn mức AI trong ngày</span>
                   <span className="font-bold text-slate-900 tabular-nums">
                     {(aiStats?.dailyTokensUsed ?? 0).toLocaleString('vi-VN')} /{' '}
                     {(aiStats?.dailyTokenLimit ?? 0).toLocaleString('vi-VN')} ({aiStats?.quotaUsagePercent ?? 0}%)
@@ -1144,7 +1228,10 @@ export const StatisticsPage: React.FC = () => {
 
               <div className="grid grid-cols-3 gap-2.5 pt-1 text-center">
                 <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
-                  <div className="text-[11px] text-slate-500">Local Bypass</div>
+                  <div className="text-[11px] text-slate-500 inline-flex items-center justify-center gap-1">
+                    <span>Xử lý nội bộ</span>
+                    <InfoHint text="Tỷ lệ truy vấn được hệ thống tự xử lý qua bộ nhớ đệm và bộ lọc, giúp tiết kiệm chi phí gọi AI." />
+                  </div>
                   <div className="text-sm font-black text-emerald-700">
                     {aiStats?.tyLeTietKiemBypassPercent ?? 0}%
                   </div>
@@ -1156,7 +1243,10 @@ export const StatisticsPage: React.FC = () => {
                   </div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
-                  <div className="text-[11px] text-slate-500">Độ phủ Vector</div>
+                  <div className="text-[11px] text-slate-500 inline-flex items-center justify-center gap-1">
+                    <span>Độ phủ tìm kiếm AI</span>
+                    <InfoHint text="Số phòng đã đồng bộ dữ liệu tìm kiếm thông minh / tổng số phòng đang được duyệt." />
+                  </div>
                   <div className="text-sm font-black text-teal-700">
                     {aiStats?.indexedRooms ?? 0}/{aiStats?.totalApprovedRooms ?? 0}
                   </div>
@@ -1168,17 +1258,17 @@ export const StatisticsPage: React.FC = () => {
           <Card className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
             <Card.Header className="p-0 pb-4">
               <Card.Title className="text-sm font-bold text-slate-900">
-                Xu hướng Nhu cầu Tìm kiếm (Search Intents)
+                Xu hướng Nhu cầu Tìm kiếm
               </Card.Title>
               <Card.Description className="text-xs text-slate-500 mt-0.5">
-                Phân loại ý định từ Chatbot & AI Search ({aiStats?.semanticSearchCount ?? 0} Semantic ·{' '}
-                {aiStats?.filteredFallbackCount ?? 0} Filtered)
+                Phân loại nhu cầu từ Trợ lý ảo & Tìm kiếm AI ({aiStats?.semanticSearchCount ?? 0} Tìm ngữ nghĩa ·{' '}
+                {aiStats?.filteredFallbackCount ?? 0} Lọc tiêu chí)
               </Card.Description>
             </Card.Header>
             <Card.Content className="p-0 space-y-3">
               {(aiStats?.topIntents ?? []).length === 0 ? (
                 <div className="py-12 text-center text-xs text-slate-400">
-                  Chưa ghi nhận intent tìm kiếm AI trong kỳ này.
+                  Chưa ghi nhận nhu cầu tìm kiếm AI trong kỳ này.
                 </div>
               ) : (
                 (aiStats?.topIntents ?? []).map((item) => {
@@ -1210,7 +1300,7 @@ export const StatisticsPage: React.FC = () => {
               Nhận định & Đề xuất Quyết định
             </Card.Title>
             <Card.Description className="text-xs text-slate-500 mt-0.5">
-              Tổng hợp theo kỳ lọc ({activePeriodLabel}) kết hợp dữ liệu Tracking & Phễu
+              Tổng hợp theo kỳ lọc ({activePeriodLabel}) kết hợp dữ liệu Tương tác & Phễu
             </Card.Description>
           </div>
 
@@ -1223,7 +1313,7 @@ export const StatisticsPage: React.FC = () => {
             <Sparkles className={`w-3.5 h-3.5 ${insightMutation.isPending ? 'animate-spin' : ''}`} />
             <span>
               {insightMutation.isPending
-                ? 'Đang phân tích dữ liệu...'
+                ? 'Đang phân tích dữ liệu…'
                 : aiInsight
                   ? 'Phân tích lại bằng AI'
                   : 'Phân tích bằng AI'}
@@ -1234,9 +1324,19 @@ export const StatisticsPage: React.FC = () => {
         <Card.Content className="p-0">
           <div className="space-y-5">
             {insightMutation.isPending && (
-              <p role="status" className="text-xs text-teal-700">
-                Đang tổng hợp nhận định. Bạn có thể tiếp tục xem các số liệu bên trên.
-              </p>
+              <div
+                role="status"
+                aria-live="polite"
+                className="rounded-2xl border border-teal-100 bg-teal-50/40 py-4 px-4 flex flex-col items-center justify-center"
+              >
+                <MapJourneyLoader
+                  compact
+                  message="AI đang phân tích biến động doanh thu & ngân khố..."
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Bạn vẫn có thể cuộn xem các số liệu và biểu đồ bên trên trong lúc chờ.
+                </p>
+              </div>
             )}
             {insightMutation.isError && (
               <p
@@ -1271,7 +1371,7 @@ export const StatisticsPage: React.FC = () => {
 
             {aiInsight && (
               <div className="pt-4 border-t border-slate-200 space-y-4">
-                <div className="p-4 rounded-xl bg-gradient-to-r from-teal-50/80 to-blue-50/70 border border-teal-200/70 space-y-1.5">
+                <div className="p-4 rounded-xl bg-teal-50/70 border border-teal-200/80 space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-800">
                       <Sparkles className="w-3.5 h-3.5 text-teal-600" />
@@ -1346,7 +1446,7 @@ export const StatisticsPage: React.FC = () => {
                       </p>
                     </div>
                     <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
-                      <div className="text-xs font-bold text-indigo-700">Nguồn cung loại phòng</div>
+                      <div className="text-xs font-bold text-blue-700">Nguồn cung loại phòng</div>
                       <p className="text-xs text-slate-600 leading-relaxed">
                         {aiInsight.danhGiaLoaiPhong}
                       </p>

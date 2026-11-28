@@ -298,7 +298,7 @@ export const DepositPaymentPage: React.FC = () => {
               <div className="flex items-start gap-3">
                 <Clock className="w-5 h-5 shrink-0 text-amber-600 mt-0.5" />
                 <div className="space-y-0.5">
-                  <p className="text-xs font-bold text-amber-950 uppercase tracking-wider">
+                  <p className="text-xs font-bold text-amber-950">
                     Giữ chỗ tạm thời trong 15 phút
                   </p>
                   <p className="text-xs text-amber-800 leading-relaxed">
@@ -385,7 +385,7 @@ export const DepositPaymentPage: React.FC = () => {
           {canShowQr ? (
             <>
               <div className="space-y-3">
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                <label className="block text-xs font-semibold text-slate-700">
                   Phương thức thanh toán cọc
                 </label>
 
@@ -422,8 +422,8 @@ export const DepositPaymentPage: React.FC = () => {
                   </div>
 
                   <div className="text-center">
-                    <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                      Quét mã VietQR bằng ứng dụng Ngân Hàng
+                    <span className="text-xs font-bold text-slate-800">
+                      Quét mã VietQR bằng ứng dụng Ngân hàng
                     </span>
                   </div>
 
@@ -529,7 +529,7 @@ export const DepositPaymentPage: React.FC = () => {
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-teal-200 text-teal-800 hover:bg-teal-50 font-semibold text-sm transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {isSimulating && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {isSimulating ? 'Đang giả lập...' : 'Giả lập chuyển tiền thành công'}
+                  {isSimulating ? 'Đang giả lập…' : 'Giả lập chuyển tiền thành công'}
                 </button>
               )}
               {canShowQr && (
@@ -537,7 +537,7 @@ export const DepositPaymentPage: React.FC = () => {
                   type="button"
                   disabled={isSubmitting || isSimulating}
                   onClick={handleCheckPaymentStatus}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm transition-all shadow-sm shadow-teal-500/20 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm transition-[background-color,border-color,color,box-shadow,transform] shadow-sm shadow-teal-500/20 disabled:opacity-50 cursor-pointer"
                 >
                   {isSubmitting ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -545,7 +545,7 @@ export const DepositPaymentPage: React.FC = () => {
                     <ShieldCheck className="w-4 h-4" />
                   )}
                   <span>
-                    {isSubmitting ? 'Đang kiểm tra...' : 'Kiểm tra tiền cọc'}
+                    {isSubmitting ? 'Đang kiểm tra…' : 'Kiểm tra tiền cọc'}
                   </span>
                 </button>
               )}

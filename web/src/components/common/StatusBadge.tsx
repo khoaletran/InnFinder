@@ -1,8 +1,10 @@
 import React from 'react';
 import type { TrangThaiDatLich } from '@/types/booking.types';
+import type { TrangThaiPhongTro } from '@/types/room.types';
 import type { TrangThaiGD } from '@/types/transaction.types';
 
 export type BadgeTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+export type StatusBadgeDomain = 'appointment' | 'transaction' | 'room';
 
 interface StatusSpec {
   label: string;
@@ -49,8 +51,16 @@ const TRANSACTION_STATUS_MAP: Record<TrangThaiGD, StatusSpec> = {
   THAT_BAI: { label: 'Thất bại', tone: 'danger' },
 };
 
+const ROOM_STATUS_MAP: Record<TrangThaiPhongTro, StatusSpec> = {
+  CHO_DUYET: { label: 'Chờ duyệt', tone: 'warning' },
+  DA_DUYET: { label: 'Đã duyệt', tone: 'success' },
+  HOAN_THANH: { label: 'Đã cho thuê', tone: 'info' },
+  HUY: { label: 'Đã hủy', tone: 'danger' },
+};
+
 interface StatusBadgeProps {
   status?: string;
+  domain?: StatusBadgeDomain;
   type?: string;
   label?: string;
   tone?: BadgeTone;
@@ -60,14 +70,27 @@ interface StatusBadgeProps {
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({
   status,
+  domain,
   type,
   label,
   tone,
   className = '',
 }) => {
-  const mapped =
-    (status && APPOINTMENT_STATUS_MAP[status as TrangThaiDatLich]) ||
-    (status && TRANSACTION_STATUS_MAP[status as TrangThaiGD]);
+  let mapped: StatusSpec | undefined;
+  if (status) {
+    if (domain === 'room') {
+      mapped = ROOM_STATUS_MAP[status as TrangThaiPhongTro];
+    } else if (domain === 'transaction') {
+      mapped = TRANSACTION_STATUS_MAP[status as TrangThaiGD];
+    } else if (domain === 'appointment') {
+      mapped = APPOINTMENT_STATUS_MAP[status as TrangThaiDatLich];
+    } else {
+      mapped =
+        APPOINTMENT_STATUS_MAP[status as TrangThaiDatLich] ||
+        TRANSACTION_STATUS_MAP[status as TrangThaiGD] ||
+        ROOM_STATUS_MAP[status as TrangThaiPhongTro];
+    }
+  }
 
   // Đặc tả nghiệp vụ: Nếu là giao dịch HOAN_COC đang ở trạng thái CHO_THANH_TOAN,
   // hiển thị nhãn thân thiện "Đang hoàn cọc" thay vì "Chờ thanh toán"
@@ -76,7 +99,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
 
   if (status === 'CHO_THANH_TOAN' && type === 'HOAN_COC') {
     resolvedLabel = 'Đang hoàn cọc';
-    resolvedTone = 'info';
+    resolvedTone = 'warning';
   } else if (status === 'CHO_THANH_TOAN' && (type === 'RUT_TIEN' || type === 'YEU_CAU_RUT_TIEN')) {
     resolvedLabel = 'Chờ duyệt rút tiền';
     resolvedTone = 'warning';

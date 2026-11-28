@@ -1,10 +1,12 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Chip } from '@heroui/react';
 import {
   Calendar,
   CheckCircle2,
   CircleDollarSign,
   Clock,
+  ExternalLink,
   Eye,
   Mail,
   MapPin,
@@ -92,7 +94,7 @@ export const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Chi tiết lịch xem phòng"
-      maxWidth="md"
+      maxWidth="lg"
       footer={
         <div className="flex items-center justify-between w-full">
           <div>
@@ -138,108 +140,128 @@ export const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({
               </button>
             )}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200/60 rounded-xl transition-colors cursor-pointer"
-          >
-            Đóng
-          </button>
+          <div className="flex items-center gap-2">
+            <Link
+              to={`/landlord/appointments/${appointment.id}`}
+              onClick={onClose}
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-xl transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Mở trang chi tiết</span>
+            </Link>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200/60 rounded-xl transition-colors cursor-pointer"
+            >
+              Đóng
+            </button>
+          </div>
         </div>
       }
     >
       <div className="space-y-4">
-        <div className="flex items-center justify-between p-3.5 bg-slate-50 border border-slate-100 rounded-2xl">
-          <div>
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-              Mã lịch hẹn: #{appointment.id}
+        <div className="flex items-center justify-between gap-3 p-3.5 bg-slate-50 border border-slate-200/70 rounded-2xl">
+          <div className="min-w-0">
+            <span className="text-xs font-medium text-slate-500 block">
+              Mã lịch hẹn #{appointment.id}
             </span>
-            <h4 className="text-sm font-bold text-slate-800 mt-0.5">{appointment.phongTen}</h4>
+            <h4 className="text-sm font-bold text-slate-900 mt-0.5 leading-snug">
+              {appointment.phongTen}
+            </h4>
           </div>
-          {getStatusBadge(appointment.trangThai)}
+          <div className="shrink-0">{getStatusBadge(appointment.trangThai)}</div>
         </div>
 
         <div className="space-y-2 text-xs">
           <div className="flex items-center gap-2.5 text-slate-700">
-            <User className="w-4 h-4 text-cyan-600" />
+            <User className="w-4 h-4 text-teal-600" />
             <span>
               Khách hàng: <strong>{appointment.khachHangTen}</strong>
             </span>
           </div>
           <div className="flex items-center gap-2.5 text-slate-700">
-            <Phone className="w-4 h-4 text-cyan-600" />
+            <Phone className="w-4 h-4 text-teal-600" />
             <span>
               Số điện thoại: <strong>{formatPhoneNumber(appointment.sdt)}</strong>
             </span>
           </div>
           {appointment.emailKhachHang && (
             <div className="flex items-center gap-2.5 text-slate-700">
-              <Mail className="w-4 h-4 text-cyan-600" />
+              <Mail className="w-4 h-4 text-teal-600" />
               <span>
                 Email: <strong>{appointment.emailKhachHang}</strong>
               </span>
             </div>
           )}
           <div className="flex items-center gap-2.5 text-slate-700">
-            <Calendar className="w-4 h-4 text-cyan-600" />
+            <Calendar className="w-4 h-4 text-teal-600" />
             <span>
               Ngày xem: <strong>{appointment.ngayHen}</strong>
             </span>
           </div>
           <div className="flex items-center gap-2.5 text-slate-700">
-            <Clock className="w-4 h-4 text-cyan-600" />
+            <Clock className="w-4 h-4 text-teal-600" />
             <span>
               Thời gian: <strong>{appointment.thoiGian}</strong>
             </span>
           </div>
           <div className="flex items-start gap-2.5 text-slate-700">
-            <MapPin className="w-4 h-4 text-cyan-600 shrink-0 mt-0.5" />
+            <MapPin className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
             <span>Địa chỉ phòng: {appointment.diaChiPhong || 'Đang cập nhật'}</span>
           </div>
         </div>
 
-        <div className="p-3 bg-cyan-50/50 rounded-xl border border-cyan-100 space-y-2 text-xs">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-cyan-900">
-              <CircleDollarSign className="w-4 h-4 text-cyan-600" />
+        <div className="p-3.5 bg-teal-50/50 rounded-xl border border-teal-100 space-y-2 text-xs">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-teal-900">
+              <CircleDollarSign className="w-4 h-4 text-teal-700 shrink-0" />
               <span>Cọc giữ chân lịch xem:</span>
             </div>
-            <span className="font-extrabold text-cyan-800 text-sm">
+            <span className="font-bold text-teal-800 text-sm whitespace-nowrap tabular-nums">
               {formatVND(cocAmount)}
             </span>
           </div>
-          <div className="flex items-center justify-between text-slate-600 pt-1 border-t border-cyan-100/80">
+          <div className="flex items-center justify-between gap-3 text-slate-600 pt-1.5 border-t border-teal-100/80">
             <span>Phí hoa hồng sàn (nếu chốt thuê):</span>
-            <span className="font-bold text-slate-800">{formatVND(phiThuAmount)}</span>
+            <span className="font-semibold text-slate-800 whitespace-nowrap tabular-nums">
+              {formatVND(phiThuAmount)}
+            </span>
           </div>
-          <div className="flex items-center justify-between text-slate-600">
-            <span>Trạng thái hoàn cọc trực tiếp:</span>
-            {appointment.daNhanLaiCoc ? (
-              <span className="font-bold text-emerald-700 flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                Khách hàng đã nhận lại cọc
-              </span>
-            ) : (
-              <span className="font-bold text-amber-700">
-                Chờ khách xác nhận đã nhận lại cọc
-              </span>
-            )}
-          </div>
+          {appointment.trangThai !== 'HUY' && (
+            <div className="flex items-center justify-between gap-3 text-slate-600">
+              <span className="shrink-0">Hoàn cọc trực tiếp:</span>
+              {appointment.daNhanLaiCoc ? (
+                <span className="font-semibold text-emerald-700 flex items-center gap-1 text-right">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>Khách đã nhận lại cọc</span>
+                </span>
+              ) : (
+                <span className="font-semibold text-amber-700 text-right">
+                  Chờ khách xác nhận đã nhận cọc
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
-        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1.5 text-xs">
-          <span className="font-bold text-slate-700 block mb-1">
-            Quyết định độc lập hai bên:
-          </span>
-          <div className="flex items-center justify-between">
-            <span className="text-slate-600">Khách hàng:</span>
-            {renderDecisionText(appointment.khachHangDongY, 'Đồng ý thuê', 'Không thuê')}
+        {(appointment.trangThai !== 'HUY' ||
+          appointment.khachHangDongY !== null ||
+          appointment.chuTroDongY !== null) && (
+          <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/70 space-y-1.5 text-xs">
+            <span className="font-semibold text-slate-800 block mb-1">
+              Quyết định độc lập hai bên:
+            </span>
+            <div className="flex items-center justify-between">
+              <span className="text-slate-600">Khách hàng:</span>
+              {renderDecisionText(appointment.khachHangDongY, 'Đồng ý thuê', 'Không thuê')}
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-slate-600">Chủ trọ:</span>
+              {renderDecisionText(appointment.chuTroDongY, 'Đồng ý cho thuê', 'Từ chối cho thuê')}
+            </div>
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-slate-600">Chủ trọ:</span>
-            {renderDecisionText(appointment.chuTroDongY, 'Đồng ý cho thuê', 'Từ chối cho thuê')}
-          </div>
-        </div>
+        )}
 
         {appointment.ghiChu && (
           <div className="text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">

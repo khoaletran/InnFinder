@@ -43,10 +43,8 @@ export const CustomerLayout: React.FC = () => {
   const unreadCount = useNotificationStore((s) => s.unreadCount);
   const fetchNotifications = useNotificationStore((s) => s.fetchNotifications);
   const favoriteIds = useFavoriteStore((s) => s.favoriteIds);
-  const setKeyword = useRoomFilterStore((s) => s.setKeyword);
   const lastSearchMode = useRoomFilterStore((s) => s.lastSearchMode);
 
-  const [navSearch, setNavSearch] = useState('');
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
   const [isChatInboxOpen, setIsChatInboxOpen] = useState(false);
   const [activeHeaderChat, setActiveHeaderChat] = useState<ChatConversationSummary | null>(null);
@@ -61,12 +59,22 @@ export const CustomerLayout: React.FC = () => {
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (avatarMenuRef.current && !avatarMenuRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (avatarMenuRef.current && !avatarMenuRef.current.contains(target)) {
+        setIsAvatarMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
         setIsAvatarMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const handleLogout = () => {
@@ -74,13 +82,6 @@ export const CustomerLayout: React.FC = () => {
     logout();
     toast.success('Đã đăng xuất khỏi tài khoản');
     navigate('/');
-  };
-
-  const handleQuickSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = navSearch.trim();
-    setKeyword(trimmed);
-    navigate(trimmed ? `/search?keyword=${encodeURIComponent(trimmed)}` : '/search');
   };
 
   const isHomePage = location.pathname === '/';
@@ -91,8 +92,6 @@ export const CustomerLayout: React.FC = () => {
     isSearchPage ||
     location.pathname.startsWith('/room/') ||
     location.pathname === '/roommates';
-
-  const showHeaderSearch = !isSearchPage && !isHomePage;
 
   const initials = (user?.hoVaTen || user?.tenDangNhap || 'KH')
     .split(' ')
@@ -120,38 +119,22 @@ export const CustomerLayout: React.FC = () => {
 
   return (
     <div
-      className={`bg-slate-50 flex flex-col ${
+      className={`bg-bg flex flex-col ${
         isMapSearchPage ? 'h-screen overflow-hidden' : 'min-h-screen'
       }`}
     >
       {/* TOP NAVBAR CỐ ĐỊNH */}
-      <header className={`h-16 shrink-0 backdrop-blur-md border-b sticky top-0 z-40 ${isHomePage ? 'border-teal-100 bg-teal-50/95' : 'border-slate-200 bg-white/95'}`}>
-        <div className="max-w-7xl w-full h-full mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
-          {/* Trái: Logo + Ô tìm kiếm gọn (hiện ở Trang chủ khi cuộn qua Hero, luôn hiện ở trang con trừ Tìm phòng) */}
-          <div className="flex items-center gap-4 min-w-0">
+      <header className="h-16 shrink-0 backdrop-blur-md border-b border-border bg-surface/95 sticky top-0 z-40">
+        <div className="max-w-7xl w-full h-full mx-auto px-4 sm:px-6 flex items-center justify-between gap-2 xl:gap-3">
+          {/* Trái: Logo */}
+          <div className="flex items-center shrink-0">
             <Link to="/" className="shrink-0 flex items-center">
               <InnFinderLogo variant="horizontal" size="sm" />
             </Link>
-
-            {showHeaderSearch && (
-              <form
-                onSubmit={handleQuickSearch}
-                className="hidden md:flex items-center w-60 lg:w-72 relative"
-              >
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
-                <input
-                  type="text"
-                  value={navSearch}
-                  onChange={(e) => setNavSearch(e.target.value)}
-                  placeholder="Tìm khu vực, tên đường..."
-                  className="w-full h-9 pl-9 pr-4 rounded-full bg-slate-100 hover:bg-slate-200/60 focus:bg-white border border-slate-200 focus:border-teal-600 text-xs text-slate-900 placeholder:text-slate-500 outline-none transition-colors"
-                />
-              </form>
-            )}
           </div>
 
           {/* Giữa: Điều hướng chính */}
-          <nav aria-label="Điều hướng chính" className="hidden lg:flex items-center gap-1.5">
+          <nav aria-label="Điều hướng chính" className="hidden lg:flex items-center gap-1 shrink-0">
             {mainNavLinks.map((item) => {
               const Icon = item.icon;
               const isFav = item.path === '/favorites';
@@ -161,21 +144,24 @@ export const CustomerLayout: React.FC = () => {
                   to={item.path}
                   end={item.end}
                   className={({ isActive }) =>
-                    `inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-sm font-semibold transition-colors whitespace-nowrap ${
+                    `inline-flex items-center gap-1.5 px-2.5 xl:px-3.5 py-2 rounded-full text-[13px] xl:text-sm font-semibold transition-colors duration-[var(--dur-fast)] whitespace-nowrap ${
                       isActive
-                        ? 'bg-teal-50 text-teal-800'
-                        : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
+                        ? 'bg-accent-soft text-accent'
+                        : 'text-text-secondary hover:text-text hover:bg-surface-muted'
                     }`
                   }
                 >
                   <Icon
                     className={`w-4 h-4 ${
-                      isFav && favoriteIds.length > 0 ? 'fill-red-500 text-red-500' : ''
+                      isFav && favoriteIds.length > 0 ? 'fill-danger-text text-danger-text' : ''
                     }`}
                   />
                   <span>{item.label}</span>
                   {isFav && favoriteIds.length > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-slate-900 text-white text-xs font-bold leading-none">
+                    <span
+                      key={favoriteIds.length}
+                      className="animate-heart-pop px-1.5 py-0.5 rounded-full bg-text text-white text-xs font-bold leading-none tabular-nums"
+                    >
                       {favoriteIds.length}
                     </span>
                   )}
@@ -194,20 +180,20 @@ export const CustomerLayout: React.FC = () => {
                     className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors whitespace-nowrap"
                   >
                     <Shield className="w-3.5 h-3.5 text-teal-400" />
-                    <span>Admin Console</span>
+                    <span>Trang Quản trị</span>
                   </Link>
                 ) : isChuTro ? (
                   <div className="hidden sm:flex items-center gap-2">
                     <Link
                       to="/landlord/dashboard"
-                      className="hidden md:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap"
+                      className="hidden 2xl:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-surface hover:bg-surface-subtle border border-border text-text-secondary text-xs font-semibold transition-colors whitespace-nowrap"
                     >
-                      <Building2 className="w-3.5 h-3.5 text-teal-600" />
+                      <Building2 className="w-3.5 h-3.5 text-accent" />
                       <span>Cổng Chủ trọ</span>
                     </Link>
                     <Link
                       to="/landlord/rooms/create"
-                      className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
                     >
                       <PlusCircle className="w-3.5 h-3.5" />
                       <span>Đăng phòng</span>
@@ -276,6 +262,8 @@ export const CustomerLayout: React.FC = () => {
                         <img
                           src={user.hinhDaiDien || user.avatarUrl}
                           alt={user.hoVaTen || user.tenDangNhap}
+                          width={32}
+                          height={32}
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -320,7 +308,7 @@ export const CustomerLayout: React.FC = () => {
                             className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
                           >
                             <Shield className="w-4 h-4" />
-                            <span>Admin Console</span>
+                            <span>Trang Quản trị</span>
                           </Link>
                         </div>
                       ) : (
@@ -423,7 +411,7 @@ export const CustomerLayout: React.FC = () => {
                 <Link
                   to="/login"
                   state={{ authBackground: location }}
-                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
                 >
                   <LogIn className="w-3.5 h-3.5" />
                   <span>Đăng nhập</span>

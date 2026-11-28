@@ -41,7 +41,7 @@ export interface MapJourneyLoaderProps {
 export const MapJourneyLoader: React.FC<MapJourneyLoaderProps> = ({
   isDataReady = false,
   onComplete,
-  message = 'Đang tải dữ liệu trang...',
+  message = 'Đang tải dữ liệu trang…',
   compact = false,
 }) => {
   const [reachedIndex, setReachedIndex] = useState(0);
@@ -356,7 +356,7 @@ export const MapJourneyLoader: React.FC<MapJourneyLoaderProps> = ({
         <div className="space-y-1.5 px-1">
           <div className="h-1.5 w-full rounded-full bg-surface-muted overflow-hidden">
             <div
-              className="h-full rounded-full bg-accent transition-all duration-200 ease-out"
+              className="h-full rounded-full bg-accent transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-out"
               style={{ width: `${currentPercent}%` }}
             />
           </div>

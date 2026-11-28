@@ -121,4 +121,6 @@ export const roommateService = {
     axiosClient.patch<unknown, RoommateApplication>(postUrl(id) + '/applications/' + encodeURIComponent(appId) + '/reject', { lyDoTuChoi }),
   cancelApplication: (id: string, appId: string) =>
     axiosClient.patch(postUrl(id) + '/applications/' + encodeURIComponent(appId) + '/cancel'),
+  report: (id: string, lyDo: string, hinhAnh?: string) =>
+    axiosClient.post<unknown, string>(postUrl(id) + '/report', { lyDo, hinhAnh }),
 };

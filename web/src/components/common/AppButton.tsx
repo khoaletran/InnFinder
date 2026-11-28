@@ -45,7 +45,7 @@ export const AppButton: React.FC<AppButtonProps> = ({
     <button
       type={type}
       disabled={disabled || isLoading}
-      className={`inline-flex items-center justify-center rounded-[var(--radius-control)] transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap ${
+      className={`inline-flex items-center justify-center rounded-[var(--radius-control)] transition-[background-color,border-color,color,transform] duration-[var(--dur-instant)] active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 whitespace-nowrap ${
         VARIANT_CLASSES[variant]
       } ${SIZE_CLASSES[size]} ${fullWidth ? 'w-full' : ''} ${className}`.trim()}
       {...rest}

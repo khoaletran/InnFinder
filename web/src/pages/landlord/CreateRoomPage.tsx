@@ -749,7 +749,7 @@ const CreateRoomForm: React.FC<CreateRoomFormProps> = ({
                     onFocus={() => {
                       if (geocodeSuggestions.length > 0) setShowSuggestions(true);
                     }}
-                    placeholder="Số nhà, ngõ/hẻm, tên đường, phường/xã, quận/huyện, tỉnh/thành phố..."
+                    placeholder="Số nhà, ngõ/hẻm, tên đường, phường/xã, quận/huyện, tỉnh/thành phố…"
                     className="w-full text-xs p-3 pr-10 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 text-slate-800 font-medium"
                   />
                   {isGeocoding ? (
@@ -843,7 +843,7 @@ const CreateRoomForm: React.FC<CreateRoomFormProps> = ({
                       type="button"
                       key={amenity.maTienIch}
                       onClick={() => handleToggleAmenity(amenity.maTienIch)}
-                      className={`p-3 rounded-xl border text-left text-xs font-semibold flex items-center justify-between gap-2 cursor-pointer transition-all ${
+                      className={`p-3 rounded-xl border text-left text-xs font-semibold flex items-center justify-between gap-2 cursor-pointer transition-[background-color,border-color,color,box-shadow,transform] ${
                         isChecked
                           ? 'border-teal-700 bg-teal-50/40 text-slate-900'
                           : 'border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -872,7 +872,7 @@ const CreateRoomForm: React.FC<CreateRoomFormProps> = ({
                   id="room-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Mô tả chi tiết tình trạng nội thất, giờ giấc ra vào, giá điện nước, chỗ để xe và nội quy chung..."
+                  placeholder="Mô tả chi tiết tình trạng nội thất, giờ giấc ra vào, giá điện nước, chỗ để xe và nội quy chung…"
                   className="w-full text-xs p-3.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 text-slate-800 leading-relaxed"
                 />
               </div>
@@ -932,7 +932,7 @@ const CreateRoomForm: React.FC<CreateRoomFormProps> = ({
                   }
                 }}
                 onClick={() => fileInputRef.current?.click()}
-                className={`border-2 border-dashed rounded-2xl p-7 text-center cursor-pointer transition-all ${
+                className={`border-2 border-dashed rounded-2xl p-7 text-center cursor-pointer transition-[background-color,border-color,color,box-shadow,transform] ${
                   isDragging
                     ? 'border-teal-700 bg-slate-50 ring-2 ring-teal-700/15'
                     : 'border-slate-300 hover:border-teal-700 hover:bg-slate-50/60'
@@ -947,7 +947,7 @@ const CreateRoomForm: React.FC<CreateRoomFormProps> = ({
                 </div>
                 <p className="text-xs font-semibold text-slate-800">
                   {uploadImagesMutation.isPending
-                    ? 'Đang tải ảnh lên...'
+                    ? 'Đang tải ảnh lên…'
                     : 'Kéo thả hình ảnh vào đây hoặc bấm để chọn tệp'}
                 </p>
                 <p className="text-[11px] text-slate-400 mt-1">
@@ -1079,7 +1079,7 @@ const CreateRoomForm: React.FC<CreateRoomFormProps> = ({
           {/* Minh bạch Cọc lịch xem & Phí sàn */}
           <Card className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3.5">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+              <h4 className="text-xs font-bold text-slate-900">
                 Phí dịch vụ & Cọc lịch xem
               </h4>
               <Info className="w-4 h-4 text-slate-400 shrink-0" />
@@ -1110,7 +1110,7 @@ const CreateRoomForm: React.FC<CreateRoomFormProps> = ({
             <button
               type="submit"
               disabled={saveRoomMutation.isPending || uploadImagesMutation.isPending}
-              className="w-full px-5 py-3 bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full px-5 py-3 bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs rounded-xl shadow-xs transition-[background-color,border-color,color,box-shadow,transform] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {saveRoomMutation.isPending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -1119,7 +1119,7 @@ const CreateRoomForm: React.FC<CreateRoomFormProps> = ({
               )}
               <span>
                 {saveRoomMutation.isPending
-                  ? 'Đang gửi...'
+                  ? 'Đang gửi…'
                   : isEdit
                     ? 'Lưu cập nhật phòng'
                     : 'Gửi duyệt bài đăng'}
@@ -1167,7 +1167,7 @@ export const CreateRoomPage: React.FC<CreateRoomPageProps> = ({ isEdit = false }
     return (
       <div className="py-24 flex flex-col items-center justify-center text-slate-400">
         <Loader2 className="w-7 h-7 animate-spin text-teal-600 mb-2" />
-        <span className="text-xs font-medium">Đang tải thông tin phòng trọ...</span>
+        <span className="text-xs font-medium">Đang tải thông tin phòng trọ…</span>
       </div>
     );
   }

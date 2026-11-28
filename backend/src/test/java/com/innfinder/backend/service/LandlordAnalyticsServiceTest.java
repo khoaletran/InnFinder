@@ -158,4 +158,71 @@ class LandlordAnalyticsServiceTest {
         AppException ex = assertThrows(AppException.class, () -> service.getAnalyticsForCurrentLandlord(6));
         assertEquals(ErrorCode.NOT_A_LANDLORD, ex.getErrorCode());
     }
+
+    @Test
+    void prioritizesUnrentedRoomsBeforeRentedRoomsInRoomPerformance() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("chutro01", "N/A", List.of()));
+
+        var chuTroRepo = mock(ChuTroRepository.class);
+        var phongTroRepo = mock(PhongTroRepository.class);
+        var phieuRepo = mock(PhieuDatLichRepository.class);
+        var danhGiaRepo = mock(DanhGiaRepository.class);
+        var tourRepo = mock(PhongTroTour360Repository.class);
+        var gdRepo = mock(GiaoDichRepository.class);
+        var aiLogRepo = mock(AiUsageLogRepository.class);
+
+        var service = new LandlordAnalyticsService(
+                chuTroRepo, phongTroRepo, phieuRepo, danhGiaRepo, tourRepo, gdRepo, aiLogRepo);
+
+        ChuTro landlord = ChuTro.builder().maChuTro("ND010120260001").soDu(0L).diemUyTin(100).build();
+        when(chuTroRepo.findByNguoiDung_TenDangNhap("chutro01")).thenReturn(Optional.of(landlord));
+
+        LoaiPhongTro lpt = LoaiPhongTro.builder().maLpt("LPT001").tenLoaiPhongTro("Phòng trọ khép kín").build();
+        PhongTro rentedRoom = PhongTro.builder()
+                .maPhongTro("PT_RENTED")
+                .chuPhongTro(landlord)
+                .loaiPhong(lpt)
+                .giaThue(3_000_000L)
+                .diaChi("10 Lê Lợi")
+                .trangThai(TrangThaiPhongTro.HOAN_THANH)
+                .build();
+        PhongTro openRoom = PhongTro.builder()
+                .maPhongTro("PT_OPEN")
+                .chuPhongTro(landlord)
+                .loaiPhong(lpt)
+                .giaThue(3_200_000L)
+                .diaChi("20 Lê Lợi")
+                .trangThai(TrangThaiPhongTro.DA_DUYET)
+                .build();
+
+        when(phongTroRepo.findByChuPhongTro_MaChuTro("ND010120260001")).thenReturn(List.of(rentedRoom, openRoom));
+        when(phongTroRepo.sumAndCountPublicRentByRoomType()).thenReturn(List.of());
+        when(phongTroRepo.countFavoritesByRoomIds(anyList())).thenReturn(List.of());
+        when(aiLogRepo.countRoomTrackingEvents(anyList(), any())).thenReturn(List.of(
+                new Object[]{"PT_RENTED", "ROOM_VIEW", 50L},
+                new Object[]{"PT_OPEN", "ROOM_VIEW", 5L}
+        ));
+        when(phieuRepo.findAppointmentsByLandlordId("ND010120260001")).thenReturn(List.of(
+                PhieuDatLich.builder()
+                        .maDatLich("DL202611280001")
+                        .phongTro(rentedRoom)
+                        .ngayHen(LocalDateTime.now().minusDays(1))
+                        .thoiGianDat(LocalDateTime.now().minusDays(2))
+                        .trangThai(TrangThaiDatLich.HOAN_THANH)
+                        .daNhanLaiCoc(true)
+                        .coc(200_000L)
+                        .phiThu(20_000L)
+                        .build()
+        ));
+        when(gdRepo.findByNguoiDung_MaNguoiDungOrderByNgayGiaoDichDesc("ND010120260001")).thenReturn(List.of());
+        when(danhGiaRepo.findByPhongTro_ChuPhongTro_MaChuTroOrderByNgayDanhGiaDesc("ND010120260001")).thenReturn(List.of());
+        when(tourRepo.findByChuTro_MaChuTroOrderByUpdatedAtDesc("ND010120260001")).thenReturn(List.of());
+
+        var res = service.getAnalyticsForCurrentLandlord(6);
+
+        assertEquals(2, res.getHieuQuaTungPhong().size());
+        assertEquals("PT_OPEN", res.getHieuQuaTungPhong().get(0).getMaPhongTro());
+        assertEquals("PT_RENTED", res.getHieuQuaTungPhong().get(1).getMaPhongTro());
+    }
 }

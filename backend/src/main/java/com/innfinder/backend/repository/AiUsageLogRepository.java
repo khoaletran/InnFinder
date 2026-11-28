@@ -36,6 +36,27 @@ public interface AiUsageLogRepository extends JpaRepository<AiUsageLog, Long> {
     );
 
     @Query("""
+            SELECT l.maPhongTro, l.feature, COUNT(l)
+            FROM AiUsageLog l
+            WHERE l.maPhongTro IN :roomIds
+              AND l.feature IN ('RECOMMEND_IMPRESSION', 'RECOMMEND_CLICK', 'ROOM_VIEW', 'TOUR_360_VIEW')
+              AND (:hasFilter = false OR (
+                  l.createdAt IS NOT NULL
+                  AND (:year IS NULL OR YEAR(l.createdAt) = :year)
+                  AND (:month IS NULL OR MONTH(l.createdAt) = :month)
+                  AND (:day IS NULL OR DAY(l.createdAt) = :day)
+              ))
+            GROUP BY l.maPhongTro, l.feature
+            """)
+    List<Object[]> countRoomTrackingEventsFiltered(
+            @Param("roomIds") List<String> roomIds,
+            @Param("hasFilter") boolean hasFilter,
+            @Param("day") Integer day,
+            @Param("month") Integer month,
+            @Param("year") Integer year
+    );
+
+    @Query("""
             SELECT l.feature, l.maPhongTro, COUNT(l)
             FROM AiUsageLog l
             WHERE l.feature IN ('AI_SEARCH', 'RECOMMEND_IMPRESSION', 'RECOMMEND_CLICK', 'ROOM_VIEW', 'TOUR_360_VIEW')

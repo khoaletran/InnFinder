@@ -72,5 +72,21 @@ public final class RoommateDtos {
     public record Booking(String loaiPhong, String anhPhong, String baiDangId,
                           Long giaDien, Long giaNuoc, Boolean giaNuocTheoNguoi) {}
 
+    public record ReportInput(
+            @NotBlank @Size(max = 500) String lyDo,
+            @Size(max = 500) String hinhAnh) {}
+
+    public record AdminActionInput(
+            @NotBlank @Size(max = 500) String lyDo) {}
+
+    public record AdminPost(String id, String maPhongTro, String loaiPhong, String anhPhong,
+                            String khuVuc, long soNguoiCanTim, long soSlotDaDuyet, long chiPhiMoiNguoi,
+                            String ngayVaoO, String moTa, String gioiTinhUuTien, List<String> tieuChi,
+                            String maNguoiDang, String tenNguoiDang, boolean taiKhoanBiKhoa,
+                            String trangThai, String lyDoAn, String anBoi, String anLuc,
+                            long soBaoCao, String taoLuc) {}
+
+    public record AdminPostDetail(AdminPost post, List<Comment> comments, List<Application> applications) {}
+
     public record Page<T>(List<T> items, String nextCursor) {}
 }

@@ -3,6 +3,7 @@ package com.innfinder.backend.controller;
 import com.innfinder.backend.dto.landlord.LandlordReputationSummaryDTO;
 import com.innfinder.backend.dto.request.AdminReputationAdjustRequest;
 import com.innfinder.backend.dto.request.CategoryUpdateRequest;
+import com.innfinder.backend.dto.request.AdminCreateSupportTicketDTO;
 import com.innfinder.backend.dto.request.ComplaintResolveDTO;
 import com.innfinder.backend.dto.request.CreateAdminRequest;
 import com.innfinder.backend.dto.request.RejectLandlordRequestDTO;
@@ -11,11 +12,13 @@ import com.innfinder.backend.dto.request.UpdateDepositFeeRequest;
 import com.innfinder.backend.dto.response.*;
 import com.innfinder.backend.dto.room.AmenityResponse;
 import com.innfinder.backend.dto.room.CategoryResponse;
+import com.innfinder.backend.dto.roommate.RoommateDtos;
 import com.innfinder.backend.security.SecurityUtils;
 import com.innfinder.backend.service.AdminInsightService;
 import com.innfinder.backend.service.AdminService;
 import com.innfinder.backend.service.ComplaintService;
 import com.innfinder.backend.service.ReputationService;
+import com.innfinder.backend.service.RoommateService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -40,15 +43,23 @@ public class AdminController {
     private final AdminInsightService adminInsightService;
     private final ComplaintService complaintService;
     private final ReputationService reputationService;
+    private final RoommateService roommateService;
+
+    @GetMapping("/rooms/counts")
+    @Operation(summary = "Lấy số lượng bài đăng phòng trọ theo từng trạng thái (cached 45s)")
+    public ResponseEntity<ApiResponse<java.util.Map<com.innfinder.backend.entity.enums.TrangThaiPhongTro, Long>>> getRoomStatusCounts() {
+        return ResponseEntity.ok(ApiResponse.ok(adminService.getRoomStatusCounts(), "Lấy thống kê trạng thái phòng trọ thành công"));
+    }
 
     @GetMapping("/rooms/paged")
     @Operation(summary = "Lấy danh sách bài đăng phòng trọ có phân trang")
     public ResponseEntity<ApiResponse<AdminRoomPageResponseDTO>> getAllRoomsPaged(
             @RequestParam(required = false) com.innfinder.backend.entity.enums.TrangThaiPhongTro trangThai,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "15") int size) {
+            @RequestParam(defaultValue = "15") int size,
+            @RequestParam(defaultValue = "true") boolean includeCounts) {
         Pageable pageable = PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100));
-        return ResponseEntity.ok(ApiResponse.ok(adminService.getRoomsPaged(trangThai, pageable), "Lấy danh sách phòng trọ phân trang thành công"));
+        return ResponseEntity.ok(ApiResponse.ok(adminService.getRoomsPaged(trangThai, pageable, includeCounts), "Lấy danh sách phòng trọ phân trang thành công"));
     }
 
     @GetMapping("/rooms/pending")
@@ -70,6 +81,24 @@ public class AdminController {
     public ResponseEntity<ApiResponse<RoomResponseDTO>> rejectRoom(@PathVariable String id, @RequestBody(required = false) RejectRoomRequestDTO request) {
         RoomResponseDTO result = adminService.rejectRoom(id, request);
         return ResponseEntity.ok(ApiResponse.ok(result, "Từ chối duyệt bài đăng phòng trọ thành công"));
+    }
+
+    @PatchMapping("/rooms/{id}/hide")
+    @Operation(summary = "Hậu kiểm: ẩn bài đăng phòng trọ đang hiển thị kèm lý do")
+    public ResponseEntity<ApiResponse<RoomResponseDTO>> hideRoom(
+            @PathVariable String id,
+            @RequestBody(required = false) RejectRoomRequestDTO request) {
+        RoomResponseDTO result = adminService.hideRoom(id, request);
+        return ResponseEntity.ok(ApiResponse.ok(result, "Đã ẩn bài đăng phòng trọ"));
+    }
+
+    @DeleteMapping("/rooms/{id}")
+    @Operation(summary = "Hậu kiểm: xóa bài đăng phòng trọ (hoặc gỡ khỏi tìm kiếm nếu đã có lịch hẹn/đánh giá)")
+    public ResponseEntity<ApiResponse<RoomResponseDTO>> deleteRoom(
+            @PathVariable String id,
+            @RequestParam(required = false) String lyDo) {
+        RoomResponseDTO result = adminService.deleteRoom(id, lyDo);
+        return ResponseEntity.ok(ApiResponse.ok(result, "Đã xóa/gỡ bài đăng phòng trọ thành công"));
     }
 
     @GetMapping("/users")
@@ -144,6 +173,39 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.ok(result, "Lấy danh sách khiếu nại thành công"));
     }
 
+    @GetMapping("/complaints/paged")
+    @Operation(summary = "Admin xem danh sách khiếu nại có phân trang (ưu tiên chờ duyệt & mức độ)")
+    public ResponseEntity<ApiResponse<Page<ComplaintResponseDTO>>> getAllComplaintsPaged(
+            @RequestParam(required = false) com.innfinder.backend.entity.enums.TrangThaiKhieuNai trangThai,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "15") int size) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                complaintService.getAllComplaintsPaged(trangThai, page, size),
+                "Lấy danh sách khiếu nại phân trang thành công"
+        ));
+    }
+
+    @GetMapping("/complaints/{id}")
+    @Operation(summary = "Admin xem chi tiết một khiếu nại kèm lịch hẹn liên quan")
+    public ResponseEntity<ApiResponse<ComplaintResponseDTO>> getComplaintById(@PathVariable String id) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                complaintService.getComplaintById(id),
+                "Lấy chi tiết khiếu nại thành công"
+        ));
+    }
+
+    @PostMapping("/complaints/support-ticket")
+    @Operation(summary = "Admin tạo phiếu hỗ trợ khách hàng (có thể kèm yêu cầu hoàn cọc)")
+    public ResponseEntity<ApiResponse<ComplaintResponseDTO>> createSupportTicket(
+            @Valid @RequestBody AdminCreateSupportTicketDTO request) {
+        ComplaintResponseDTO result = complaintService.createSupportTicketByAdmin(
+                SecurityUtils.getCurrentUsername(),
+                request
+        );
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(result, "Tạo phiếu hỗ trợ khách hàng thành công"));
+    }
+
     @PatchMapping("/complaints/{id}/resolve")
     @Operation(summary = "Admin cập nhật tiến trình hoặc giải quyết khiếu nại")
     public ResponseEntity<ApiResponse<ComplaintResponseDTO>> resolveComplaint(
@@ -185,6 +247,52 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.ok(result, "Lấy danh sách lịch xem phòng thành công"));
     }
 
+    @GetMapping("/appointments/paged")
+    @Operation(summary = "Admin xem danh sách lịch xem phòng có phân trang (mới nhất trước)")
+    public ResponseEntity<ApiResponse<Page<AdminAppointmentResponseDTO>>> getAppointmentsPaged(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) com.innfinder.backend.entity.enums.TrangThaiDatLich trangThai,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                adminService.getAppointmentsPaged(keyword, trangThai, page, size),
+                "Lấy danh sách lịch xem phòng phân trang thành công"
+        ));
+    }
+
+    @GetMapping("/reviews/counts")
+    @Operation(summary = "Lấy số lượng đánh giá theo từng mức sao (cached 45s)")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Long>>> getReviewStarCounts() {
+        return ResponseEntity.ok(ApiResponse.ok(
+                adminService.getReviewStarCounts(),
+                "Lấy thống kê đánh giá theo sao thành công"
+        ));
+    }
+
+    @GetMapping("/reviews/paged")
+    @Operation(summary = "Admin xem danh sách đánh giá phòng có phân trang (lọc theo số sao)")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> getReviewsPaged(
+            @RequestParam(required = false) Integer diem,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "15") int size,
+            @RequestParam(defaultValue = "true") boolean includeCounts) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                adminService.getReviewsPaged(diem, page, size, includeCounts),
+                "Lấy danh sách đánh giá phân trang thành công"
+        ));
+    }
+
+    @GetMapping("/transactions/counts")
+    @Operation(summary = "Lấy số lượng giao dịch Admin theo từng trạng thái (cached 45s)")
+    public ResponseEntity<ApiResponse<java.util.Map<com.innfinder.backend.entity.enums.TrangThaiGD, Long>>> getTransactionStatusCounts(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "ALL") String filterType) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                adminService.getTransactionStatusCounts(keyword, filterType),
+                "Lấy thống kê trạng thái giao dịch thành công"
+        ));
+    }
+
     @GetMapping("/transactions/paged")
     @Operation(summary = "Lấy danh sách giao dịch Admin có phân trang và đếm theo trạng thái")
     public ResponseEntity<ApiResponse<AdminTransactionPageResponseDTO>> getTransactionsPaged(
@@ -192,10 +300,11 @@ public class AdminController {
             @RequestParam(defaultValue = "ALL") String filterType,
             @RequestParam(required = false) com.innfinder.backend.entity.enums.TrangThaiGD trangThai,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "true") boolean includeCounts) {
         Pageable pageable = PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100));
         return ResponseEntity.ok(ApiResponse.ok(
-                adminService.getTransactionsPaged(keyword, filterType, trangThai, pageable),
+                adminService.getTransactionsPaged(keyword, filterType, trangThai, pageable, includeCounts),
                 "Lấy danh sách giao dịch phân trang thành công"
         ));
     }
@@ -238,6 +347,18 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.ok(result, "Lấy danh sách đơn đăng ký chủ trọ thành công"));
     }
 
+    @GetMapping("/landlord-requests/paged")
+    @Operation(summary = "Admin xem đơn đăng ký Chủ trọ có phân trang")
+    public ResponseEntity<ApiResponse<Page<LandlordRequestResponseDTO>>> getLandlordRequestsPaged(
+            @RequestParam(required = false) com.innfinder.backend.entity.enums.TrangThaiYeuCauChuTro trangThai,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "15") int size) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                adminService.getLandlordRequestsPaged(trangThai, page, size),
+                "Lấy danh sách đơn đăng ký chủ trọ phân trang thành công"
+        ));
+    }
+
     @GetMapping("/landlord-requests/{id}")
     @Operation(summary = "Xem chi tiết một đơn đăng ký làm Chủ trọ")
     public ResponseEntity<ApiResponse<LandlordRequestResponseDTO>> getLandlordRequestById(@PathVariable String id) {
@@ -272,12 +393,80 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.ok(result, "Lấy danh sách biểu phí cọc & sàn thành công"));
     }
 
+    // ==========================================
+    // QUẢN LÝ & KIỂM SOÁT BÀI ĐĂNG Ở GHÉP
+    // ==========================================
+
+    @GetMapping("/roommates")
+    @Operation(summary = "Admin lấy danh sách bài đăng ở ghép")
+    public ResponseEntity<ApiResponse<List<RoommateDtos.AdminPost>>> getRoommatePosts(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                roommateService.adminList(status, keyword),
+                "Lấy danh sách bài đăng ở ghép thành công"
+        ));
+    }
+
+    @GetMapping("/roommates/{id}")
+    @Operation(summary = "Admin xem chi tiết bài đăng ở ghép kèm bình luận và đơn đăng ký")
+    public ResponseEntity<ApiResponse<RoommateDtos.AdminPostDetail>> getRoommatePostDetail(@PathVariable String id) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                roommateService.adminDetail(id),
+                "Lấy chi tiết bài đăng ở ghép thành công"
+        ));
+    }
+
+    @PatchMapping("/roommates/{id}/hide")
+    @Operation(summary = "Admin ẩn bài đăng ở ghép vi phạm")
+    public ResponseEntity<ApiResponse<Void>> hideRoommatePost(
+            @PathVariable String id,
+            @Valid @RequestBody RoommateDtos.AdminActionInput input) {
+        roommateService.adminHide(id, input.lyDo());
+        return ResponseEntity.ok(ApiResponse.ok(null, "Đã ẩn bài đăng ở ghép vi phạm"));
+    }
+
+    @PatchMapping("/roommates/{id}/restore")
+    @Operation(summary = "Admin khôi phục bài đăng ở ghép")
+    public ResponseEntity<ApiResponse<Void>> restoreRoommatePost(@PathVariable String id) {
+        roommateService.adminRestore(id);
+        return ResponseEntity.ok(ApiResponse.ok(null, "Đã khôi phục bài đăng ở ghép"));
+    }
+
+    @DeleteMapping("/roommates/{id}")
+    @Operation(summary = "Admin xóa vĩnh viễn bài đăng ở ghép vi phạm")
+    public ResponseEntity<ApiResponse<Void>> deleteRoommatePost(@PathVariable String id) {
+        roommateService.adminDelete(id);
+        return ResponseEntity.ok(ApiResponse.ok(null, "Đã xóa bài đăng ở ghép"));
+    }
+
+    @DeleteMapping("/roommates/{id}/comments/{commentId}")
+    @Operation(summary = "Admin xóa bình luận vi phạm dưới bài đăng ở ghép")
+    public ResponseEntity<ApiResponse<Void>> deleteRoommateComment(
+            @PathVariable String id,
+            @PathVariable String commentId) {
+        roommateService.adminDeleteComment(id, commentId);
+        return ResponseEntity.ok(ApiResponse.ok(null, "Đã xóa bình luận vi phạm"));
+    }
+
     @GetMapping("/room-types/deposit-fees/history")
     @Operation(summary = "Admin xem lịch sử kiểm toán thay đổi biểu phí cọc & hoa hồng sàn")
     public ResponseEntity<ApiResponse<List<DepositFeeHistoryResponseDTO>>> getDepositFeeHistory(
             @RequestParam(required = false) String maLpt) {
         List<DepositFeeHistoryResponseDTO> result = adminService.getDepositFeeHistory(maLpt);
         return ResponseEntity.ok(ApiResponse.ok(result, "Lấy lịch sử thay đổi biểu phí thành công"));
+    }
+
+    @GetMapping("/room-types/deposit-fees/history/paged")
+    @Operation(summary = "Admin xem lịch sử kiểm toán biểu phí có phân trang (mới nhất trước)")
+    public ResponseEntity<ApiResponse<Page<DepositFeeHistoryResponseDTO>>> getDepositFeeHistoryPaged(
+            @RequestParam(required = false) String maLpt,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "15") int size) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                adminService.getDepositFeeHistoryPaged(maLpt, page, size),
+                "Lấy lịch sử thay đổi biểu phí phân trang thành công"
+        ));
     }
 
     @PutMapping("/room-types/{maLpt}/deposit-fee")

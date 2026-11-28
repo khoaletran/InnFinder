@@ -103,7 +103,7 @@ export const SchedulePage: React.FC = () => {
     roomData?.moTa?.slice(0, 50) ||
     `Phòng trọ mã #${roomId}`;
 
-  const displayAddress = roomData?.diaChi || 'Đang tải địa chỉ phòng trọ...';
+  const displayAddress = roomData?.diaChi || 'Đang tải địa chỉ phòng trọ…';
 
   const displayPrice = roomData?.giaThue
     ? formatVNDShort(roomData.giaThue)
@@ -203,7 +203,7 @@ export const SchedulePage: React.FC = () => {
       const coc = response?.coc ?? depositAmount;
 
       if (coc > 0 && createdAppointmentId) {
-        toast.info('Đã tạo phiếu hẹn! Đang chuyển sang bước nộp cọc giữ chân để hoàn tất...');
+        toast.info('Đã tạo phiếu hẹn! Đang chuyển sang bước nộp cọc giữ chân để hoàn tất…');
         navigate(`/appointments/deposit/${createdAppointmentId}`, {
           state: {
             roomId,
@@ -329,7 +329,7 @@ export const SchedulePage: React.FC = () => {
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                <label className="block text-xs font-semibold text-slate-700">
                   Ngày xem phòng <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -375,7 +375,7 @@ export const SchedulePage: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                <label className="block text-xs font-semibold text-slate-700">
                   Giờ hẹn chính xác (24h) <span className="text-rose-500">*</span>
                 </label>
                 <div
@@ -447,7 +447,7 @@ export const SchedulePage: React.FC = () => {
           </div>
 
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+            <label className="block text-xs font-semibold text-slate-700">
               Số điện thoại liên hệ <span className="text-rose-500">*</span>
             </label>
             <div className="relative">
@@ -467,12 +467,12 @@ export const SchedulePage: React.FC = () => {
           </div>
 
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+            <label className="block text-xs font-semibold text-slate-700">
               Ghi chú cho chủ trọ (Tùy chọn)
             </label>
             <textarea
               rows={3}
-              placeholder="Ví dụ: Tôi muốn xem kỹ khu bếp, chỗ để xe máy và hỏi về nội quy giờ giấc..."
+              placeholder="Ví dụ: Tôi muốn xem kỹ khu bếp, chỗ để xe máy và hỏi về nội quy giờ giấc…"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               maxLength={255}
@@ -518,10 +518,10 @@ export const SchedulePage: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting || Boolean(existingRoomAppointment)}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm transition-all shadow-sm shadow-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm transition-[background-color,border-color,color,box-shadow,transform] shadow-sm shadow-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {isSubmitting ? (
-                <span>Đang gửi yêu cầu...</span>
+                <span>Đang gửi yêu cầu…</span>
               ) : (
                 <>
                   <CheckCircle2 className="w-4 h-4" />

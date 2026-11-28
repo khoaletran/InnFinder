@@ -82,7 +82,7 @@ const DeclineReasonModalContent: React.FC<Omit<DeclineReasonModalProps, 'isOpen'
                   key={r}
                   type="button"
                   onClick={() => handleSelectQuick(r)}
-                  className={`text-xs px-3 py-1.5 rounded-full border transition-all cursor-pointer flex items-center gap-1.5 ${
+                  className={`text-xs px-3 py-1.5 rounded-full border transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer flex items-center gap-1.5 ${
                     isSelected
                       ? 'border-rose-500 bg-rose-50 text-rose-700 font-medium'
                       : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -107,7 +107,7 @@ const DeclineReasonModalContent: React.FC<Omit<DeclineReasonModalProps, 'isOpen'
               setCustomReason(e.target.value);
               if (selectedQuickReason) setSelectedQuickReason('');
             }}
-            placeholder="Ghi chú thêm lý do..."
+            placeholder="Ghi chú thêm lý do…"
             className="w-full text-xs px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0088ff] focus:border-transparent resize-none bg-slate-50/50"
           />
         </div>
@@ -127,7 +127,7 @@ const DeclineReasonModalContent: React.FC<Omit<DeclineReasonModalProps, 'isOpen'
             disabled={isLoading}
             className="flex-1 py-2.5 px-4 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors cursor-pointer shadow-xs disabled:opacity-50"
           >
-            {isLoading ? 'Đang xử lý...' : confirmButtonText}
+            {isLoading ? 'Đang xử lý…' : confirmButtonText}
           </button>
         </div>
       </div>

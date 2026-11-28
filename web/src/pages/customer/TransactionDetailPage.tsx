@@ -2,7 +2,6 @@
 import { Card } from '@heroui/react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft,
   Check,
   CheckCircle2,
   HelpCircle,
@@ -13,11 +12,10 @@ import {
   XCircle,
   AlertTriangle,
 } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LinkBankAccountModal } from '@/components/common/LinkBankAccountModal';
-import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { PageContainer } from '@/components/common/PageContainer';
 import { transactionService } from '@/services/transaction.service';
 import {
@@ -26,6 +24,7 @@ import {
   formatVND,
   getTransactionStatusBadge,
   resolveRoomInfo,
+  sanitizeTransactionNote,
 } from '@/utils/formatters';
 
 function extractBankFromContent(content?: string): string | null {
@@ -48,7 +47,6 @@ function extractRejectReason(content?: string): string | null {
 
 export const TransactionDetailPage: React.FC = () => {
   const { transactionId } = useParams<{ transactionId: string }>();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [showSupportModal, setShowSupportModal] = useState(false);
@@ -78,7 +76,25 @@ export const TransactionDetailPage: React.FC = () => {
   });
 
   if (isLoading && !tx) {
-    return <LoadingSpinner fullHeight label="Đang tải biên nhận giao dịch..." />;
+    return (
+      <PageContainer width="narrow" className="py-8">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-5 animate-pulse">
+          <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div className="space-y-2">
+              <div className="h-4 w-40 rounded bg-slate-200" />
+              <div className="h-3 w-28 rounded bg-slate-100" />
+            </div>
+            <div className="h-6 w-24 rounded-full bg-slate-200" />
+          </div>
+          <div className="h-10 w-44 rounded-lg bg-slate-200" />
+          <div className="space-y-3 pt-2">
+            <div className="h-4 w-full rounded bg-slate-100" />
+            <div className="h-4 w-5/6 rounded bg-slate-100" />
+            <div className="h-4 w-2/3 rounded bg-slate-100" />
+          </div>
+        </div>
+      </PageContainer>
+    );
   }
 
   if (!tx) {
@@ -111,14 +127,6 @@ export const TransactionDetailPage: React.FC = () => {
     <PageContainer width="wide" className="space-y-6 animate-in fade-in duration-200">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <button
-            type="button"
-            onClick={() => navigate('/transactions')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 mb-2 transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Quay lại sổ cái giao dịch</span>
-          </button>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
             Chi tiết biên nhận giao dịch
           </h1>
@@ -163,17 +171,17 @@ export const TransactionDetailPage: React.FC = () => {
       )}
 
       {tx.loaiGiaoDich === 'HOAN_COC' && tx.trangThai === 'CHO_THANH_TOAN' && bankInfo && (
-        <div className="p-4 bg-sky-50/90 border border-sky-200 rounded-2xl flex items-start sm:items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-sky-100 text-sky-600 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+        <div className="p-4 bg-warning-bg border border-warning-border rounded-2xl flex items-start sm:items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-amber-100 text-warning-text flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
             <Clock className="w-5 h-5 animate-pulse" />
           </div>
           <div className="text-xs">
-            <h4 className="font-bold text-sky-900 text-sm">
+            <h4 className="font-bold text-warning-text text-sm">
               Đang chờ hoàn cọc về tài khoản ngân hàng (Pending)
             </h4>
-            <p className="text-sky-700 mt-0.5 leading-relaxed text-[11px]">
+            <p className="text-amber-800 mt-0.5 leading-relaxed text-[11px]">
               Hệ thống đã tiếp nhận yêu cầu hoàn tiền cọc của bạn. Ban quản trị InnFinder sẽ đối soát và thực hiện chuyển tiền về tài khoản{' '}
-              {bankInfo ? <strong className="font-semibold text-sky-950">{bankInfo}</strong> : 'của bạn'}{' '}
+              {bankInfo ? <strong className="font-semibold text-amber-950">{bankInfo}</strong> : 'của bạn'}{' '}
               trong vòng <strong>24h làm việc</strong> (không tính cuối tuần).
             </p>
           </div>
@@ -181,18 +189,18 @@ export const TransactionDetailPage: React.FC = () => {
       )}
 
       {tx.loaiGiaoDich === 'HOAN_COC' && tx.trangThai === 'THANH_CONG' && (
-        <div className="p-4 bg-emerald-50/90 border border-emerald-200 rounded-2xl flex items-start sm:items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+        <div className="p-4 bg-success-bg border border-success-border rounded-2xl flex items-start sm:items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-green-100 text-success-text flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
             <CheckCircle2 className="w-5 h-5" />
           </div>
           <div className="text-xs">
-            <h4 className="font-bold text-emerald-900 text-sm">
+            <h4 className="font-bold text-success-text text-sm">
               Đã hoàn tất chuyển tiền hoàn cọc thành công!
             </h4>
-            <p className="text-emerald-700 mt-0.5 leading-relaxed text-[11px]">
+            <p className="text-green-800 mt-0.5 leading-relaxed text-[11px]">
               Khoản tiền <strong>{formatVND(tx.soTien)}</strong> đã được chuyển khoản tới tài khoản của bạn.
               {refCode && (
-                <span className="block mt-1 font-mono text-emerald-800">
+                <span className="block mt-1 font-mono text-success-text">
                   Mã tham chiếu ngân hàng: <strong>{refCode}</strong>
                 </span>
               )}
@@ -203,13 +211,13 @@ export const TransactionDetailPage: React.FC = () => {
 
       {/* ĐỀ XUẤT 4: Trường hợp từ chối / sai thông tin STK */}
       {tx.loaiGiaoDich === 'HOAN_COC' && tx.trangThai === 'THAT_BAI' && (
-        <div className="p-4 bg-rose-50/90 border border-rose-200 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="p-4 bg-danger-bg border border-danger-border rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+            <div className="w-9 h-9 rounded-full bg-red-100 text-danger-text flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div className="text-xs">
-              <h4 className="font-bold text-rose-900 text-sm">
+              <h4 className="font-bold text-danger-text text-sm">
                 Yêu cầu hoàn cọc chưa thành công
               </h4>
               <p className="text-rose-700 mt-0.5 text-[11px] leading-relaxed">
@@ -270,7 +278,7 @@ export const TransactionDetailPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pb-5 border-b border-slate-100 text-xs">
               <div>
-                <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <span className="block text-xs font-semibold text-text-muted">
                   Mã giao dịch
                 </span>
                 <span className="font-mono font-bold text-slate-800 text-sm mt-1 block">
@@ -278,7 +286,7 @@ export const TransactionDetailPage: React.FC = () => {
                 </span>
               </div>
               <div>
-                <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <span className="block text-xs font-semibold text-text-muted">
                   Thời gian
                 </span>
                 <span className="font-semibold text-slate-700 mt-1 block">
@@ -286,7 +294,7 @@ export const TransactionDetailPage: React.FC = () => {
                 </span>
               </div>
               <div>
-                <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <span className="block text-xs font-semibold text-text-muted">
                   Kênh xử lý
                 </span>
                 <span className="font-semibold text-slate-700 mt-1 block">{typeInfo.method}</span>
@@ -301,13 +309,13 @@ export const TransactionDetailPage: React.FC = () => {
                 <h4 className="text-sm font-bold text-slate-900 truncate">
                   {roomInfo ? roomInfo.title : typeInfo.label}
                 </h4>
-                <p className="text-xs text-slate-600 mt-0.5">{tx.noiDung}</p>
+                <p className="text-xs text-slate-600 mt-0.5">{sanitizeTransactionNote(tx.noiDung)}</p>
                 {roomInfo && (
                   <Link
                     to={`/room/${roomInfo.code}`}
                     className="text-[11px] text-teal-600 font-semibold hover:underline mt-1 inline-block"
                   >
-                    Xem thông tin phòng #{roomInfo.code}
+                    Xem thông tin phòng
                   </Link>
                 )}
               </div>
@@ -382,7 +390,7 @@ export const TransactionDetailPage: React.FC = () => {
                         ? 'bg-emerald-500 text-white'
                         : tx.trangThai === 'THAT_BAI'
                           ? 'bg-rose-500 text-white'
-                          : 'bg-sky-500 text-white animate-pulse'
+                          : 'bg-amber-500 text-white animate-pulse'
                     }`}
                   >
                     {tx.trangThai === 'THANH_CONG' ? (

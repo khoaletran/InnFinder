@@ -38,4 +38,16 @@ public class ComplaintController {
         List<ComplaintResponseDTO> result = complaintService.getMyComplaints(type);
         return ResponseEntity.ok(ApiResponse.ok(result, "Lấy danh sách khiếu nại thành công"));
     }
+
+    @GetMapping("/my-complaints/paged")
+    @Operation(summary = "Xem danh sách khiếu nại có phân trang (mới nhất trước)")
+    public ResponseEntity<ApiResponse<org.springframework.data.domain.Slice<ComplaintResponseDTO>>> getMyComplaintsPaged(
+            @RequestParam(value = "type", defaultValue = "RECEIVED") String type,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                complaintService.getMyComplaintsPaged(type, page, size),
+                "Lấy danh sách khiếu nại thành công"
+        ));
+    }
 }

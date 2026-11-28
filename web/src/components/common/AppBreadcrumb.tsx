@@ -1,5 +1,6 @@
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 export interface BreadcrumbItem {
   label: string;
@@ -130,35 +131,64 @@ export const AppBreadcrumb: React.FC<AppBreadcrumbProps> = ({
   className = '',
 }) => {
   const location = useLocation();
+  const navigate = useNavigate();
 
   const resolvedItems = items ?? resolveRouteBreadcrumb(location.pathname);
   if (!resolvedItems || resolvedItems.length === 0) return null;
 
+  const fallbackParent =
+    [...resolvedItems]
+      .slice(0, -1)
+      .reverse()
+      .find((item) => Boolean(item.to))?.to ?? '/';
+
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate(fallbackParent);
+    }
+  };
+
   return (
     <div
-      className={`bg-white/95 backdrop-blur-md border-b border-slate-200/80 shrink-0 sticky top-16 z-[35] ${className}`.trim()}
+      className={`bg-surface border-b border-border shrink-0 ${className}`.trim()}
     >
       <div
         className={`${
           fullWidth ? 'w-full px-4 sm:px-6' : 'max-w-[1200px] w-full mx-auto px-4 sm:px-6'
-        } h-9 flex items-center text-xs font-medium text-slate-500 min-w-0`}
+        } h-9 flex items-center gap-3 text-xs font-medium text-text-muted min-w-0`}
       >
+        {resolvedItems.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={handleBack}
+              className="inline-flex items-center gap-1 px-2 py-1 -ml-2 rounded-md text-text-secondary hover:text-accent hover:bg-surface-muted font-semibold transition-colors shrink-0 cursor-pointer"
+              title="Quay lại trang trước"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Quay lại</span>
+            </button>
+            <span className="h-3.5 w-px bg-border shrink-0" aria-hidden="true" />
+          </>
+        )}
 
         <nav aria-label="Đường dẫn trang" className="flex items-center gap-2 min-w-0 overflow-hidden">
           {resolvedItems.map((item, idx) => {
             const isLast = idx === resolvedItems.length - 1;
             return (
               <React.Fragment key={`${item.label}-${idx}`}>
-                {idx > 0 && <span className="text-slate-400 shrink-0">/</span>}
+                {idx > 0 && <span className="text-text-subtle shrink-0">/</span>}
                 {item.to && !isLast ? (
                   <Link
                     to={item.to}
-                    className="hover:text-teal-700 transition-colors shrink-0 whitespace-nowrap"
+                    className="hover:text-accent transition-colors shrink-0 whitespace-nowrap"
                   >
                     {item.label}
                   </Link>
                 ) : (
-                  <span className="text-slate-900 font-semibold truncate">{item.label}</span>
+                  <span className="text-text font-semibold truncate">{item.label}</span>
                 )}
               </React.Fragment>
             );

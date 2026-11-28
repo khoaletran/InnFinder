@@ -77,12 +77,18 @@ const renderSeverityBadge = (severity?: MucDoViPham) => {
   }
 };
 
-export const ReviewsComplaintsPage: React.FC = () => {
+interface ReviewsComplaintsPageProps {
+  initialTab?: 'reviews' | 'complaints';
+}
+
+export const ReviewsComplaintsPage: React.FC<ReviewsComplaintsPageProps> = ({
+  initialTab = 'reviews',
+}) => {
   const [search, setSearch] = useState('');
   const [rating, setRating] = useState('');
   const [complaintStatus, setComplaintStatus] = useState('');
   const [page, setPage] = useState(1);
-  const [activeTab, setActiveTab] = useState<'reviews' | 'complaints'>('reviews');
+  const [activeTab, setActiveTab] = useState<'reviews' | 'complaints'>(initialTab);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
 
   const { data: reviews = [], isLoading: reviewsLoading, error: reviewsError, refetch: refetchReviews } = useQuery({
@@ -228,7 +234,7 @@ export const ReviewsComplaintsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => { setActiveTab('reviews'); setPage(1); }}
-              className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'reviews'
                   ? 'bg-white text-teal-800 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -240,7 +246,7 @@ export const ReviewsComplaintsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => { setActiveTab('complaints'); setPage(1); }}
-              className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'complaints'
                   ? 'bg-white text-teal-800 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -257,10 +263,10 @@ export const ReviewsComplaintsPage: React.FC = () => {
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               aria-label="Tìm kiếm đánh giá, phòng hoặc khiếu nại"
-              placeholder="Tìm phòng, người gửi, nội dung..."
+              placeholder="Tìm phòng, người gửi, nội dung…"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-              className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface-subtle border border-border text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-accent"
+              className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface-subtle border border-border text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-white focus:border-accent"
             />
           </div>
 
@@ -269,7 +275,7 @@ export const ReviewsComplaintsPage: React.FC = () => {
               aria-label="Lọc số sao"
               value={rating}
               onChange={(e) => { setRating(e.target.value); setPage(1); }}
-              className="rounded-lg border border-border bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-accent cursor-pointer"
+              className="rounded-lg border border-border bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent cursor-pointer"
             >
               <option value="">Tất cả số sao</option>
               {[5, 4, 3, 2, 1].map((value) => (
@@ -281,7 +287,7 @@ export const ReviewsComplaintsPage: React.FC = () => {
               aria-label="Lọc trạng thái khiếu nại"
               value={complaintStatus}
               onChange={(e) => { setComplaintStatus(e.target.value); setPage(1); }}
-              className="rounded-lg border border-border bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-accent cursor-pointer"
+              className="rounded-lg border border-border bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent cursor-pointer"
             >
               <option value="">Tất cả trạng thái</option>
               <option value="CHO_DUYET">Chờ duyệt</option>
@@ -316,7 +322,7 @@ export const ReviewsComplaintsPage: React.FC = () => {
             <Card className="bg-white p-12 rounded-2xl border border-slate-200/80 text-center">
               <Card.Content className="p-0 flex flex-col items-center justify-center text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin text-teal-600 mb-2" />
-                <span className="text-xs">Đang tải đánh giá từ khách thuê...</span>
+                <span className="text-xs">Đang tải đánh giá từ khách thuê…</span>
               </Card.Content>
             </Card>
           ) : roomReviewGroups.length === 0 ? (
@@ -336,7 +342,7 @@ export const ReviewsComplaintsPage: React.FC = () => {
                     onClick={() => setSelectedRoomId(roomKey)}
                     className="text-left w-full group cursor-pointer"
                   >
-                    <Card className="h-full bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs group-hover:border-teal-600/50 group-hover:shadow-md transition-all space-y-3">
+                    <Card className="h-full bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs group-hover:border-teal-600/50 group-hover:shadow-md transition-[background-color,border-color,color,box-shadow,transform] space-y-3">
                       <div className="flex items-start gap-3.5">
                         <div className="w-16 h-16 rounded-xl bg-slate-100 overflow-hidden shrink-0 ring-1 ring-slate-200/70">
                           {group.hinhAnh ? (
@@ -504,8 +510,8 @@ export const ReviewsComplaintsPage: React.FC = () => {
           {complaintsLoading ? (
             <Card className="bg-white p-12 rounded-2xl border border-slate-200/80 text-center">
               <Card.Content className="p-0 flex flex-col items-center justify-center text-slate-400">
-                <Loader2 className="w-6 h-6 animate-spin text-cyan-600 mb-2" />
-                <span className="text-xs">Đang tải danh sách khiếu nại...</span>
+                <Loader2 className="w-6 h-6 animate-spin text-teal-600 mb-2" />
+                <span className="text-xs">Đang tải danh sách khiếu nại…</span>
               </Card.Content>
             </Card>
           ) : filteredComplaints.length === 0 ? (

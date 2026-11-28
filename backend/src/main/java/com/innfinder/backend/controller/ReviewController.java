@@ -39,11 +39,34 @@ public class ReviewController {
         return ResponseEntity.ok(ApiResponse.ok(result, "Lấy danh sách đánh giá phòng trọ thành công"));
     }
 
+    @GetMapping("/api/rooms/{roomId}/reviews/paged")
+    @Operation(summary = "Lấy danh sách đánh giá của một phòng trọ có phân trang (mới nhất trước)")
+    public ResponseEntity<ApiResponse<org.springframework.data.domain.Page<ReviewResponseDTO>>> getReviewsByRoomPaged(
+            @PathVariable String roomId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                reviewService.getReviewsByRoomPaged(roomId, page, size),
+                "Lấy danh sách đánh giá phòng trọ thành công"
+        ));
+    }
+
     @GetMapping("/api/landlord/reviews")
     @Operation(summary = "Lấy tất cả đánh giá của khách thuê dành cho các phòng của chủ trọ đang đăng nhập")
     public ResponseEntity<ApiResponse<List<ReviewResponseDTO>>> getReviewsForLandlord() {
         List<ReviewResponseDTO> result = reviewService.getReviewsForCurrentLandlord();
         return ResponseEntity.ok(ApiResponse.ok(result, "Lấy danh sách đánh giá của chủ trọ thành công"));
+    }
+
+    @GetMapping("/api/landlord/reviews/paged")
+    @Operation(summary = "Chủ trọ xem danh sách đánh giá có phân trang (mới nhất trước)")
+    public ResponseEntity<ApiResponse<org.springframework.data.domain.Page<ReviewResponseDTO>>> getReviewsForLandlordPaged(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                reviewService.getReviewsForCurrentLandlordPaged(page, size),
+                "Lấy danh sách đánh giá của chủ trọ thành công"
+        ));
     }
 
     @DeleteMapping("/api/admin/reviews/{id}")

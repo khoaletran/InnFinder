@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, Spinner } from '@heroui/react';
@@ -114,15 +114,34 @@ export const UsersPage: React.FC = () => {
     placeholderData: keepPreviousData,
   });
 
+  const [landlordPage, setLandlordPage] = useState(0);
+
   const {
-    data: landlordRequests = [],
+    data: landlordRequestsPage,
     isLoading: isLoadingRequests,
     isError: isErrorRequests,
     error: errorRequests,
     refetch: refetchRequests,
   } = useQuery({
-    queryKey: ['admin', 'landlord-requests'],
-    queryFn: () => adminService.getLandlordRequests(),
+    queryKey: ['admin', 'landlord-requests-paged', landlordStatusTab, landlordPage],
+    queryFn: () =>
+      adminService.getLandlordRequestsPaged({
+        trangThai: landlordStatusTab,
+        page: landlordPage,
+        size: 15,
+      }),
+    placeholderData: keepPreviousData,
+  });
+
+  const { data: pendingLandlordSummary } = useQuery({
+    queryKey: ['admin', 'landlord-requests-pending-count'],
+    queryFn: () =>
+      adminService.getLandlordRequestsPaged({
+        trangThai: 'CHO_DUYET',
+        page: 0,
+        size: 1,
+      }),
+    staleTime: 30_000,
   });
 
   const toggleLockMutation = useMutation({
@@ -208,10 +227,29 @@ export const UsersPage: React.FC = () => {
     },
   });
 
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed.length > 0 && trimmed.length < 3) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (trimmed !== submittedKeyword) {
+        setPage(0);
+        setSubmittedKeyword(trimmed);
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [searchInput, submittedKeyword]);
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmed = searchInput.trim();
+    if (trimmed.length > 0 && trimmed.length < 3) {
+      toast.info('Vui lòng nhập ít nhất 3 ký tự để tìm kiếm');
+      return;
+    }
     setPage(0);
-    setSubmittedKeyword(searchInput.trim());
+    setSubmittedKeyword(trimmed);
   };
 
   const handleClearSearch = () => {
@@ -254,12 +292,16 @@ export const UsersPage: React.FC = () => {
   const users = usersPage?.content ?? [];
   const totalElements = usersPage?.totalElements ?? 0;
   const totalPages = Math.max(usersPage?.totalPages ?? 1, 1);
-  const pendingLandlordCount = landlordRequests.filter((r) => r.trangThai === 'CHO_DUYET').length;
-  const approvedLandlordCount = landlordRequests.filter((r) => r.trangThai === 'DA_DUYET').length;
-  const rejectedLandlordCount = landlordRequests.filter((r) => r.trangThai === 'TU_CHOI').length;
-  const filteredLandlordRequests = landlordRequests.filter(
-    (r) => r.trangThai === landlordStatusTab,
-  );
+  const filteredLandlordRequests = landlordRequestsPage?.content ?? [];
+  const landlordTotalPages = Math.max(1, landlordRequestsPage?.totalPages ?? 1);
+  const pendingLandlordCount =
+    landlordStatusTab === 'CHO_DUYET'
+      ? (landlordRequestsPage?.totalElements ?? 0)
+      : (pendingLandlordSummary?.totalElements ?? 0);
+  const approvedLandlordCount =
+    landlordStatusTab === 'DA_DUYET' ? (landlordRequestsPage?.totalElements ?? 0) : undefined;
+  const rejectedLandlordCount =
+    landlordStatusTab === 'TU_CHOI' ? (landlordRequestsPage?.totalElements ?? 0) : undefined;
 
   return (
     <div className="mx-auto max-w-[1280px] space-y-6">
@@ -324,11 +366,14 @@ export const UsersPage: React.FC = () => {
                   <Search className="w-4 h-4 text-text-subtle absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
-                    placeholder="Nhập mã ND, tên đăng nhập, họ tên, email, SĐT, CCCD..."
+                    placeholder="Nhập mã ND, tên đăng nhập, họ tên, email, SĐT, CCCD (tối thiểu 3 ký tự)…"
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface-subtle border border-border text-xs text-text placeholder:text-text-subtle focus:outline-none focus:bg-surface focus:border-accent"
+                    className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface-subtle border border-border text-xs text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-surface focus:border-accent"
                   />
+                  {searchInput.trim().length > 0 && searchInput.trim().length < 3 && (
+                    <p className="mt-1 text-[11px] text-amber-600">Nhập ít nhất 3 ký tự để tìm kiếm</p>
+                  )}
                 </div>
                 <button
                   type="submit"
@@ -554,7 +599,10 @@ export const UsersPage: React.FC = () => {
           <StatusTabBar
             ariaLabel="Lọc hồ sơ Chủ trọ theo trạng thái"
             activeKey={landlordStatusTab}
-            onChange={setLandlordStatusTab}
+            onChange={(next) => {
+              setLandlordPage(0);
+              setLandlordStatusTab(next);
+            }}
             tabs={[
               {
                 key: 'CHO_DUYET',
@@ -688,6 +736,30 @@ export const UsersPage: React.FC = () => {
                 </p>
               </Card.Content>
             </Card>
+          )}
+
+          {landlordTotalPages > 1 && (
+            <div className="p-4 rounded-xl border border-border bg-surface flex items-center justify-between text-xs">
+              <button
+                type="button"
+                disabled={landlordPage === 0}
+                onClick={() => setLandlordPage((p) => Math.max(p - 1, 0))}
+                className="px-3 py-1.5 rounded-lg border border-border bg-surface text-text-secondary hover:bg-surface-subtle disabled:opacity-40 cursor-pointer transition-colors"
+              >
+                Trang trước
+              </button>
+              <span className="text-text-muted font-medium tabular-nums">
+                Trang {landlordPage + 1} / {landlordTotalPages}
+              </span>
+              <button
+                type="button"
+                disabled={landlordPage >= landlordTotalPages - 1}
+                onClick={() => setLandlordPage((p) => p + 1)}
+                className="px-3 py-1.5 rounded-lg border border-border bg-surface text-text-secondary hover:bg-surface-subtle disabled:opacity-40 cursor-pointer transition-colors"
+              >
+                Trang sau
+              </button>
+            </div>
           )}
         </div>
       )}
@@ -1041,7 +1113,7 @@ export const UsersPage: React.FC = () => {
                 type="text"
                 placeholder="VD: admin_vanhanh"
                 {...registerCreateAdmin('tenDangNhap')}
-                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-text placeholder:text-text-subtle focus:outline-none focus:border-accent"
+                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
               />
               {createAdminErrors.tenDangNhap && (
                 <p className="text-[11px] text-danger-text mt-1">
@@ -1056,7 +1128,7 @@ export const UsersPage: React.FC = () => {
                 type="text"
                 placeholder="VD: Nguyễn Văn Quản Trị"
                 {...registerCreateAdmin('hoVaTen')}
-                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-text placeholder:text-text-subtle focus:outline-none focus:border-accent"
+                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
               />
               {createAdminErrors.hoVaTen && (
                 <p className="text-[11px] text-danger-text mt-1">
@@ -1071,7 +1143,7 @@ export const UsersPage: React.FC = () => {
                 type="email"
                 placeholder="admin@innfinder.vn"
                 {...registerCreateAdmin('email')}
-                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-text placeholder:text-text-subtle focus:outline-none focus:border-accent"
+                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
               />
               {createAdminErrors.email && (
                 <p className="text-[11px] text-danger-text mt-1">{createAdminErrors.email.message}</p>
@@ -1084,7 +1156,7 @@ export const UsersPage: React.FC = () => {
                 type="tel"
                 placeholder="0912345678"
                 {...registerCreateAdmin('sdt')}
-                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-text placeholder:text-text-subtle focus:outline-none focus:border-accent"
+                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
               />
               {createAdminErrors.sdt && (
                 <p className="text-[11px] text-danger-text mt-1">{createAdminErrors.sdt.message}</p>
@@ -1100,7 +1172,7 @@ export const UsersPage: React.FC = () => {
                   type={showNewAdminPwd ? 'text' : 'password'}
                   placeholder="Tối thiểu 8 ký tự"
                   {...registerCreateAdmin('matKhau')}
-                  className="w-full pl-3 pr-9 py-2 rounded-lg border border-border bg-surface text-text placeholder:text-text-subtle focus:outline-none focus:border-accent"
+                  className="w-full pl-3 pr-9 py-2 rounded-lg border border-border bg-surface text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
                 />
                 <button
                   type="button"
@@ -1127,7 +1199,7 @@ export const UsersPage: React.FC = () => {
                   type={showConfirmAdminPwd ? 'text' : 'password'}
                   placeholder="Nhập lại mật khẩu mới"
                   {...registerCreateAdmin('xacNhanMatKhau')}
-                  className="w-full pl-3 pr-9 py-2 rounded-lg border border-border bg-surface text-text placeholder:text-text-subtle focus:outline-none focus:border-accent"
+                  className="w-full pl-3 pr-9 py-2 rounded-lg border border-border bg-surface text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
                 />
                 <button
                   type="button"
@@ -1164,7 +1236,7 @@ export const UsersPage: React.FC = () => {
                 type={showCurrentAdminPwd ? 'text' : 'password'}
                 placeholder="Mật khẩu Admin hiện tại của bạn"
                 {...registerCreateAdmin('matKhauAdminHienTai')}
-                className="w-full pl-3 pr-9 py-2 rounded-lg border border-border bg-surface text-text placeholder:text-text-subtle focus:outline-none focus:border-accent"
+                className="w-full pl-3 pr-9 py-2 rounded-lg border border-border bg-surface text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
               />
               <button
                 type="button"
@@ -1240,10 +1312,10 @@ export const UsersPage: React.FC = () => {
           </label>
           <textarea
             rows={3}
-            placeholder="VD: Ảnh CCCD bị mờ, thông tin chủ tài khoản ngân hàng không trùng khớp..."
+            placeholder="VD: Ảnh CCCD bị mờ, thông tin chủ tài khoản ngân hàng không trùng khớp…"
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
-            className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text placeholder:text-text-subtle focus:outline-none focus:border-danger-text"
+            className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-danger-text"
           />
         </div>
       </Modal>

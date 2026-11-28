@@ -117,7 +117,7 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
     <div className="space-y-2">
       {/* HEADER: Tiêu đề + Nút "Chọn giờ cụ thể?" */}
       <div className="flex items-center justify-between">
-        <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+        <label className="block text-xs font-semibold text-slate-700">
           Khung giờ xem phổ biến (24h)
         </label>
         <button
@@ -152,7 +152,7 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
                     ? "Cách hiện tại dưới 3 tiếng"
                     : undefined
               }
-              className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition-all border text-center flex flex-col items-center justify-center gap-0.5 cursor-pointer disabled:cursor-not-allowed ${
+              className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition-[background-color,border-color,color,box-shadow,transform] border text-center flex flex-col items-center justify-center gap-0.5 cursor-pointer disabled:cursor-not-allowed ${
                 status.disabled
                   ? "bg-slate-100 border-slate-200 text-slate-400 opacity-60"
                   : isSelected
@@ -223,7 +223,7 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
                   <div className="text-3xl font-extrabold text-teal-800 font-mono tracking-wider">
                     {tempHour}:{tempMinute}
                   </div>
-                  <div className="text-[11px] font-semibold text-teal-700 uppercase tracking-wider mt-0.5">
+                  <div className="text-[11px] font-semibold text-teal-700 mt-0.5">
                     Hệ 24 giờ · Không dùng AM/PM
                   </div>
                 </div>
@@ -231,7 +231,7 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
 
               {/* Lưới chọn Giờ (07 -> 21) */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <label className="block text-xs font-bold text-slate-700">
                   1. Chọn giờ (24h)
                 </label>
                 <div className="grid grid-cols-5 gap-1.5">
@@ -245,7 +245,7 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
                         key={hour}
                         disabled={disabled}
                         onClick={() => setTempHour(hour)}
-                        className={`py-2 px-1 rounded-xl text-xs font-bold font-mono transition-all border text-center cursor-pointer disabled:cursor-not-allowed ${
+                        className={`py-2 px-1 rounded-xl text-xs font-bold font-mono transition-[background-color,border-color,color,box-shadow,transform] border text-center cursor-pointer disabled:cursor-not-allowed ${
                           disabled
                             ? "bg-slate-50 border-slate-200 text-slate-300 opacity-50"
                             : isSelected
@@ -262,7 +262,7 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
 
               {/* Lưới chọn Phút (00, 15, 30, 45) */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <label className="block text-xs font-bold text-slate-700">
                   2. Chọn phút
                 </label>
                 <div className="grid grid-cols-4 gap-2">
@@ -276,7 +276,7 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
                         key={minute}
                         disabled={disabled}
                         onClick={() => setTempMinute(minute)}
-                        className={`py-2 px-2 rounded-xl text-xs font-bold font-mono transition-all border text-center cursor-pointer disabled:cursor-not-allowed ${
+                        className={`py-2 px-2 rounded-xl text-xs font-bold font-mono transition-[background-color,border-color,color,box-shadow,transform] border text-center cursor-pointer disabled:cursor-not-allowed ${
                           disabled
                             ? "bg-slate-50 border-slate-200 text-slate-300 opacity-50"
                             : isSelected
@@ -317,7 +317,7 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
                 type="button"
                 disabled={isCurrentModalTimeDisabled}
                 onClick={handleConfirmCustomTime}
-                className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5"
+                className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-[background-color,border-color,color,box-shadow,transform] shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>Xác nhận ({tempHour}:{tempMinute})</span>

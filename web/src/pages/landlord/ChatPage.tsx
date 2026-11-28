@@ -219,8 +219,8 @@ export const LandlordChatPage: React.FC = () => {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm khách thuê, phòng trọ..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg bg-surface-subtle border border-border text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-accent"
+              placeholder="Tìm khách thuê, phòng trọ…"
+              className="w-full pl-9 pr-3 py-2 rounded-lg bg-surface-subtle border border-border text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-white focus:border-accent"
             />
           </div>
         </div>
@@ -232,7 +232,7 @@ export const LandlordChatPage: React.FC = () => {
           {conversationsQuery.isLoading ? (
             <div className="py-12 flex flex-col items-center justify-center text-slate-400 gap-2">
               <Loader2 className="w-5 h-5 animate-spin text-teal-600" />
-              <span className="text-xs">Đang tải cuộc trò chuyện...</span>
+              <span className="text-xs">Đang tải cuộc trò chuyện…</span>
             </div>
           ) : filteredConversations.length === 0 ? (
             <div className="py-12 px-5 text-center space-y-1.5">
@@ -293,7 +293,7 @@ export const LandlordChatPage: React.FC = () => {
           {conversationsQuery.isFetchingNextPage && (
             <div className="py-3 flex items-center justify-center gap-1.5 text-slate-400">
               <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-600" />
-              <span className="text-[11px]">Đang tải thêm cuộc trò chuyện...</span>
+              <span className="text-[11px]">Đang tải thêm cuộc trò chuyện…</span>
             </div>
           )}
         </div>
@@ -341,7 +341,7 @@ export const LandlordChatPage: React.FC = () => {
               {threadQuery.isFetchingNextPage && (
                 <div className="py-1.5 flex items-center justify-center gap-1.5 text-slate-400">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-600" />
-                  <span className="text-[11px]">Đang tải tin nhắn cũ hơn...</span>
+                  <span className="text-[11px]">Đang tải tin nhắn cũ hơn…</span>
                 </div>
               )}
               {threadQuery.isPending ? (
@@ -394,8 +394,8 @@ export const LandlordChatPage: React.FC = () => {
                 maxLength={1000}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder="Nhập tin nhắn gửi khách..."
-                className="flex-1 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+                placeholder="Nhập tin nhắn gửi khách…"
+                className="flex-1 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30"
               />
               <button
                 type="submit"

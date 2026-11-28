@@ -50,7 +50,7 @@ const ConfirmWithdrawModalContent: React.FC<{
             className="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
-            {loading ? 'Đang xử lý...' : 'Xác nhận rút tiền'}
+            {loading ? 'Đang xử lý…' : 'Xác nhận rút tiền'}
           </button>
         </>
       }
@@ -84,7 +84,7 @@ const ConfirmWithdrawModalContent: React.FC<{
           </div>
         </div>
 
-        <div className="flex items-center gap-2 p-2.5 bg-cyan-50 rounded-xl text-[11px] text-cyan-800">
+        <div className="flex items-center gap-2 p-2.5 bg-teal-50 rounded-xl text-[11px] text-teal-800">
           <Info className="w-4 h-4 shrink-0" />
           <span>Số tiền sẽ được trừ khỏi số dư khả dụng và chờ quản trị viên đối soát. Nếu bị từ chối, tiền sẽ được hoàn lại ví.</span>
         </div>

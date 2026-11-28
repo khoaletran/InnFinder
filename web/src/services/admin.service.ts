@@ -1,4 +1,5 @@
 import { axiosClient } from '@/api/axiosClient';
+import { sanitizeTransactionNote } from '@/utils/formatters';
 import type {
   AdminAppointmentItem,
   AdminComplaintItem,
@@ -26,11 +27,54 @@ import type { MucDoViPham, TrangThaiKhieuNai } from '@/types/auth-user.types';
 import type { AmenityResponse, CategoryResponse, TrangThaiPhongTro } from '@/types/room.types';
 import type { TrangThaiGD } from '@/types/transaction.types';
 
+export interface AdminRoommatePost {
+  id: string;
+  maPhongTro: string;
+  loaiPhong: string;
+  anhPhong: string | null;
+  khuVuc: string;
+  soNguoiCanTim: number;
+  soSlotDaDuyet: number;
+  chiPhiMoiNguoi: number;
+  ngayVaoO: string;
+  moTa: string;
+  gioiTinhUuTien: string;
+  tieuChi: string[];
+  maNguoiDang: string;
+  tenNguoiDang: string;
+  taiKhoanBiKhoa: boolean;
+  trangThai: 'DANG_TIM' | 'DA_DU_NGUOI' | 'AN_VI_PHAM';
+  lyDoAn?: string | null;
+  anBoi?: string | null;
+  anLuc?: string | null;
+  soBaoCao: number;
+  taoLuc?: string | null;
+}
+
+export interface AdminRoommatePostDetail {
+  post: AdminRoommatePost;
+  comments: Array<{
+    id: string;
+    tenNguoiViet: string;
+    noiDung: string;
+    guiLuc: string;
+    chuBai: boolean;
+  }>;
+  applications: Array<{
+    id: string;
+    tenNguoiDangKy: string;
+    sdtLienHe: string;
+    ngheNghiep: string;
+    trangThai: string;
+    guiLuc: string;
+  }>;
+}
+
 function mapTransactionRecord(t: Record<string, unknown>): AdminTransactionItem {
   return {
     maGiaoDich: String(t.maGiaoDich ?? ''),
     maDatLich: t.maDatLich as string | undefined,
-    phongTro: String(t.noiDung || t.phongTro || 'Giao dịch hệ thống'),
+    phongTro: sanitizeTransactionNote(String(t.noiDung || t.phongTro || '')) || 'Giao dịch hệ thống',
     diaChiPhong: String(t.diaChiPhong || 'Hệ thống ví InnFinder'),
     soTien: Number(t.soTien ?? 0),
     loaiGiaoDich: String(t.loaiGiaoDich || 'GIAO_DICH'),
@@ -45,7 +89,7 @@ function mapTransactionRecord(t: Record<string, unknown>): AdminTransactionItem 
     tenNganHang: t.tenNganHang as string | undefined,
     soTaiKhoan: t.soTaiKhoan as string | undefined,
     tenChuTaiKhoan: (t.tenChuTaiKhoan as string | undefined) || (t.hoVaTen as string | undefined),
-    ghiChu: (t.noiDung as string | undefined) || (t.ghiChu as string | undefined),
+    ghiChu: sanitizeTransactionNote((t.noiDung as string | undefined) || (t.ghiChu as string | undefined)) || undefined,
   };
 }
 
@@ -372,25 +416,20 @@ export const adminService = {
       '/api/admin/landlord-requests',
     );
     if (!Array.isArray(res)) return [];
-    return res.map((r) => ({
-      id: (r.maYeuCau as string | number) ?? (r.id as string | number) ?? '',
-      maYeuCau: r.maYeuCau as string | undefined,
-      maNguoiDung: String(r.maNguoiDung ?? ''),
-      hoVaTen: String(r.hoVaTen || r.tenDangNhap || 'Người dùng'),
-      email: String(r.email ?? ''),
-      sdt: String(r.sdt ?? ''),
-      cccd: String(r.cccd ?? ''),
-      anhCccdTruoc: r.anhCccdTruoc as string | undefined,
-      anhCccdSau: r.anhCccdSau as string | undefined,
-      tenNganHang: String(r.tenNganHang ?? ''),
-      soTaiKhoan: String(r.soTaiKhoan ?? ''),
-      tenChuTaiKhoan: (r.tenChuTaiKhoan as string | undefined) || String(r.hoVaTen ?? ''),
-      ngayGui: String(r.ngayGui ?? ''),
-      trangThai: (r.trangThai as AdminLandlordRequestItem['trangThai']) || 'CHO_DUYET',
-      lyDoTuChoi: r.lyDoTuChoi as string | undefined,
-      avatarUrl: r.avatarUrl as string | undefined,
-      diemUyTin: typeof r.diemUyTin === 'number' ? r.diemUyTin : 100,
-    }));
+    return res.map(mapAdminLandlordRequest);
+  },
+
+  getLandlordRequestsPaged: async (
+    params?: { trangThai?: string; page?: number; size?: number },
+  ): Promise<PageResponse<AdminLandlordRequestItem>> => {
+    const res = await axiosClient.get<unknown, PageResponse<Record<string, unknown>>>(
+      '/api/admin/landlord-requests/paged',
+      { params },
+    );
+    return {
+      ...res,
+      content: (res.content || []).map(mapAdminLandlordRequest),
+    };
   },
 
   approveLandlordRequest: (id: string | number) => {
@@ -414,12 +453,25 @@ export const adminService = {
     return res.map(mapRoomToAdminPost);
   },
 
+  getRoomStatusCounts: async (): Promise<Record<TrangThaiPhongTro, number>> => {
+    const res = await axiosClient.get<unknown, Partial<Record<TrangThaiPhongTro, number>>>(
+      '/api/admin/rooms/counts',
+    );
+    return {
+      CHO_DUYET: Number(res?.CHO_DUYET ?? 0),
+      DA_DUYET: Number(res?.DA_DUYET ?? 0),
+      HOAN_THANH: Number(res?.HOAN_THANH ?? 0),
+      HUY: Number(res?.HUY ?? 0),
+    };
+  },
+
   getRoomsPaged: async (
     trangThai?: TrangThaiPhongTro,
     page = 0,
     size = 15,
+    includeCounts = true,
   ): Promise<AdminRoomPageResponse> => {
-    const params: Record<string, string | number> = { page, size };
+    const params: Record<string, string | number | boolean> = { page, size, includeCounts };
     if (trangThai) params.trangThai = trangThai;
     const res = await axiosClient.get<
       unknown,
@@ -458,19 +510,53 @@ export const adminService = {
     });
   },
 
+  hideRoom: (id: string, reason: string) => {
+    return axiosClient.patch<unknown, AdminPostItem>(`/api/admin/rooms/${id}/hide`, {
+      lyDo: reason,
+    });
+  },
+
+  deleteRoom: (id: string, reason?: string) => {
+    return axiosClient.delete<unknown, AdminPostItem>(`/api/admin/rooms/${id}`, {
+      params: reason ? { lyDo: reason } : undefined,
+    });
+  },
+
+  getTransactionStatusCounts: async (options?: {
+    keyword?: string;
+    filterType?: 'ALL' | 'WITHDRAWAL' | 'REFUND' | 'DEPOSIT';
+  }): Promise<Record<TrangThaiGD, number>> => {
+    const params: Record<string, string> = {
+      filterType: options?.filterType ?? 'ALL',
+    };
+    if (options?.keyword?.trim()) params.keyword = options.keyword.trim();
+    const res = await axiosClient.get<unknown, Partial<Record<TrangThaiGD, number>>>(
+      '/api/admin/transactions/counts',
+      { params },
+    );
+    return {
+      CHO_THANH_TOAN: Number(res?.CHO_THANH_TOAN ?? 0),
+      THANH_CONG: Number(res?.THANH_CONG ?? 0),
+      HOAN_TIEN: Number(res?.HOAN_TIEN ?? 0),
+      THAT_BAI: Number(res?.THAT_BAI ?? 0),
+    };
+  },
+
   getTransactionsPaged: async (options?: {
     keyword?: string;
-    filterType?: 'ALL' | 'WITHDRAWAL' | 'DEPOSIT';
+    filterType?: 'ALL' | 'WITHDRAWAL' | 'REFUND' | 'DEPOSIT';
     trangThai?: TrangThaiGD;
     page?: number;
     size?: number;
+    includeCounts?: boolean;
   }): Promise<AdminTransactionPageResponse> => {
     const page = options?.page ?? 0;
     const size = options?.size ?? 20;
-    const params: Record<string, string | number> = {
+    const params: Record<string, string | number | boolean> = {
       page,
       size,
       filterType: options?.filterType ?? 'ALL',
+      includeCounts: options?.includeCounts ?? true,
     };
     if (options?.keyword?.trim()) params.keyword = options.keyword.trim();
     if (options?.trangThai) params.trangThai = options.trangThai;
@@ -521,40 +607,27 @@ export const adminService = {
       '/api/admin/complaints',
     );
     if (!Array.isArray(res)) return [];
-    return res.map((c) => {
-      const rawImages = c.hinhAnh;
-      const hinhAnh = Array.isArray(rawImages)
-        ? rawImages.map(String)
-        : rawImages
-          ? [String(rawImages)]
-          : [];
-      return {
-        maKhieuNai: String(c.maKhieuNai ?? ''),
-        nguoiKhieuNai: String(c.tenNguoiGui || c.nguoiKhieuNai || c.maNguoiGui || 'Người dùng'),
-        doiTuongBiKhieuNai: String(
-          c.tenDoiTuongKhieuNai || c.doiTuongBiKhieuNai || c.doiTuongKhieuNai || 'Đối tượng',
-        ),
-        vanDe: String(c.vanDe ?? ''),
-        thoiGian: String(c.ngayGui || c.thoiGian || ''),
-        trangThai: (c.trangThai as TrangThaiKhieuNai) || 'CHO_DUYET',
-        hinhAnh,
-        mucDoViPham: c.mucDoViPham as MucDoViPham | undefined,
-        ghiChuXuLy: (c.ketQua as string | undefined) || (c.ghiChuXuLy as string | undefined),
-        lichHenLienQuan: Array.isArray(c.lichHenLienQuan)
-          ? (c.lichHenLienQuan as Array<Record<string, unknown>>).map((b) => ({
-              maDatLich: String(b.maDatLich ?? ''),
-              maPhongTro: b.maPhongTro ? String(b.maPhongTro) : undefined,
-              tenPhongTro: String(b.tenPhongTro || 'Phòng trọ'),
-              ngayHen: String(b.ngayHen ?? ''),
-              tienCoc: Number(b.tienCoc ?? 0),
-              trangThai: (b.trangThai as AdminComplaintItem['lichHenLienQuan'] extends Array<infer T> ? T extends { trangThai: infer S } ? S : never : never) || 'CHO_XAC_NHAN',
-              daNopCoc: Boolean(b.daNopCoc),
-              daNhanLaiCoc: Boolean(b.daNhanLaiCoc),
-              duDieuKienHoanCoc: Boolean(b.duDieuKienHoanCoc),
-            }))
-          : [],
-      };
-    });
+    return res.map(mapAdminComplaintItem);
+  },
+
+  getAllComplaintsPaged: async (
+    params?: { trangThai?: string; page?: number; size?: number },
+  ): Promise<PageResponse<AdminComplaintItem>> => {
+    const res = await axiosClient.get<unknown, PageResponse<Record<string, unknown>>>(
+      '/api/admin/complaints/paged',
+      { params },
+    );
+    return {
+      ...res,
+      content: (res.content || []).map(mapAdminComplaintItem),
+    };
+  },
+
+  getComplaintById: async (id: string): Promise<AdminComplaintItem> => {
+    const res = await axiosClient.get<unknown, Record<string, unknown>>(
+      `/api/admin/complaints/${id}`,
+    );
+    return mapAdminComplaintItem(res);
   },
 
   resolveComplaint: (
@@ -580,6 +653,22 @@ export const adminService = {
     );
   },
 
+  createSupportTicket: async (payload: {
+    maNguoiGui: string;
+    doiTuongKhieuNai?: string;
+    maDatLich?: string;
+    vanDe: string;
+    trangThai?: 'CHO_DUYET' | 'DANG_XU_LY' | 'DA_XU_LI';
+    ketQua?: string;
+    hoanCoc?: boolean;
+  }): Promise<AdminComplaintItem> => {
+    const res = await axiosClient.post<unknown, Record<string, unknown>>(
+      '/api/admin/complaints/support-ticket',
+      payload,
+    );
+    return mapAdminComplaintItem(res);
+  },
+
   getRoomTypeDepositFees: async (): Promise<RoomTypeDepositFee[]> => {
     const res = await axiosClient.get<unknown, Array<Record<string, unknown>>>(
       '/api/admin/room-types/deposit-fees',
@@ -601,6 +690,15 @@ export const adminService = {
       { params: maLpt ? { maLpt } : undefined },
     );
     return Array.isArray(res) ? res : [];
+  },
+
+  getDepositFeeHistoryPaged: async (
+    params?: { maLpt?: string; page?: number; size?: number },
+  ): Promise<PageResponse<DepositFeeHistoryItem>> => {
+    return axiosClient.get<unknown, PageResponse<DepositFeeHistoryItem>>(
+      '/api/admin/room-types/deposit-fees/history/paged',
+      { params },
+    );
   },
 
   updateDepositFee: (maLpt: string, payload: UpdateDepositFeePayload) => {
@@ -625,43 +723,69 @@ export const adminService = {
     return axiosClient.delete<unknown, string>(`/api/admin/reviews/${reviewId}`);
   },
 
-  // Tổng hợp đánh giá của toàn bộ phòng đã duyệt cho Admin kiểm duyệt
-  getAllRoomReviews: async (): Promise<AdminReviewItem[]> => {
-    const roomsPage = await axiosClient.get<
-      unknown,
-      PageResponse<{ maPhongTro: string; diaChi: string; tieuDe?: string }>
-    >('/api/rooms', {
-      params: { page: 0, size: 30 },
-    });
-    const rooms = roomsPage?.content || [];
-    const results = await Promise.all(
-      rooms.map(async (room) => {
-        const revs = await axiosClient.get<
-          unknown,
-          Array<{
-            maDanhGia: string;
-            maPhongTro: string;
-            tenNguoiDung?: string;
-            tenDangNhap?: string;
-            diem: number;
-            noiDung: string;
-            ngayDanhGia: string;
-          }>
-        >(`/api/rooms/${room.maPhongTro}/reviews`);
-        return (revs || []).map((rv) => ({
-          maDanhGia: rv.maDanhGia,
-          phongTroId: room.maPhongTro,
-          tenPhongTro: room.tieuDe || `Phòng #${room.maPhongTro}`,
-          diaChiPhong: room.diaChi,
-          nguoiDanhGia: rv.tenNguoiDung || rv.tenDangNhap || 'Khách thuê',
-          diem: rv.diem,
-          noiDung: rv.noiDung,
-          thoiGian: rv.ngayDanhGia,
-          trangThai: 'HIEN_THI' as const,
-        }));
-      }),
+  getRoommatePosts: (params?: { status?: string; keyword?: string }) => {
+    return axiosClient.get<unknown, AdminRoommatePost[]>('/api/admin/roommates', { params });
+  },
+
+  getRoommatePostDetail: (id: string) => {
+    return axiosClient.get<unknown, AdminRoommatePostDetail>(`/api/admin/roommates/${encodeURIComponent(id)}`);
+  },
+
+  hideRoommatePost: (id: string, lyDo: string) => {
+    return axiosClient.patch<unknown, void>(`/api/admin/roommates/${encodeURIComponent(id)}/hide`, { lyDo });
+  },
+
+  restoreRoommatePost: (id: string) => {
+    return axiosClient.patch<unknown, void>(`/api/admin/roommates/${encodeURIComponent(id)}/restore`);
+  },
+
+  deleteRoommatePost: (id: string) => {
+    return axiosClient.delete<unknown, void>(`/api/admin/roommates/${encodeURIComponent(id)}`);
+  },
+
+  deleteRoommateComment: (postId: string, commentId: string) => {
+    return axiosClient.delete<unknown, void>(
+      `/api/admin/roommates/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
     );
-    return results.flat();
+  },
+
+  getReviewStarCounts: async (): Promise<Record<string, number>> => {
+    const res = await axiosClient.get<unknown, Record<string, number>>('/api/admin/reviews/counts');
+    return res ?? {};
+  },
+
+  // Tổng hợp đánh giá của toàn bộ phòng đã duyệt cho Admin kiểm duyệt
+  getReviewsPaged: async (params?: {
+    diem?: number;
+    page?: number;
+    size?: number;
+    includeCounts?: boolean;
+  }): Promise<PageResponse<AdminReviewItem> & { starCounts?: Record<string, number> }> => {
+    const res = await axiosClient.get<
+      unknown,
+      PageResponse<Record<string, unknown>> & { starCounts?: Record<string, number> }
+    >('/api/admin/reviews/paged', {
+      params: {
+        diem: params?.diem,
+        page: params?.page ?? 0,
+        size: params?.size ?? 15,
+        includeCounts: params?.includeCounts ?? true,
+      },
+    });
+    return {
+      ...res,
+      content: (res.content || []).map((rv) => ({
+        maDanhGia: String(rv.maDanhGia || ''),
+        phongTroId: String(rv.maPhongTro || ''),
+        tenPhongTro: String(rv.tieuDePhong || rv.diaChi || 'Phòng trọ'),
+        nguoiDanhGia: String(rv.tenNguoiDanhGia || 'Khách thuê'),
+        diem: Number(rv.diem || 5),
+        noiDung: String(rv.noiDung || ''),
+        thoiGian: String(rv.ngayDanhGia || ''),
+        trangThai: 'HIEN_THI',
+      })),
+      starCounts: res.starCounts,
+    };
   },
 
   // Tra cứu lịch xem phòng theo mã hẹn, mã phòng, mã người thuê, mã chủ trọ hoặc SĐT 2 bên
@@ -673,22 +797,108 @@ export const adminService = {
       { params: { keyword: trimmed } },
     );
     if (!Array.isArray(res)) return [];
-    return res.map((a) => ({
-      maDatLich: String(a.maDatLich ?? ''),
-      maPhongTro: a.maPhongTro ? String(a.maPhongTro) : undefined,
-      maKhachHang: a.maKhachHang ? String(a.maKhachHang) : undefined,
-      tenKhachHang: String(a.tenKhachHang || 'Khách hàng'),
-      sdtKhachHang: String(a.sdtKhachHang || '---'),
-      maChuTro: a.maChuTro ? String(a.maChuTro) : undefined,
-      tenChuTro: String(a.tenChuTro || 'Chủ trọ'),
-      sdtChuTro: String(a.sdtChuTro || '---'),
-      tenPhongTro: String(a.tenPhongTro || 'Phòng trọ'),
-      diaChiPhong: String(a.diaChiPhong || '---'),
-      ngayHen: String(a.ngayHen || a.thoiGianDat || ''),
-      trangThai: (a.trangThai as AdminAppointmentItem['trangThai']) || 'CHO_XAC_NHAN',
-      tienCoc: Number(a.tienCoc ?? 0),
-      phiThu: Number(a.phiThu ?? 0),
-      ghiChu: a.liDoHuy ? String(a.liDoHuy) : undefined,
-    }));
+    return res.map(mapAdminAppointmentItem);
+  },
+
+  getMonitoredViewingsPaged: async (
+    params?: { keyword?: string; trangThai?: string; page?: number; size?: number },
+  ): Promise<PageResponse<AdminAppointmentItem>> => {
+    const res = await axiosClient.get<unknown, PageResponse<Record<string, unknown>>>(
+      '/api/admin/appointments/paged',
+      {
+        params: {
+          keyword: params?.keyword?.trim() || undefined,
+          trangThai: params?.trangThai || undefined,
+          page: params?.page ?? 0,
+          size: params?.size ?? 20,
+        },
+      },
+    );
+    return {
+      ...res,
+      content: (res.content || []).map(mapAdminAppointmentItem),
+    };
   },
 };
+
+function mapAdminLandlordRequest(r: Record<string, unknown>): AdminLandlordRequestItem {
+  return {
+    id: (r.maYeuCau as string | number) ?? (r.id as string | number) ?? '',
+    maYeuCau: r.maYeuCau as string | undefined,
+    maNguoiDung: String(r.maNguoiDung ?? ''),
+    hoVaTen: String(r.hoVaTen || r.tenDangNhap || 'Người dùng'),
+    email: String(r.email ?? ''),
+    sdt: String(r.sdt ?? ''),
+    cccd: String(r.cccd ?? ''),
+    anhCccdTruoc: r.anhCccdTruoc as string | undefined,
+    anhCccdSau: r.anhCccdSau as string | undefined,
+    tenNganHang: String(r.tenNganHang ?? ''),
+    soTaiKhoan: String(r.soTaiKhoan ?? ''),
+    tenChuTaiKhoan: (r.tenChuTaiKhoan as string | undefined) || String(r.hoVaTen ?? ''),
+    ngayGui: String(r.ngayGui ?? ''),
+    trangThai: (r.trangThai as AdminLandlordRequestItem['trangThai']) || 'CHO_DUYET',
+    lyDoTuChoi: r.lyDoTuChoi as string | undefined,
+    avatarUrl: r.avatarUrl as string | undefined,
+    diemUyTin: typeof r.diemUyTin === 'number' ? r.diemUyTin : 100,
+  };
+}
+
+function mapAdminComplaintItem(c: Record<string, unknown>): AdminComplaintItem {
+  const rawImages = c.hinhAnh;
+  const hinhAnh = Array.isArray(rawImages)
+    ? rawImages.map(String)
+    : rawImages
+      ? [String(rawImages)]
+      : [];
+  return {
+    maKhieuNai: String(c.maKhieuNai ?? ''),
+    nguoiKhieuNai: String(c.tenNguoiGui || c.nguoiKhieuNai || c.maNguoiGui || 'Người dùng'),
+    doiTuongBiKhieuNai: String(
+      c.tenDoiTuongKhieuNai || c.doiTuongBiKhieuNai || c.doiTuongKhieuNai || 'Đối tượng',
+    ),
+    vanDe: String(c.vanDe ?? ''),
+    thoiGian: String(c.ngayGui || c.thoiGian || ''),
+    trangThai: (c.trangThai as TrangThaiKhieuNai) || 'CHO_DUYET',
+    hinhAnh,
+    mucDoViPham: c.mucDoViPham as MucDoViPham | undefined,
+    ghiChuXuLy: (c.ketQua as string | undefined) || (c.ghiChuXuLy as string | undefined),
+    lichHenLienQuan: Array.isArray(c.lichHenLienQuan)
+      ? (c.lichHenLienQuan as Array<Record<string, unknown>>).map((b) => ({
+          maDatLich: String(b.maDatLich ?? ''),
+          maPhongTro: b.maPhongTro ? String(b.maPhongTro) : undefined,
+          tenPhongTro: String(b.tenPhongTro || 'Phòng trọ'),
+          ngayHen: String(b.ngayHen ?? ''),
+          tienCoc: Number(b.tienCoc ?? 0),
+          trangThai:
+            (b.trangThai as AdminComplaintItem['lichHenLienQuan'] extends Array<infer T>
+              ? T extends { trangThai: infer S }
+                ? S
+                : never
+              : never) || 'CHO_XAC_NHAN',
+          daNopCoc: Boolean(b.daNopCoc),
+          daNhanLaiCoc: Boolean(b.daNhanLaiCoc),
+          duDieuKienHoanCoc: Boolean(b.duDieuKienHoanCoc),
+        }))
+      : [],
+  };
+}
+
+function mapAdminAppointmentItem(a: Record<string, unknown>): AdminAppointmentItem {
+  return {
+    maDatLich: String(a.maDatLich ?? ''),
+    maPhongTro: a.maPhongTro ? String(a.maPhongTro) : undefined,
+    maKhachHang: a.maKhachHang ? String(a.maKhachHang) : undefined,
+    tenKhachHang: String(a.tenKhachHang || 'Khách hàng'),
+    sdtKhachHang: String(a.sdtKhachHang || '---'),
+    maChuTro: a.maChuTro ? String(a.maChuTro) : undefined,
+    tenChuTro: String(a.tenChuTro || 'Chủ trọ'),
+    sdtChuTro: String(a.sdtChuTro || '---'),
+    tenPhongTro: String(a.tenPhongTro || 'Phòng trọ'),
+    diaChiPhong: String(a.diaChiPhong || '---'),
+    ngayHen: String(a.ngayHen || a.thoiGianDat || ''),
+    trangThai: (a.trangThai as AdminAppointmentItem['trangThai']) || 'CHO_XAC_NHAN',
+    tienCoc: Number(a.tienCoc ?? 0),
+    phiThu: Number(a.phiThu ?? 0),
+    ghiChu: a.liDoHuy ? String(a.liDoHuy) : undefined,
+  };
+}

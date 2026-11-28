@@ -1,6 +1,6 @@
 import { LandlordQueryError } from '@/components/landlord/LandlordQueryError';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Card, Chip } from '@heroui/react';
+import { Card } from '@heroui/react';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -18,6 +18,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { AppointmentDetailModal } from '@/components/landlord/AppointmentDetailModal';
 import { RoomDetailModal } from '@/components/landlord/RoomDetailModal';
 import { landlordService } from '@/services/landlord.service';
@@ -25,64 +26,37 @@ import { useLandlordStore } from '@/store/useLandlordStore';
 import type {
   LandlordAppointmentItem,
   LandlordRoomItem,
-  TrangThaiPhongTro,
 } from '@/types/landlord.types';
 import { formatDateTime, formatPhoneNumber, formatVND } from '@/utils/formatters';
-
-const renderRoomStatusChip = (status: TrangThaiPhongTro) => {
-  switch (status) {
-    case 'DA_DUYET':
-      return (
-        <Chip size="sm" color="success" variant="soft">
-          <Chip.Label>Đã duyệt</Chip.Label>
-        </Chip>
-      );
-    case 'CHO_DUYET':
-      return (
-        <Chip size="sm" color="warning" variant="soft">
-          <Chip.Label>Chờ duyệt</Chip.Label>
-        </Chip>
-      );
-    case 'HOAN_THANH':
-      return (
-        <Chip size="sm" color="accent" variant="soft">
-          <Chip.Label>Đã cho thuê</Chip.Label>
-        </Chip>
-      );
-    case 'HUY':
-    default:
-      return (
-        <Chip size="sm" color="danger" variant="soft">
-          <Chip.Label>Đã hủy</Chip.Label>
-        </Chip>
-      );
-  }
-};
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const setStoreStats = useLandlordStore((s) => s.setStats);
 
   const {
-    data: rooms = [],
+    data: roomsPage,
     isLoading: roomsLoading,
     error: roomsError,
     refetch: refetchRooms,
   } = useQuery({
-    queryKey: ['landlord', 'rooms'],
-    queryFn: landlordService.getMyRooms,
+    queryKey: ['landlord', 'rooms-dashboard'],
+    queryFn: () => landlordService.getMyRoomsPaged(0, 20),
     refetchInterval: 30000,
   });
 
   const {
-    data: appointments = [],
+    data: appointmentsPage,
     isLoading: appointmentsLoading,
     refetch: refetchAppointments,
   } = useQuery({
-    queryKey: ['landlord', 'appointments'],
-    queryFn: landlordService.getAppointments,
+    queryKey: ['landlord', 'appointments-dashboard'],
+    queryFn: () => landlordService.getAppointmentsPaged(0, 20),
     refetchInterval: 30000,
   });
+
+  const rooms = useMemo(() => roomsPage?.content ?? [], [roomsPage]);
+  const appointments = useMemo(() => appointmentsPage?.content ?? [], [appointmentsPage]);
+  const totalRoomsCount = roomsPage?.totalElements ?? rooms.length;
 
   const {
     data: walletInfo,
@@ -114,7 +88,7 @@ export const DashboardPage: React.FC = () => {
   });
 
   const stats = useMemo(() => {
-    const tongPhong = rooms.length;
+    const tongPhong = totalRoomsCount;
     const phongChoDuyet = rooms.filter((r) => r.trangThai === 'CHO_DUYET').length;
     const dangTrong = rooms.filter((r) => r.trangThai === 'DA_DUYET').length;
     const dangThue = rooms.filter((r) => r.trangThai === 'HOAN_THANH').length;
@@ -136,7 +110,7 @@ export const DashboardPage: React.FC = () => {
       yeuCauMoi,
       tongPhongMoi: phongChoDuyet,
     };
-  }, [rooms, appointments, reviews, walletInfo]);
+  }, [rooms, totalRoomsCount, appointments, reviews, walletInfo]);
 
   useEffect(() => {
     setStoreStats(stats);
@@ -244,12 +218,12 @@ export const DashboardPage: React.FC = () => {
         {/* Card 1: Số Dư Khả Dụng - Điểm nhấn màu chính (Primary Teal) */}
         <Card
           onClick={() => navigate('/landlord/wallet')}
-          className="bg-white p-5 rounded-2xl border border-teal-200/80 shadow-xs hover:shadow-md hover:border-teal-400/80 active:scale-[0.99] transition-all relative overflow-hidden cursor-pointer group"
+          className="bg-white p-5 rounded-2xl border border-teal-200/80 shadow-xs hover:shadow-md hover:border-teal-400/80 active:scale-[0.99] transition-[background-color,border-color,color,box-shadow,transform] relative overflow-hidden cursor-pointer group"
         >
           <div className="absolute top-0 left-0 w-1.5 h-full bg-teal-600 rounded-l-2xl" />
           <Card.Header className="p-0 flex flex-row items-center justify-between">
-            <Card.Title className="text-xs font-bold text-slate-500 uppercase tracking-wider group-hover:text-teal-700 transition-colors">
-              Số Dư Khả Dụng
+            <Card.Title className="text-xs font-semibold text-text-muted group-hover:text-accent transition-colors">
+              Số dư khả dụng
             </Card.Title>
             <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center group-hover:bg-teal-600 group-hover:text-white transition-colors">
               <Wallet className="w-5 h-5" />
@@ -268,7 +242,7 @@ export const DashboardPage: React.FC = () => {
                 <TrendingUp className="w-3.5 h-3.5" />
                 <span>Có thể rút về ngân hàng</span>
               </div>
-              <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-teal-600" />
+              <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-[background-color,border-color,color,box-shadow,transform] text-teal-600" />
             </div>
           </Card.Content>
         </Card>
@@ -276,11 +250,11 @@ export const DashboardPage: React.FC = () => {
         {/* Card 2: Tổng Phòng Quản Lý - Màu phụ tối giản */}
         <Card
           onClick={() => navigate('/landlord/rooms')}
-          className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:border-slate-300 active:scale-[0.99] transition-all cursor-pointer group"
+          className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:border-slate-300 active:scale-[0.99] transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer group"
         >
           <Card.Header className="p-0 flex flex-row items-center justify-between">
-            <Card.Title className="text-xs font-bold text-slate-500 uppercase tracking-wider group-hover:text-slate-800 transition-colors">
-              Tổng Phòng Quản Lý
+            <Card.Title className="text-xs font-semibold text-text-muted group-hover:text-text transition-colors">
+              Tổng phòng quản lý
             </Card.Title>
             <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center group-hover:bg-slate-800 group-hover:text-white transition-colors">
               <Home className="w-5 h-5" />
@@ -301,7 +275,7 @@ export const DashboardPage: React.FC = () => {
                 <span>•</span>
                 <span className="font-semibold text-teal-700">{stats.dangTrong} đang trống</span>
               </div>
-              <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-slate-500" />
+              <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-[background-color,border-color,color,box-shadow,transform] text-slate-500" />
             </div>
           </Card.Content>
         </Card>
@@ -309,11 +283,11 @@ export const DashboardPage: React.FC = () => {
         {/* Card 3: Lịch Hẹn Chờ Duyệt - Màu phụ tối giản */}
         <Card
           onClick={() => navigate('/landlord/appointments')}
-          className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:border-slate-300 active:scale-[0.99] transition-all cursor-pointer group"
+          className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:border-slate-300 active:scale-[0.99] transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer group"
         >
           <Card.Header className="p-0 flex flex-row items-center justify-between">
-            <Card.Title className="text-xs font-bold text-slate-500 uppercase tracking-wider group-hover:text-slate-800 transition-colors">
-              Lịch Hẹn Chờ Duyệt
+            <Card.Title className="text-xs font-semibold text-text-muted group-hover:text-text transition-colors">
+              Lịch hẹn chờ duyệt
             </Card.Title>
             <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center group-hover:bg-slate-800 group-hover:text-white transition-colors">
               <CalendarCheck className="w-5 h-5" />
@@ -330,7 +304,7 @@ export const DashboardPage: React.FC = () => {
             )}
             <div className="flex items-center justify-between mt-2 text-[11px] text-slate-500 font-medium">
               <span>{stats.phongChoDuyet} tin đăng đang chờ Admin duyệt</span>
-              <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-slate-500" />
+              <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-[background-color,border-color,color,box-shadow,transform] text-slate-500" />
             </div>
           </Card.Content>
         </Card>
@@ -338,11 +312,11 @@ export const DashboardPage: React.FC = () => {
         {/* Card 4: Điểm Uy Tín Chủ Trọ - Màu phụ tối giản */}
         <Card
           onClick={() => navigate('/landlord/reviews')}
-          className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:border-slate-300 active:scale-[0.99] transition-all cursor-pointer group"
+          className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:border-slate-300 active:scale-[0.99] transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer group"
         >
           <Card.Header className="p-0 flex flex-row items-center justify-between">
-            <Card.Title className="text-xs font-bold text-slate-500 uppercase tracking-wider group-hover:text-slate-800 transition-colors">
-              Điểm Uy Tín Chủ Trọ
+            <Card.Title className="text-xs font-semibold text-text-muted group-hover:text-text transition-colors">
+              Điểm uy tín Chủ trọ
             </Card.Title>
             <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center group-hover:bg-slate-800 group-hover:text-white transition-colors">
               <ShieldCheck className="w-5 h-5" />
@@ -358,7 +332,7 @@ export const DashboardPage: React.FC = () => {
                 <CheckCircle2 className="w-3.5 h-3.5 text-teal-600" />
                 <span>{reputationRank}</span>
               </div>
-              <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-slate-500" />
+              <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-[background-color,border-color,color,box-shadow,transform] text-slate-500" />
             </div>
           </Card.Content>
         </Card>
@@ -438,7 +412,7 @@ export const DashboardPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/landlord/appointments')}
-              className="text-xs font-bold text-cyan-600 hover:text-cyan-700 flex items-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-teal-600 hover:text-teal-700 flex items-center gap-1 cursor-pointer"
             >
               <span>Xem tất cả</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -481,7 +455,7 @@ export const DashboardPage: React.FC = () => {
                         Khách: <strong>{item.khachHangTen}</strong> ({formatPhoneNumber(item.sdt)})
                       </p>
                       <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
-                        <Clock className="w-3 h-3 text-cyan-600" />
+                        <Clock className="w-3 h-3 text-teal-600" />
                         <span>
                           {item.thoiGian} ngày {item.ngayHen}
                         </span>
@@ -490,30 +464,8 @@ export const DashboardPage: React.FC = () => {
                   </div>
 
                   <div className="text-right shrink-0">
-                    <Chip
-                      size="sm"
-                      variant="soft"
-                      color={
-                        item.trangThai === 'CHO_XAC_NHAN'
-                          ? 'warning'
-                          : item.trangThai === 'XAC_NHAN'
-                            ? 'accent'
-                            : item.trangThai === 'HOAN_THANH'
-                              ? 'success'
-                              : 'danger'
-                      }
-                    >
-                      <Chip.Label>
-                        {item.trangThai === 'CHO_XAC_NHAN'
-                          ? 'Chờ duyệt'
-                          : item.trangThai === 'XAC_NHAN'
-                            ? 'Đã xác nhận'
-                            : item.trangThai === 'HOAN_THANH'
-                              ? 'Hoàn thành'
-                              : 'Đã hủy'}
-                      </Chip.Label>
-                    </Chip>
-                    <p className="text-[11px] font-bold text-slate-700 mt-1">
+                    <StatusBadge status={item.trangThai} domain="appointment" />
+                    <p className="text-[11px] font-bold text-text-secondary mt-1 tabular-nums">
                       Cọc: {formatVND(item.coc)}
                     </p>
                   </div>
@@ -534,7 +486,7 @@ export const DashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/landlord/rooms')}
-                className="text-xs font-bold text-cyan-600 hover:text-cyan-700 flex items-center gap-1 cursor-pointer"
+                className="text-xs font-bold text-teal-600 hover:text-teal-700 flex items-center gap-1 cursor-pointer"
               >
                 <span>Xem tất cả</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -557,7 +509,7 @@ export const DashboardPage: React.FC = () => {
                   <div
                     key={room.id}
                     onClick={() => handleOpenRoom(room)}
-                    className="p-2.5 rounded-xl border border-slate-100 hover:border-cyan-200 hover:bg-cyan-50/20 transition-all cursor-pointer flex items-center gap-3"
+                    className="p-2.5 rounded-xl border border-slate-100 hover:border-teal-200 hover:bg-teal-50/20 transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer flex items-center gap-3"
                     title="Bấm để xem chi tiết phòng trọ"
                   >
                     <img
@@ -575,10 +527,10 @@ export const DashboardPage: React.FC = () => {
                         <span className="truncate">{room.diaChi}</span>
                       </div>
                       <div className="flex items-center justify-between mt-1 gap-1">
-                        <span className="text-xs font-black text-cyan-700">
+                        <span className="text-xs font-black text-teal-700">
                           {formatVND(room.giaThue)}/tháng
                         </span>
-                        {renderRoomStatusChip(room.trangThai)}
+                        <StatusBadge status={room.trangThai} domain="room" />
                       </div>
                     </div>
                   </div>
@@ -593,7 +545,7 @@ export const DashboardPage: React.FC = () => {
               onClick={() => navigate('/landlord/rooms/create')}
               className="w-full py-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
-              <PlusCircle className="w-4 h-4 text-cyan-600" />
+              <PlusCircle className="w-4 h-4 text-teal-600" />
               <span>Thêm phòng trọ mới</span>
             </button>
           </Card.Footer>

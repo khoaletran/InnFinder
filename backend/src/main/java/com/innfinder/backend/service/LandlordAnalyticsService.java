@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.*;
@@ -32,13 +33,22 @@ public class LandlordAnalyticsService {
 
     @Transactional(readOnly = true)
     public LandlordAnalyticsResponseDTO getAnalyticsForCurrentLandlord(int months) {
+        return getAnalyticsForCurrentLandlord(months, null, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public LandlordAnalyticsResponseDTO getAnalyticsForCurrentLandlord(
+            int months, Integer day, Integer month, Integer year) {
         int safeMonths = Math.clamp(months, 1, 24);
+        boolean hasDateFilter = (day != null || month != null || year != null);
         String username = SecurityUtils.getCurrentUsername();
         ChuTro landlord = chuTroRepository.findByNguoiDung_TenDangNhap(username)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_A_LANDLORD));
 
         String maChuTro = landlord.getMaChuTro();
-        LocalDateTime since = YearMonth.now().minusMonths(safeMonths - 1L).atDay(1).atStartOfDay();
+        LocalDateTime since = hasDateFilter
+                ? null
+                : YearMonth.now().minusMonths(safeMonths - 1L).atDay(1).atStartOfDay();
 
         List<PhongTro> myRooms = phongTroRepository.findByChuPhongTro_MaChuTro(maChuTro);
         List<String> roomIds = myRooms.stream()
@@ -50,6 +60,17 @@ public class LandlordAnalyticsService {
         List<DanhGia> reviews = danhGiaRepository.findByPhongTro_ChuPhongTro_MaChuTroOrderByNgayDanhGiaDesc(maChuTro);
         List<PhongTroTour360> tours = tour360Repository.findByChuTro_MaChuTroOrderByUpdatedAtDesc(maChuTro);
         List<GiaoDich> transactions = giaoDichRepository.findByNguoiDung_MaNguoiDungOrderByNgayGiaoDichDesc(maChuTro);
+
+        TreeSet<Integer> yearSet = new TreeSet<>(Comparator.reverseOrder());
+        yearSet.add(LocalDate.now().getYear());
+        for (PhieuDatLich p : appointments) {
+            LocalDateTime dt = p.getNgayHen() != null ? p.getNgayHen() : p.getThoiGianDat();
+            if (dt != null) yearSet.add(dt.getYear());
+        }
+        for (GiaoDich gd : transactions) {
+            if (gd.getNgayGiaoDich() != null) yearSet.add(gd.getNgayGiaoDich().getYear());
+        }
+        List<Integer> cacNamCoDuLieu = new ArrayList<>(yearSet);
 
         Set<String> roomsWithTour360 = new HashSet<>();
         for (PhongTroTour360 t : tours) {
@@ -66,7 +87,10 @@ public class LandlordAnalyticsService {
                     favoritesByRoom.put(String.valueOf(row[0]), cnt.longValue());
                 }
             }
-            for (Object[] row : aiUsageLogRepository.countRoomTrackingEvents(roomIds, since)) {
+            List<Object[]> eventRows = hasDateFilter
+                    ? aiUsageLogRepository.countRoomTrackingEventsFiltered(roomIds, true, day, month, year)
+                    : aiUsageLogRepository.countRoomTrackingEvents(roomIds, since);
+            for (Object[] row : eventRows) {
                 if (row != null && row.length >= 3 && row[0] != null && row[1] != null && row[2] instanceof Number cnt) {
                     String roomId = String.valueOf(row[0]);
                     String feature = String.valueOf(row[1]);
@@ -95,13 +119,8 @@ public class LandlordAnalyticsService {
             }
         }
 
-        // Chuẩn bị buckets biểu đồ dòng tiền theo tháng
-        Map<String, long[]> cashflowBuckets = new LinkedHashMap<>();
-        YearMonth currentYm = YearMonth.now();
-        for (int i = safeMonths - 1; i >= 0; i--) {
-            YearMonth ym = currentYm.minusMonths(i);
-            cashflowBuckets.put(String.format("%02d/%d", ym.getMonthValue(), ym.getYear()), new long[]{0L, 0L, 0L, 0L});
-        }
+        // Chuẩn bị buckets biểu đồ dòng tiền theo bộ lọc ngày/tháng/năm hoặc N tháng gần nhất
+        Map<String, long[]> cashflowBuckets = initCashflowBuckets(safeMonths, hasDateFilter, day, month, year);
 
         long tongLichHen = 0L;
         long lichChoDuyet = 0L;
@@ -116,7 +135,9 @@ public class LandlordAnalyticsService {
 
         for (PhieuDatLich p : appointments) {
             LocalDateTime apptTime = p.getNgayHen() != null ? p.getNgayHen() : p.getThoiGianDat();
-            boolean inWindow = apptTime == null || !apptTime.isBefore(since);
+            boolean inWindow = hasDateFilter
+                    ? matchesDateFilter(apptTime, day, month, year)
+                    : (apptTime == null || !apptTime.isBefore(since));
             if (!inWindow) continue;
 
             tongLichHen++;
@@ -136,11 +157,12 @@ public class LandlordAnalyticsService {
                     : null;
             if (rStats != null) rStats[0]++;
 
-            String bucketKey = apptTime != null
-                    ? String.format("%02d/%d", apptTime.getMonthValue(), apptTime.getYear())
-                    : null;
-            if (bucketKey != null && cashflowBuckets.containsKey(bucketKey)) {
-                cashflowBuckets.get(bucketKey)[3]++;
+            String bucketKey = resolveBucketKey(apptTime, hasDateFilter, day, month, year);
+            if (bucketKey != null) {
+                long[] b = hasDateFilter && !cashflowBuckets.containsKey(bucketKey)
+                        ? cashflowBuckets.computeIfAbsent(bucketKey, k -> new long[]{0L, 0L, 0L, 0L})
+                        : cashflowBuckets.get(bucketKey);
+                if (b != null) b[3]++;
             }
 
             if (p.getTrangThai() == TrangThaiDatLich.HOAN_THANH) {
@@ -166,7 +188,10 @@ public class LandlordAnalyticsService {
         long tongTienCocThucNhan = 0L;
         long tongBoiThuongNoShow = 0L;
         for (GiaoDich gd : transactions) {
-            if (gd.getNgayGiaoDich() != null && gd.getNgayGiaoDich().isBefore(since)) continue;
+            boolean inWindow = hasDateFilter
+                    ? matchesDateFilter(gd.getNgayGiaoDich(), day, month, year)
+                    : (gd.getNgayGiaoDich() == null || !gd.getNgayGiaoDich().isBefore(since));
+            if (!inWindow) continue;
             if (gd.getTrangThai() != TrangThaiGD.THANH_CONG) continue;
             String loai = gd.getLoaiGiaoDich() != null ? gd.getLoaiGiaoDich() : "";
             long amount = gd.getSoTien() != null ? gd.getSoTien() : 0L;
@@ -179,9 +204,12 @@ public class LandlordAnalyticsService {
                     tongBoiThuongNoShow += amount;
                 }
                 if (gd.getNgayGiaoDich() != null) {
-                    String key = String.format("%02d/%d", gd.getNgayGiaoDich().getMonthValue(), gd.getNgayGiaoDich().getYear());
-                    if (cashflowBuckets.containsKey(key)) {
-                        cashflowBuckets.get(key)[0] += amount;
+                    String key = resolveBucketKey(gd.getNgayGiaoDich(), hasDateFilter, day, month, year);
+                    if (key != null) {
+                        long[] b = hasDateFilter && !cashflowBuckets.containsKey(key)
+                                ? cashflowBuckets.computeIfAbsent(key, k -> new long[]{0L, 0L, 0L, 0L})
+                                : cashflowBuckets.get(key);
+                        if (b != null) b[0] += amount;
                     }
                 }
             }
@@ -269,7 +297,8 @@ public class LandlordAnalyticsService {
         }
 
         hieuQuaTungPhong.sort(Comparator
-                .comparingLong(RoomPerformanceDTO::getSoLichHen).reversed()
+                .comparing((RoomPerformanceDTO r) -> r.getTrangThai() == TrangThaiPhongTro.HOAN_THANH)
+                .thenComparing(Comparator.comparingLong(RoomPerformanceDTO::getSoLichHen).reversed())
                 .thenComparing(Comparator.comparingLong(RoomPerformanceDTO::getLuotXem).reversed())
                 .thenComparing(RoomPerformanceDTO::getMaPhongTro));
 
@@ -329,6 +358,7 @@ public class LandlordAnalyticsService {
 
         return LandlordAnalyticsResponseDTO.builder()
                 .months(safeMonths)
+                .cacNamCoDuLieu(cacNamCoDuLieu)
                 .tongQuan(tongQuan)
                 .bieuDoDongTien(bieuDoDongTien)
                 .pheuKhachHang(pheuKhachHang)
@@ -476,6 +506,57 @@ public class LandlordAnalyticsService {
                 .map(HinhAnh::getUrl)
                 .findFirst()
                 .orElse(room.getHinhAnh().get(0).getUrl());
+    }
+
+    private static boolean matchesDateFilter(LocalDateTime dt, Integer day, Integer month, Integer year) {
+        if (dt == null) return false;
+        if (year != null && dt.getYear() != year) return false;
+        if (month != null && dt.getMonthValue() != month) return false;
+        if (day != null && dt.getDayOfMonth() != day) return false;
+        return true;
+    }
+
+    private static Map<String, long[]> initCashflowBuckets(
+            int safeMonths, boolean hasDateFilter, Integer day, Integer month, Integer year) {
+        Map<String, long[]> buckets = new LinkedHashMap<>();
+        if (!hasDateFilter) {
+            YearMonth currentYm = YearMonth.now();
+            for (int i = safeMonths - 1; i >= 0; i--) {
+                YearMonth ym = currentYm.minusMonths(i);
+                buckets.put(String.format("%02d/%d", ym.getMonthValue(), ym.getYear()), new long[]{0L, 0L, 0L, 0L});
+            }
+            return buckets;
+        }
+        if (day == null && month != null && year != null) {
+            int maxDay = YearMonth.of(year, month).lengthOfMonth();
+            for (int d = 1; d <= maxDay; d++) {
+                buckets.put(String.format("%02d/%02d", d, month), new long[]{0L, 0L, 0L, 0L});
+            }
+            return buckets;
+        }
+        if (day == null && month == null && year != null) {
+            for (int m = 1; m <= 12; m++) {
+                buckets.put(String.format("%02d/%d", m, year), new long[]{0L, 0L, 0L, 0L});
+            }
+            return buckets;
+        }
+        if (day != null && month != null && year != null) {
+            buckets.put(String.format("%02d/%02d/%d", day, month, year), new long[]{0L, 0L, 0L, 0L});
+            return buckets;
+        }
+        return buckets;
+    }
+
+    private static String resolveBucketKey(
+            LocalDateTime dt, boolean hasDateFilter, Integer day, Integer month, Integer year) {
+        if (dt == null) return null;
+        if (hasDateFilter && day == null && month != null && year != null) {
+            return String.format("%02d/%02d", dt.getDayOfMonth(), dt.getMonthValue());
+        }
+        if (hasDateFilter && day != null && month != null && year != null) {
+            return String.format("%02d/%02d/%d", dt.getDayOfMonth(), dt.getMonthValue(), dt.getYear());
+        }
+        return String.format("%02d/%d", dt.getMonthValue(), dt.getYear());
     }
 
     private static double round1(double value) {

@@ -111,7 +111,7 @@ export const MapPicker: React.FC<MapPickerProps> = ({
       <button
         type="button"
         onClick={handleCurrentLocation}
-        className="absolute top-3 right-3 z-[1000] bg-white/95 backdrop-blur-xs text-slate-700 hover:text-teal-700 px-3 py-1.5 rounded-xl shadow-md border border-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-white transition-all"
+        className="absolute top-3 right-3 z-[1000] bg-white/95 backdrop-blur-xs text-slate-700 hover:text-teal-700 px-3 py-1.5 rounded-xl shadow-md border border-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-white transition-[background-color,border-color,color,box-shadow,transform]"
       >
         <Navigation className="w-3.5 h-3.5 text-teal-600" />
         Vị trí của tôi

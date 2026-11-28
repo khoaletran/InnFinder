@@ -269,6 +269,7 @@ export interface LandlordRecommendationItem {
 
 export interface LandlordAnalyticsResponse {
   months: number;
+  cacNamCoDuLieu?: number[];
   tongQuan: LandlordAnalyticsSummary;
   bieuDoDongTien: LandlordMonthlyCashflowPoint[];
   pheuKhachHang: LandlordFunnelStats;

@@ -242,7 +242,7 @@ export const TermsPage: React.FC = () => (
             </li>
             <li>
               Tuân thủ lịch hẹn đã xác nhận, dẫn khách xem phòng và hoàn trả cọc giữ chân trực tiếp
-              cho khách tại buổi xem. Các hành vi vắng mặt (no-show), phản hồi quá hạn hoặc gian
+              cho khách tại buổi xem. Các hành vi vắng mặt, phản hồi quá hạn hoặc gian
               lận sẽ bị trừ điểm uy tín, tạm ẩn tin hoặc khóa tài khoản tùy mức độ vi phạm.
             </li>
           </ul>
@@ -490,7 +490,7 @@ export const LANDLORD_POLICY_SECTIONS: BusinessSection[] = [
           tự ý hủy lịch đã chốt với Khách thuê.
         </li>
         <li>
-          <strong>Vắng mặt tại buổi xem phòng (No-show):</strong> Trừ <strong>10 điểm</strong> cho
+          <strong>Vắng mặt tại buổi xem phòng:</strong> Trừ <strong>10 điểm</strong> cho
           mỗi lần bị xác nhận vắng mặt. Nếu vi phạm <strong>quá 2 lần trong vòng 30 ngày</strong>,
           hệ thống tự động <strong>tạm ẩn toàn bộ bài đăng trong 7 ngày</strong>.
         </li>

@@ -28,8 +28,9 @@ import static org.mockito.Mockito.*;
 class RoommateServiceTest {
     private final PhieuDatLichRepository bookings = mock(PhieuDatLichRepository.class);
     private final NguoiDungRepository users = mock(NguoiDungRepository.class);
+    private final com.innfinder.backend.repository.PhieuKhieuNaiRepository complaints = mock(com.innfinder.backend.repository.PhieuKhieuNaiRepository.class);
     private final RoommateRealtimeDbClient rtdb = mock(RoommateRealtimeDbClient.class);
-    private final RoommateService service = new RoommateService(rtdb, bookings, users);
+    private final RoommateService service = new RoommateService(rtdb, bookings, users, complaints);
     private final Input input = new Input(
             "Gò Vấp", 1, 1500000L, LocalDate.of(2027, 1, 1),
             "Cần thêm một người", "NAM", List.of("Không hút thuốc", "Sinh viên")
