@@ -125,7 +125,7 @@ export const CustomerLayout: React.FC = () => {
     >
       {/* TOP NAVBAR CỐ ĐỊNH */}
       <header className="h-16 shrink-0 backdrop-blur-md border-b border-border bg-surface/95 sticky top-0 z-40">
-        <div className="max-w-7xl w-full h-full mx-auto px-4 sm:px-6 flex items-center justify-between gap-2 xl:gap-3">
+        <div className="max-w-[1440px] w-full h-full mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 xl:gap-3">
           {/* Trái: Logo */}
           <div className="flex items-center shrink-0">
             <Link to="/" className="shrink-0 flex items-center">

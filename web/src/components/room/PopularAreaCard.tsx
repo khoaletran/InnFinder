@@ -29,7 +29,7 @@ export const PopularAreaCard: React.FC<PopularAreaProps> = ({
     <button
       type="button"
       onClick={handleClick}
-      className="group relative h-44 sm:h-52 text-left rounded-2xl overflow-hidden cursor-pointer border border-slate-200 shadow-xs transition-[background-color,border-color,color,box-shadow,transform] duration-200 hover:border-teal-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-600 bg-slate-600"
+      className="group relative h-48 sm:h-56 text-left rounded-2xl overflow-hidden cursor-pointer border border-border shadow-xs transition-[border-color,box-shadow,transform] duration-200 hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-600 bg-slate-700"
     >
       {imageUrl && failedImage !== imageUrl ? <img
         src={imageUrl}
@@ -38,12 +38,12 @@ export const PopularAreaCard: React.FC<PopularAreaProps> = ({
         loading="lazy"
         onError={() => setFailedImage(imageUrl)}
       /> : <div className="absolute inset-0 flex items-center justify-center bg-slate-700"><MapPin className="h-10 w-10 text-white/40" aria-hidden="true" /></div>}
-      <div className="absolute inset-0 bg-slate-950/45" />
-      <div className="absolute inset-0 p-4 flex flex-col justify-end text-white">
+      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/25 to-transparent" />
+      <div className="absolute inset-0 p-4 sm:p-5 flex flex-col justify-end text-white">
         <h3 className="text-base sm:text-lg font-bold tracking-tight group-hover:text-teal-200 transition-colors">
           {name}
         </h3>
-        <p className="text-xs font-medium text-slate-100 mt-0.5">{roomCountText}</p>
+        <p className="text-xs font-medium text-slate-100/95 mt-0.5">{roomCountText}</p>
       </div>
     </button>
   );

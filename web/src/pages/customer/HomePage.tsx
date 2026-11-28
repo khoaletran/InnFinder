@@ -1,6 +1,6 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Building2, Search } from 'lucide-react';
+import { ArrowRight, Building2, MapPin, Search } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PageContainer } from '@/components/common/PageContainer';
 import { PopularAreaCard } from '@/components/room/PopularAreaCard';
@@ -46,11 +46,9 @@ export const HomePage: React.FC = () => {
       ? 'grid-cols-1 max-w-sm'
       : popularAreas.length === 2
         ? 'grid-cols-1 sm:grid-cols-2'
-        : popularAreas.length === 3
-          ? 'grid-cols-1 sm:grid-cols-3'
-          : popularAreas.length === 4
-            ? 'grid-cols-2 sm:grid-cols-4'
-            : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6';
+        : popularAreas.length <= 4
+          ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+          : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6';
 
   return (
     <div className="flex-1 bg-bg flex flex-col">
@@ -125,6 +123,25 @@ export const HomePage: React.FC = () => {
                 imageUrl={area.imageUrl}
               />
             ))}
+            {popularAreas.length === 3 && (
+              <Link
+                to="/search/map"
+                className="group relative h-48 sm:h-56 rounded-2xl border border-dashed border-border-strong bg-surface p-5 flex flex-col justify-between text-left hover:border-accent transition-colors"
+              >
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent">
+                  <MapPin className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-bold text-text group-hover:text-accent transition-colors">
+                    Khám phá trên bản đồ
+                  </h3>
+                  <p className="text-xs text-text-muted mt-1 flex items-center gap-1">
+                    <span>Xem tất cả khu vực đang cho thuê</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </p>
+                </div>
+              </Link>
+            )}
           </div>
         )}
       </PageContainer>
