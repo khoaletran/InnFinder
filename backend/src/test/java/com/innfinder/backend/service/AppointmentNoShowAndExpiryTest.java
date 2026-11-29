@@ -103,6 +103,7 @@ class AppointmentNoShowAndExpiryTest {
                 giaoDichRepository,
                 transactionService
         );
+        ReflectionTestUtils.setField(bankingWebhookService, "sepayApiKey", "test-sepay-key");
 
         khachHang = NguoiDung.builder()
                 .maNguoiDung("ND202611220001")
@@ -131,7 +132,7 @@ class AppointmentNoShowAndExpiryTest {
                 .build();
 
         phieu = PhieuDatLich.builder()
-                .maDatLich("DL20261123001")
+                .maDatLich("DL202611230001")
                 .khachHang(khachHang)
                 .phongTro(phongTro)
                 .thoiGianDat(LocalDateTime.now())
@@ -510,12 +511,12 @@ class AppointmentNoShowAndExpiryTest {
                 .id(999888777L)
                 .transferType("in")
                 .transferAmount(200_000L)
-                .content("IFCOC20261122001")
+                .content("IFCOC202611220001")
                 .build();
 
         when(giaoDichRepository.existsById("SEPAY_999888777")).thenReturn(true);
 
-        var response = bankingWebhookService.xuLySePayWebhook("dummyAuth", payload);
+        var response = bankingWebhookService.xuLySePayWebhook("Apikey test-sepay-key", payload);
 
         assertTrue((Boolean) response.get("success"));
         assertTrue(response.get("message").toString().contains("đối soát trước đó"));
@@ -544,10 +545,10 @@ class AppointmentNoShowAndExpiryTest {
         when(phieuDatLichRepository.findByIdForUpdate(phieu.getMaDatLich())).thenReturn(Optional.of(phieu));
         when(giaoDichRepository.existsDepositByMaDatLich(khachHang.getMaNguoiDung(), phieu.getMaDatLich())).thenReturn(false);
 
-        var response = bankingWebhookService.xuLySePayWebhook("dummyAuth", payload);
+        var response = bankingWebhookService.xuLySePayWebhook("Apikey test-sepay-key", payload);
 
         assertTrue((Boolean) response.get("success"));
-        assertTrue(response.get("message").toString().contains("Chuyển thiếu tiền cọc"));
+        assertTrue(response.get("message").toString().contains("không khớp chính xác tiền cọc"));
 
         // Tuyệt đối không lưu giao dịch COC_XEM_PHONG và không tạo lệnh HOAN_COC đền bù
         verify(giaoDichRepository, never()).save(any(GiaoDich.class));
@@ -679,7 +680,7 @@ class AppointmentNoShowAndExpiryTest {
     }
 
     private static final String CASSO_BODY = """
-            {"error":0,"data":[{"id":888999,"tid":"FT24TEST999","description":"IFCOC20261123001",
+            {"error":0,"data":[{"id":888999,"tid":"FT24TEST999","description":"IFCOC202611230001",
             "amount":200000,"subAccId":"0383838383"}]}
             """;
 
@@ -693,7 +694,7 @@ class AppointmentNoShowAndExpiryTest {
         when(giaoDichRepository.existsById("CASSO_888999")).thenReturn(false);
         when(phieuDatLichRepository.findByIdForUpdate(phieu.getMaDatLich())).thenReturn(Optional.of(phieu));
         when(giaoDichRepository.existsDepositByMaDatLich(khachHang.getMaNguoiDung(), phieu.getMaDatLich())).thenReturn(false);
-        when(transactionService.generateMaGiaoDich()).thenReturn("GD20261123002");
+        when(transactionService.generateMaGiaoDich()).thenReturn("GD202611230002");
 
         WebhookController controller = new WebhookController(bankingWebhookService);
         ReflectionTestUtils.setField(controller, "cassoEnabled", true);
@@ -710,7 +711,7 @@ class AppointmentNoShowAndExpiryTest {
 
         ArgumentCaptor<GiaoDich> gdCaptor = ArgumentCaptor.forClass(GiaoDich.class);
         verify(giaoDichRepository).save(gdCaptor.capture());
-        assertEquals("GD20261123002", gdCaptor.getValue().getMaGiaoDich());
+        assertEquals("GD202611230002", gdCaptor.getValue().getMaGiaoDich());
         assertEquals(200_000L, gdCaptor.getValue().getSoTien());
         assertEquals("FT24TEST999", gdCaptor.getValue().getMaThamChieuNganHang());
         assertEquals("COC_XEM_PHONG", gdCaptor.getValue().getLoaiGiaoDich());
@@ -958,5 +959,132 @@ class AppointmentNoShowAndExpiryTest {
         AppException ex = assertThrows(AppException.class, () ->
                 appointmentService.taoDatLich("khach_hang", request));
         assertEquals(ErrorCode.ROOM_NOT_AVAILABLE, ex.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("TH25: SePay thiếu hoặc sai Authorization -> Từ chối ngay, không đối soát")
+    void testSePayWebhook_ThieuHoacSaiAuth_BiTuChoi() {
+        SePayWebhookPayload payload = SePayWebhookPayload.builder()
+                .id(111222333L)
+                .transferType("in")
+                .transferAmount(200_000L)
+                .content("IFCOC202611230001")
+                .build();
+
+        var missingAuthRes = bankingWebhookService.xuLySePayWebhook(null, payload);
+        assertFalse((Boolean) missingAuthRes.get("success"));
+
+        var wrongAuthRes = bankingWebhookService.xuLySePayWebhook("Apikey wrong-key", payload);
+        assertFalse((Boolean) wrongAuthRes.get("success"));
+
+        verify(phieuDatLichRepository, never()).findByIdForUpdate(anyString());
+    }
+
+    @Test
+    @DisplayName("TH26: Chuyển thừa tiền cọc -> Bỏ qua, không ghi nhận cọc")
+    void testSePayWebhook_ChuyenThuaTien_KhongGhiNhan() {
+        phieu.setTrangThai(TrangThaiDatLich.CHO_XAC_NHAN);
+        phieu.setCoc(200_000L);
+
+        SePayWebhookPayload payload = SePayWebhookPayload.builder()
+                .id(222333444L)
+                .transferType("in")
+                .transferAmount(250_000L)
+                .content("IFCOC202611230001")
+                .referenceCode("REF_OVER")
+                .build();
+
+        when(giaoDichRepository.existsById("SEPAY_222333444")).thenReturn(false);
+        when(giaoDichRepository.existsByMaThamChieuNganHang("REF_OVER")).thenReturn(false);
+        when(phieuDatLichRepository.findByIdForUpdate("DL202611230001")).thenReturn(Optional.of(phieu));
+        when(giaoDichRepository.existsDepositByMaDatLich(khachHang.getMaNguoiDung(), "DL202611230001")).thenReturn(false);
+
+        var response = bankingWebhookService.xuLySePayWebhook("Apikey test-sepay-key", payload);
+
+        assertTrue((Boolean) response.get("success"));
+        assertTrue(response.get("message").toString().contains("không khớp chính xác tiền cọc"));
+        verify(giaoDichRepository, never()).save(any(GiaoDich.class));
+    }
+
+    @Test
+    @DisplayName("TH27: SePay tiền ra chỉ hoàn tất khi đúng CHO_THANH_TOAN, loại HOAN_COC/RUT_TIEN và khớp số tiền")
+    void testSePayWebhook_TienRa_KiemTraChatChe() {
+        GiaoDich gd = GiaoDich.builder()
+                .maGiaoDich("GD202611290001")
+                .loaiGiaoDich("HOAN_COC")
+                .trangThai(TrangThaiGD.CHO_THANH_TOAN)
+                .soTien(200_000L)
+                .build();
+
+        when(giaoDichRepository.findById("GD202611290001")).thenReturn(Optional.of(gd));
+
+        SePayWebhookPayload wrongAmount = SePayWebhookPayload.builder()
+                .id(333444555L)
+                .transferType("out")
+                .transferAmount(150_000L)
+                .content("Hoan coc GD202611290001")
+                .referenceCode("REF_OUT_1")
+                .build();
+        var badRes = bankingWebhookService.xuLySePayWebhook("Apikey test-sepay-key", wrongAmount);
+        assertFalse((Boolean) badRes.get("success"));
+        assertEquals(TrangThaiGD.CHO_THANH_TOAN, gd.getTrangThai());
+
+        SePayWebhookPayload exactOut = SePayWebhookPayload.builder()
+                .id(333444556L)
+                .transferType("out")
+                .transferAmount(200_000L)
+                .content("Hoan coc GD202611290001")
+                .referenceCode("REF_OUT_2")
+                .build();
+        when(giaoDichRepository.existsByMaThamChieuNganHang("REF_OUT_2")).thenReturn(false);
+
+        var okRes = bankingWebhookService.xuLySePayWebhook("Apikey test-sepay-key", exactOut);
+        assertTrue((Boolean) okRes.get("success"));
+        assertEquals(TrangThaiGD.THANH_CONG, gd.getTrangThai());
+        assertEquals("REF_OUT_2", gd.getMaThamChieuNganHang());
+    }
+
+    @Test
+    @DisplayName("TH28: Mã cũ DL20261129001 không bị nhận nhầm đã nộp cọc từ giao dịch của DL202611290010")
+    void testLayLichHenCuaToi_KhongTrungTienToMaDatLich() {
+        PhieuDatLich phieuCu = PhieuDatLich.builder()
+                .maDatLich("DL20261129001")
+                .khachHang(khachHang)
+                .phongTro(phongTro)
+                .thoiGianDat(LocalDateTime.now())
+                .ngayHen(LocalDateTime.now().plusDays(1))
+                .trangThai(TrangThaiDatLich.CHO_XAC_NHAN)
+                .coc(200_000L)
+                .build();
+        PhieuDatLich phieuMoi = PhieuDatLich.builder()
+                .maDatLich("DL202611290010")
+                .khachHang(khachHang)
+                .phongTro(phongTro)
+                .thoiGianDat(LocalDateTime.now())
+                .ngayHen(LocalDateTime.now().plusDays(2))
+                .trangThai(TrangThaiDatLich.CHO_XAC_NHAN)
+                .coc(200_000L)
+                .build();
+        GiaoDich gdPhieuMoi = GiaoDich.builder()
+                .maGiaoDich("GD202611290001")
+                .nguoiDung(khachHang)
+                .phieuDatLich(phieuMoi)
+                .loaiGiaoDich("COC_XEM_PHONG")
+                .trangThai(TrangThaiGD.THANH_CONG)
+                .noiDung("Tự động đối soát Casso cọc xem phòng PT01 (Mã lịch: DL202611290010, ID: 1, Ref: 1)")
+                .build();
+
+        when(nguoiDungRepository.findByTenDangNhap("khach_hang")).thenReturn(Optional.of(khachHang));
+        when(phieuDatLichRepository.findByKhachHang_MaNguoiDungOrderByThoiGianDatDesc(khachHang.getMaNguoiDung()))
+                .thenReturn(List.of(phieuMoi, phieuCu));
+        when(giaoDichRepository.findSuccessfulDepositsByUserId(khachHang.getMaNguoiDung()))
+                .thenReturn(List.of(gdPhieuMoi));
+
+        var responses = appointmentService.layLichHenCuaToi("khach_hang");
+        var resMoi = responses.stream().filter(r -> "DL202611290010".equals(r.getMaDatLich())).findFirst().orElseThrow();
+        var resCu = responses.stream().filter(r -> "DL20261129001".equals(r.getMaDatLich())).findFirst().orElseThrow();
+
+        assertEquals(Boolean.TRUE, resMoi.getDaNopCoc());
+        assertEquals(Boolean.FALSE, resCu.getDaNopCoc());
     }
 }

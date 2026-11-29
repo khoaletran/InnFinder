@@ -566,7 +566,7 @@ export const TransactionsPage: React.FC = () => {
         onClose={() => setSelectedTx(null)}
         title={selectedTx ? formatTransactionType(selectedTx.loaiGiaoDich).label : 'Chi tiết giao dịch'}
         subtitle={selectedTx ? `Mã giao dịch: ${selectedTx.maGiaoDich}` : undefined}
-        maxWidth="md"
+        maxWidth="lg"
         footer={
           <div className="flex items-center justify-between w-full">
             <button
@@ -693,37 +693,43 @@ export const TransactionsPage: React.FC = () => {
                       <div className="flex items-center justify-between">
                         <span>Ngân hàng: <strong>{selectedTx.tenNganHang || 'Ngân hàng'}</strong></span>
                       </div>
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span>Số tài khoản: <strong className="font-mono text-slate-900">{selectedTx.soTaiKhoan}</strong></span>
                         <button
                           type="button"
                           onClick={() => handleCopy(selectedTx.soTaiKhoan!, 'Số tài khoản')}
-                          className="text-[10px] text-teal-600 hover:text-teal-700 font-semibold cursor-pointer"
+                          className="shrink-0 p-1 rounded-md text-teal-600 hover:text-teal-700 hover:bg-teal-50 cursor-pointer"
+                          title="Sao chép số tài khoản"
+                          aria-label="Sao chép số tài khoản"
                         >
-                          {copiedField === 'Số tài khoản' ? 'Đã chép' : 'Chép STK'}
+                          {copiedField === 'Số tài khoản' ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                         </button>
                       </div>
                       <div className="flex items-center justify-between">
                         <span>Chủ tài khoản: <strong>{accountHolder}</strong></span>
                       </div>
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span>Số tiền: <strong className="text-emerald-700 font-bold">{formatVND(selectedTx.soTien)}</strong></span>
                         <button
                           type="button"
                           onClick={() => handleCopy(selectedTx.soTien.toString(), 'Số tiền')}
-                          className="text-[10px] text-teal-600 hover:text-teal-700 font-semibold cursor-pointer"
+                          className="shrink-0 p-1 rounded-md text-teal-600 hover:text-teal-700 hover:bg-teal-50 cursor-pointer"
+                          title="Sao chép số tiền"
+                          aria-label="Sao chép số tiền"
                         >
-                          {copiedField === 'Số tiền' ? 'Đã chép' : 'Chép tiền'}
+                          {copiedField === 'Số tiền' ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                         </button>
                       </div>
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span>Nội dung CK: <strong className="font-mono text-slate-900">{description}</strong></span>
                         <button
                           type="button"
                           onClick={() => handleCopy(description, 'Nội dung chuyển khoản')}
-                          className="text-[10px] text-teal-600 hover:text-teal-700 font-semibold cursor-pointer"
+                          className="shrink-0 p-1 rounded-md text-teal-600 hover:text-teal-700 hover:bg-teal-50 cursor-pointer"
+                          title="Sao chép nội dung chuyển khoản"
+                          aria-label="Sao chép nội dung chuyển khoản"
                         >
-                          {copiedField === 'Nội dung chuyển khoản' ? 'Đã chép' : 'Chép nội dung'}
+                          {copiedField === 'Nội dung chuyển khoản' ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                         </button>
                       </div>
                     </div>

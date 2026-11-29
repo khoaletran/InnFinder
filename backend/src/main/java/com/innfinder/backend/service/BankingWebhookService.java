@@ -58,14 +58,11 @@ public class BankingWebhookService {
     @Value("${casso.secure-token:}")
     private String cassoSecureToken;
 
-    // Pattern 1: IFCOC hoặc DL theo sau là 11 số (Ví dụ: IFCOC20261119001 hoặc DL20261119001)
-    private static final Pattern PATTERN_PREFIX = Pattern.compile("(?i)(?:IFCOC|DL)\\s*(\\d{11,12})");
-    // Pattern 2: Cụm 11 số độc lập có dạng ngày yyyyMMdd (VD: 20261119001)
-    private static final Pattern PATTERN_DATE_SEQUENCE = Pattern.compile("\\b(20\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01])\\d{3,4})\\b");
+    // Pattern 1: Bắt buộc tiền tố IFCOC hoặc DL theo sau là đúng 12 số (Ví dụ: IFCOC202611290001 hoặc DL202611290001)
+    private static final Pattern PATTERN_PREFIX = Pattern.compile("(?i)(?<![A-Z0-9])(?:IFCOC|DL)\\s*(\\d{12})(?!\\d)");
 
-    // Pattern nhận diện mã giao dịch tiền ra: GD + 11 số (Ví dụ: GD20261122001)
-    private static final Pattern PATTERN_GD_PREFIX = Pattern.compile("(?i)(?:GD)\\s*(\\d{11,12})");
-    private static final Pattern PATTERN_GD_FULL = Pattern.compile("(?i)\\b(GD20\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01])\\d{3,4})\\b");
+    // Pattern nhận diện mã giao dịch tiền ra: Bắt buộc tiền tố GD + đúng 12 số (Ví dụ: GD202611290001)
+    private static final Pattern PATTERN_GD_PREFIX = Pattern.compile("(?i)(?<![A-Z0-9])GD\\s*(\\d{12})(?!\\d)");
 
     /**
      * Xử lý webhook từ SePay khi có biến động số dư tài khoản
@@ -81,12 +78,17 @@ public class BankingWebhookService {
             return Map.of("success", false, "message", "Cổng webhook SePay hiện đang bị vô hiệu hóa (disabled)");
         }
 
-        // 1. Kiểm tra API Key (nếu SePay có gửi header Authorization)
-        if (sepayApiKey != null && !sepayApiKey.isBlank() && authHeader != null) {
-            String expected = "Apikey " + sepayApiKey.trim();
-            if (!authHeader.trim().equalsIgnoreCase(expected) && !authHeader.trim().equals(sepayApiKey.trim())) {
-                log.warn("[SePay Webhook] Header Authorization không khớp: {}. Dự kiến: {}", authHeader, expected);
-            }
+        // 1. Kiểm tra API Key bắt buộc từ header Authorization
+        if (sepayApiKey == null || sepayApiKey.isBlank() || authHeader == null || authHeader.isBlank()) {
+            log.warn("[SePay Webhook] Thiếu cấu hình API Key hoặc header Authorization.");
+            return Map.of("success", false, "message", "Thiếu thông tin xác thực Authorization");
+        }
+        String trimmedKey = sepayApiKey.trim();
+        String trimmedHeader = authHeader.trim();
+        String expected = "Apikey " + trimmedKey;
+        if (!trimmedHeader.equalsIgnoreCase(expected) && !trimmedHeader.equals(trimmedKey)) {
+            log.warn("[SePay Webhook] Header Authorization không hợp lệ.");
+            return Map.of("success", false, "message", "Authorization không hợp lệ");
         }
     
         String rawContent = payload.getContent() != null ? payload.getContent() : payload.getDescription();
@@ -131,10 +133,34 @@ public class BankingWebhookService {
             return Map.of("success", true, "message", "Giao dịch đã hoàn tất trước đó");
         }
 
+        if (gd.getTrangThai() != TrangThaiGD.CHO_THANH_TOAN) {
+            log.warn("[SePay Webhook] Giao dịch {} có trạng thái {} (không phải CHO_THANH_TOAN). Bỏ qua.", maGiaoDich, gd.getTrangThai());
+            return Map.of("success", false, "message", "Giao dịch không ở trạng thái chờ thanh toán");
+        }
+
+        if (!"HOAN_COC".equals(gd.getLoaiGiaoDich()) && !"RUT_TIEN".equals(gd.getLoaiGiaoDich())) {
+            log.warn("[SePay Webhook] Giao dịch {} có loại {} không thuộc nhóm chi tiền ra. Bỏ qua.", maGiaoDich, gd.getLoaiGiaoDich());
+            return Map.of("success", false, "message", "Loại giao dịch không hỗ trợ đối soát tiền ra");
+        }
+
+        Long transferAmount = payload.getTransferAmount();
+        if (transferAmount == null || gd.getSoTien() == null || !transferAmount.equals(gd.getSoTien())) {
+            log.warn("[SePay Webhook] Số tiền chi ({}) không khớp giao dịch {} ({}). Bỏ qua.",
+                    transferAmount, maGiaoDich, gd.getSoTien());
+            return Map.of("success", false, "message", "Số tiền chi không khớp với giao dịch");
+        }
+
+        String refCode = payload.getReferenceCode() != null && !payload.getReferenceCode().isBlank()
+                ? payload.getReferenceCode().trim()
+                : (payload.getId() != null ? String.valueOf(payload.getId()) : null);
+        if (refCode != null && giaoDichRepository.existsByMaThamChieuNganHang(refCode)) {
+            log.info("[SePay Webhook] Mã tham chiếu {} đã được đối soát trước đó.", refCode);
+            return Map.of("success", true, "message", "Mã tham chiếu ngân hàng đã được đối soát trước đó");
+        }
+
         // Tự động chuyển trạng thái sang THANH_CONG
         gd.setTrangThai(TrangThaiGD.THANH_CONG);
         String timeNow = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
-        String refCode = payload.getReferenceCode() != null ? payload.getReferenceCode() : String.valueOf(payload.getId());
         gd.setMaThamChieuNganHang(refCode);
         String oldNote = gd.getNoiDung() != null ? gd.getNoiDung() : "";
         gd.setNoiDung(oldNote + " [ĐÃ TỰ ĐỘNG ĐỐI SOÁT SEPAY TIỀN RA lúc " + timeNow + " - Mã SePay: " + refCode + "]");
@@ -206,7 +232,7 @@ public class BankingWebhookService {
                         refCode
                 );
 
-                if (Boolean.TRUE.equals(res.get("success"))) {
+                if (Boolean.TRUE.equals(res.get("success")) && res.containsKey("maDatLich")) {
                     successCount++;
                 }
             }
@@ -342,11 +368,11 @@ public class BankingWebhookService {
         Long amount = transferAmount != null && transferAmount > 0 ? transferAmount : 0L;
         Long tienCocYeuCau = phieu.getCoc() != null ? phieu.getCoc() : 0L;
 
-        // QUY TẮC: Phải chuyển ĐÚNG VÀ ĐỦ số tiền cọc. Chuyển thiếu -> Không ghi nhận, không đền bù
-        if (amount < tienCocYeuCau) {
-            log.warn("[{} Webhook] Chuyển thiếu tiền cọc lịch {}: Nhận {} đ, cần {} đ. Hệ thống không ghi nhận cọc, không đền bù.",
+        // QUY TẮC: Phải chuyển ĐÚNG CHÍNH XÁC số tiền cọc. Chuyển thiếu hoặc thừa -> Không ghi nhận
+        if (!amount.equals(tienCocYeuCau)) {
+            log.warn("[{} Webhook] Chuyển sai số tiền cọc lịch {}: Nhận {} đ, cần chính xác {} đ. Hệ thống không ghi nhận cọc.",
                     providerName, maDatLich, amount, tienCocYeuCau);
-            return Map.of("success", true, "message", "Chuyển thiếu tiền cọc, hệ thống không ghi nhận");
+            return Map.of("success", true, "message", "Số tiền chuyển không khớp chính xác tiền cọc, hệ thống không ghi nhận");
         }
 
         // Chuyển đúng và đủ tiền -> Ghi nhận cọc hợp lệ để chủ trọ duyệt
@@ -387,28 +413,21 @@ public class BankingWebhookService {
     }
 
     /**
-     * Bóc tách mã lịch hẹn theo định dạng DLyyyyMMddxxx từ nội dung bất kỳ
+     * Bóc tách mã lịch hẹn theo định dạng DLyyyyMMddxxxx (12 số) từ nội dung có tiền tố IFCOC hoặc DL
      */
     public String extractMaDatLich(String content) {
         if (content == null) return null;
 
-        // Ưu tiên 1: IFCOC<11_SO> hoặc DL<11_SO>
         Matcher m1 = PATTERN_PREFIX.matcher(content);
         if (m1.find()) {
             return "DL" + m1.group(1);
-        }
-
-        // Ưu tiên 2: 11 số độc lập dạng ngày tháng sequence (yyyyMMddxxx)
-        Matcher m2 = PATTERN_DATE_SEQUENCE.matcher(content);
-        if (m2.find()) {
-            return "DL" + m2.group(1);
         }
 
         return null;
     }
 
     /**
-     * Bóc tách mã giao dịch theo định dạng GDyyyyMMddxxx từ nội dung bất kỳ
+     * Bóc tách mã giao dịch theo định dạng GDyyyyMMddxxxx (12 số) từ nội dung có tiền tố GD
      */
     public String extractMaGiaoDich(String content) {
         if (content == null) return null;
@@ -416,11 +435,6 @@ public class BankingWebhookService {
         Matcher m1 = PATTERN_GD_PREFIX.matcher(content);
         if (m1.find()) {
             return "GD" + m1.group(1);
-        }
-
-        Matcher m2 = PATTERN_GD_FULL.matcher(content);
-        if (m2.find()) {
-            return m2.group(1).toUpperCase();
         }
 
         return null;

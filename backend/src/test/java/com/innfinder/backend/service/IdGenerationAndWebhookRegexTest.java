@@ -31,20 +31,22 @@ class IdGenerationAndWebhookRegexTest {
     }
 
     @Test
-    void bankingWebhookExtractsBothLegacy3DigitAndNew4DigitCodes() {
+    void bankingWebhookExtractsStrict12DigitCodesWithRequiredPrefix() {
         BankingWebhookService webhookService = new BankingWebhookService(
                 mock(PhieuDatLichRepository.class),
                 mock(GiaoDichRepository.class),
                 mock(TransactionService.class)
         );
 
-        assertEquals("DL20261119001", webhookService.extractMaDatLich("Chuyen khoan IFCOC20261119001"));
         assertEquals("DL202611280001", webhookService.extractMaDatLich("Chuyen khoan IFCOC202611280001"));
         assertEquals("DL202611280002", webhookService.extractMaDatLich("Coc DL202611280002"));
-        assertEquals("DL202611280003", webhookService.extractMaDatLich("Noi dung 202611280003"));
+        assertNull(webhookService.extractMaDatLich("Chuyen khoan IFCOC20261119001"));
+        assertNull(webhookService.extractMaDatLich("Chuyen khoan IFCOC2026112800019"));
+        assertNull(webhookService.extractMaDatLich("Noi dung 202611280003"));
 
-        assertEquals("GD20261122001", webhookService.extractMaGiaoDich("Hoan coc GD20261122001"));
         assertEquals("GD202611280001", webhookService.extractMaGiaoDich("Rut tien GD202611280001"));
+        assertNull(webhookService.extractMaGiaoDich("Hoan coc GD20261122001"));
+        assertNull(webhookService.extractMaGiaoDich("Rut tien GD2026112800015"));
     }
 
     @Test

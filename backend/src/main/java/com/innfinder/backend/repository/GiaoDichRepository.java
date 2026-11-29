@@ -70,11 +70,23 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, String>, org
      */
     @Query("SELECT COUNT(g) > 0 FROM GiaoDich g WHERE g.nguoiDung.maNguoiDung = :maNguoiDung " +
            "AND g.loaiGiaoDich = 'COC_XEM_PHONG' AND g.trangThai = com.innfinder.backend.entity.enums.TrangThaiGD.THANH_CONG " +
-           "AND g.noiDung LIKE CONCAT('%', :maDatLich, '%')")
+           "AND (g.phieuDatLich.maDatLich = :maDatLich " +
+           "     OR (g.phieuDatLich IS NULL AND (" +
+           "         g.noiDung LIKE CONCAT('%', :maDatLich, ',%') OR " +
+           "         g.noiDung LIKE CONCAT('%', :maDatLich, ')%') OR " +
+           "         g.noiDung LIKE CONCAT('%', :maDatLich, ' %') OR " +
+           "         g.noiDung LIKE CONCAT('%', :maDatLich))))")
     boolean existsDepositByMaDatLich(@Param("maNguoiDung") String maNguoiDung, @Param("maDatLich") String maDatLich);
 
     @Query("SELECT g FROM GiaoDich g WHERE g.nguoiDung.maNguoiDung = :maNguoiDung " +
-           "AND g.loaiGiaoDich = 'HOAN_COC' AND g.noiDung LIKE CONCAT('%', :maDatLich, '%') ORDER BY g.ngayGiaoDich DESC")
+           "AND g.loaiGiaoDich = 'HOAN_COC' " +
+           "AND (g.phieuDatLich.maDatLich = :maDatLich " +
+           "     OR (g.phieuDatLich IS NULL AND (" +
+           "         g.noiDung LIKE CONCAT('%', :maDatLich, ',%') OR " +
+           "         g.noiDung LIKE CONCAT('%', :maDatLich, ')%') OR " +
+           "         g.noiDung LIKE CONCAT('%', :maDatLich, ' %') OR " +
+           "         g.noiDung LIKE CONCAT('%', :maDatLich)))) " +
+           "ORDER BY g.ngayGiaoDich DESC")
     List<GiaoDich> findRefundTransactions(@Param("maNguoiDung") String maNguoiDung, @Param("maDatLich") String maDatLich);
 
     @Query("SELECT COUNT(g) > 0 FROM GiaoDich g WHERE g.phieuDatLich.maDatLich = :maDatLich " +
@@ -87,11 +99,15 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, String>, org
            "AND g.loaiGiaoDich = 'COC_XEM_PHONG' AND g.trangThai = com.innfinder.backend.entity.enums.TrangThaiGD.THANH_CONG")
     List<String> findSuccessfulDepositContentsByUserId(@Param("maNguoiDung") String maNguoiDung);
 
-    @Query("SELECT g FROM GiaoDich g JOIN FETCH g.nguoiDung WHERE g.nguoiDung.maNguoiDung IN :userIds " +
+    @Query("SELECT g FROM GiaoDich g LEFT JOIN FETCH g.phieuDatLich WHERE g.nguoiDung.maNguoiDung = :maNguoiDung " +
+           "AND g.loaiGiaoDich = 'COC_XEM_PHONG' AND g.trangThai = com.innfinder.backend.entity.enums.TrangThaiGD.THANH_CONG")
+    List<GiaoDich> findSuccessfulDepositsByUserId(@Param("maNguoiDung") String maNguoiDung);
+
+    @Query("SELECT g FROM GiaoDich g JOIN FETCH g.nguoiDung LEFT JOIN FETCH g.phieuDatLich WHERE g.nguoiDung.maNguoiDung IN :userIds " +
            "AND g.loaiGiaoDich = 'COC_XEM_PHONG' AND g.trangThai = com.innfinder.backend.entity.enums.TrangThaiGD.THANH_CONG")
     List<GiaoDich> findSuccessfulDepositsByUserIds(@Param("userIds") List<String> userIds);
 
-    @Query("SELECT g FROM GiaoDich g WHERE g.nguoiDung.maNguoiDung = :maNguoiDung " +
+    @Query("SELECT g FROM GiaoDich g LEFT JOIN FETCH g.phieuDatLich WHERE g.nguoiDung.maNguoiDung = :maNguoiDung " +
            "AND g.loaiGiaoDich = 'HOAN_COC' ORDER BY g.ngayGiaoDich DESC")
     List<GiaoDich> findAllRefundTransactionsByUserId(@Param("maNguoiDung") String maNguoiDung);
 

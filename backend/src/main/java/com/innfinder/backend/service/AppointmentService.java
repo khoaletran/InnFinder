@@ -417,7 +417,7 @@ public class AppointmentService {
             return List.of();
         }
 
-        List<String> depositContents = giaoDichRepository.findSuccessfulDepositContentsByUserId(khachHang.getMaNguoiDung());
+        List<GiaoDich> deposits = giaoDichRepository.findSuccessfulDepositsByUserId(khachHang.getMaNguoiDung());
         boolean hasCancelledWithDeposit = list.stream().anyMatch(p ->
                 p.getTrangThai() == TrangThaiDatLich.HUY && !Boolean.TRUE.equals(p.getDaNhanLaiCoc())
                         && p.getCoc() != null && p.getCoc() > 0);
@@ -431,7 +431,7 @@ public class AppointmentService {
                 .map(phieu -> {
                     String maDatLich = phieu.getMaDatLich();
                     boolean daNop = (phieu.getCoc() == null || phieu.getCoc() == 0)
-                            || depositContents.stream().anyMatch(c -> c != null && c.contains(maDatLich));
+                            || deposits.stream().anyMatch(g -> matchesAppointmentTransaction(g, maDatLich));
                     String coverUrl = (coverMap != null && phieu.getPhongTro() != null)
                             ? coverMap.get(phieu.getPhongTro().getMaPhongTro())
                             : null;
@@ -441,13 +441,29 @@ public class AppointmentService {
                     if (phieu.getTrangThai() == TrangThaiDatLich.HUY && daNop && !Boolean.TRUE.equals(phieu.getDaNhanLaiCoc())
                             && phieu.getCoc() != null && phieu.getCoc() > 0) {
                         refundList.stream()
-                                .filter(g -> g.getNoiDung() != null && g.getNoiDung().contains(maDatLich))
+                                .filter(g -> matchesAppointmentTransaction(g, maDatLich))
                                 .findFirst()
                                 .ifPresent(resp::setThongTinHoanCoc);
                     }
                     return resp;
                 })
                 .toList();
+    }
+
+    private boolean matchesAppointmentTransaction(GiaoDich g, String maDatLich) {
+        if (g == null || maDatLich == null) {
+            return false;
+        }
+        if (g.getPhieuDatLich() != null && g.getPhieuDatLich().getMaDatLich() != null) {
+            return maDatLich.equals(g.getPhieuDatLich().getMaDatLich());
+        }
+        String noiDung = g.getNoiDung();
+        if (noiDung == null) {
+            return false;
+        }
+        return java.util.regex.Pattern.compile("(?<![A-Z0-9])" + java.util.regex.Pattern.quote(maDatLich) + "(?!\\d)")
+                .matcher(noiDung)
+                .find();
     }
 
     /**
@@ -494,8 +510,7 @@ public class AppointmentService {
                             || (phieu.getKhachHang() != null && deposits.stream().anyMatch(g ->
                                     g.getNguoiDung() != null
                                             && phieu.getKhachHang().getMaNguoiDung().equals(g.getNguoiDung().getMaNguoiDung())
-                                            && g.getNoiDung() != null
-                                            && g.getNoiDung().contains(phieu.getMaDatLich())));
+                                            && matchesAppointmentTransaction(g, phieu.getMaDatLich())));
                     return java.util.Map.entry(phieu, daNop);
                 })
                 .filter(entry -> {
