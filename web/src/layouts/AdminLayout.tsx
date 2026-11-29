@@ -28,10 +28,14 @@ export const AdminLayout: React.FC = () => {
     queryKey: ['admin', 'treasury-stats'],
     queryFn: () => adminService.getTreasuryStats(),
   });
+  const { data: txCounts } = useQuery({
+    queryKey: ['admin', 'transactions', 'counts', '', 'ALL'],
+    queryFn: () => adminService.getTransactionStatusCounts({ filterType: 'ALL' }),
+  });
   const pendingByPath: Record<string, number> = {
     '/admin/users': dashboard?.hangDoi.xacMinhChuTro ?? 0,
     '/admin/posts': dashboard?.hangDoi.tinMoi ?? 0,
-    '/admin/transactions': treasury?.soLenhRutChoDuyet ?? 0,
+    '/admin/transactions': txCounts?.CHO_THANH_TOAN ?? treasury?.soLenhRutChoDuyet ?? 0,
     '/admin/complaints': dashboard?.hangDoi.baoCaoViPham ?? 0,
   };
 

@@ -73,6 +73,8 @@ export function useRealtimeEvents() {
           void queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard-stats'] });
           void queryClient.invalidateQueries({ queryKey: ['admin', 'notifications-feed'] });
           void queryClient.invalidateQueries({ queryKey: ['admin', 'landlord-requests'] });
+          void queryClient.invalidateQueries({ queryKey: ['admin', 'transactions'] });
+          void queryClient.invalidateQueries({ queryKey: ['admin', 'treasury-stats'] });
           break;
         default:
           break;

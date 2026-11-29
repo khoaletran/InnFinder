@@ -65,7 +65,7 @@ public class TransactionService {
      * Hàm phụ trợ ghi nhận giao dịch vào CSDL
      */
     @Transactional
-    @CacheEvict(value = "admin_statistics", allEntries = true)
+    @CacheEvict(value = {"admin_statistics", "admin_status_counts"}, allEntries = true)
     public GiaoDich taoGiaoDich(NguoiDung nguoiDung, Long soTien, String loaiGiaoDich, String noiDung, TrangThaiGD trangThai) {
         GiaoDich gd = GiaoDich.builder()
                 .maGiaoDich(generateMaGiaoDich())
@@ -144,7 +144,7 @@ public class TransactionService {
      * Sử dụng Khóa bi quan findByIdForUpdate để chống Double Spending khi gửi nhiều request rút tiền cùng lúc
      */
     @Transactional
-    @CacheEvict(value = "admin_statistics", allEntries = true)
+    @CacheEvict(value = {"admin_statistics", "admin_status_counts"}, allEntries = true)
     public TransactionResponse taoYeuCauRutTien(String username, WithdrawRequest request) {
         NguoiDung user = nguoiDungRepository.findByTenDangNhap(username)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
@@ -199,7 +199,7 @@ public class TransactionService {
      * Khách hàng cập nhật lại thông tin STK khi yêu cầu hoàn cọc trước đó bị từ chối do sai STK
      */
     @Transactional
-    @CacheEvict(value = "admin_statistics", allEntries = true)
+    @CacheEvict(value = {"admin_statistics", "admin_status_counts"}, allEntries = true)
     public TransactionResponse capNhatLaiStkHoanCoc(String username, String maGiaoDich, com.innfinder.backend.dto.appointment.RetryRefundRequest request) {
         NguoiDung user = nguoiDungRepository.findByTenDangNhap(username)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
@@ -263,6 +263,7 @@ public class TransactionService {
         return TransactionResponse.fromEntity(gd);
     }
     @Transactional
+    @CacheEvict(value = {"admin_statistics", "admin_status_counts"}, allEntries = true)
     public GiaoDich taoGiaoDichLichHen(NguoiDung user, Long amount, String type, String note,
                                        TrangThaiGD status, PhieuDatLich appointment) {
         GiaoDich transaction = taoGiaoDich(user, amount, type, note, status);
