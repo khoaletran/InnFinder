@@ -52,7 +52,7 @@ const LandlordContent: React.FC = () => {
           title={title}
           onOpenMenu={() => setMobileNavOpen(true)}
         />
-        <main className="relative flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto overflow-x-clip">
+        <main className="relative flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto overflow-x-clip">
           <Outlet />
           <RouteLoadingOverlay />
         </main>

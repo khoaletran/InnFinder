@@ -9,8 +9,10 @@ import type {
   AdminReputationAdjustPayload,
   AdminReputationHistoryItem,
   AdminReviewItem,
+  AdminReviewRoomSearchItem,
   AdminRevenueInsightResponse,
   AdminRoomPageResponse,
+  AdminRoomReviewDetail,
   AdminStatisticsFilter,
   AdminStatisticsResponse,
   AdminTransactionItem,
@@ -752,6 +754,49 @@ export const adminService = {
   getReviewStarCounts: async (): Promise<Record<string, number>> => {
     const res = await axiosClient.get<unknown, Record<string, number>>('/api/admin/reviews/counts');
     return res ?? {};
+  },
+
+  searchRoomsForReviewModeration: async (keyword: string): Promise<AdminReviewRoomSearchItem[]> => {
+    const trimmed = keyword.trim();
+    if (trimmed.length < 3) return [];
+    const res = await axiosClient.get<unknown, AdminReviewRoomSearchItem[]>(
+      '/api/admin/reviews/rooms/search',
+      { params: { keyword: trimmed } },
+    );
+    return Array.isArray(res) ? res : [];
+  },
+
+  getRoomReviewsDetail: async (roomId: string): Promise<AdminRoomReviewDetail> => {
+    const res = await axiosClient.get<
+      unknown,
+      {
+        room: AdminRoomReviewDetail['room'];
+        reviews?: Array<Record<string, unknown>>;
+        reviewCount?: number;
+        avgRating?: number;
+        starCounts?: Record<string, number>;
+      }
+    >(`/api/admin/reviews/rooms/${encodeURIComponent(roomId)}`);
+
+    return {
+      room: res.room,
+      reviews: (res.reviews ?? []).map((rv) => ({
+        maDanhGia: String(rv.maDanhGia || ''),
+        phongTroId: String(rv.maPhongTro || roomId),
+        tenPhongTro: String(res.room?.tenLoaiPhong || 'Phòng trọ'),
+        diaChiPhong: String(res.room?.diaChi || ''),
+        nguoiDanhGia: String(rv.tenNguoiDanhGia || 'Khách thuê'),
+        tenDangNhap: rv.tenDangNhap ? String(rv.tenDangNhap) : undefined,
+        hinhDaiDien: rv.hinhDaiDien ? String(rv.hinhDaiDien) : undefined,
+        diem: Number(rv.diem || 5),
+        noiDung: String(rv.noiDung || ''),
+        thoiGian: String(rv.ngayDanhGia || ''),
+        trangThai: 'HIEN_THI',
+      })),
+      reviewCount: Number(res.reviewCount ?? 0),
+      avgRating: Number(res.avgRating ?? 0),
+      starCounts: res.starCounts ?? {},
+    };
   },
 
   // Tổng hợp đánh giá của toàn bộ phòng đã duyệt cho Admin kiểm duyệt

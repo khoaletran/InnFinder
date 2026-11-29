@@ -282,6 +282,26 @@ public class AdminController {
         ));
     }
 
+    @GetMapping("/reviews/rooms/search")
+    @Operation(summary = "Admin tra cứu phòng theo mã phòng hoặc thông tin chủ trọ để quản lý đánh giá")
+    public ResponseEntity<ApiResponse<List<java.util.Map<String, Object>>>> searchRoomsForReviewModeration(
+            @RequestParam String keyword) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                adminService.searchRoomsForReviewModeration(keyword),
+                "Tra cứu phòng trọ thành công"
+        ));
+    }
+
+    @GetMapping("/reviews/rooms/{roomId}")
+    @Operation(summary = "Admin xem toàn bộ thông tin phòng trọ và danh sách đánh giá của phòng đó")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> getRoomReviewsDetailForAdmin(
+            @PathVariable String roomId) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                adminService.getRoomReviewsDetailForAdmin(roomId),
+                "Lấy thông tin phòng và đánh giá thành công"
+        ));
+    }
+
     @GetMapping("/transactions/counts")
     @Operation(summary = "Lấy số lượng giao dịch Admin theo từng trạng thái (cached 45s)")
     public ResponseEntity<ApiResponse<java.util.Map<com.innfinder.backend.entity.enums.TrangThaiGD, Long>>> getTransactionStatusCounts(

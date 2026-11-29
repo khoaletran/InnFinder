@@ -221,7 +221,7 @@ export const CategoriesPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-[1280px] space-y-6">
+    <div className="w-full space-y-6">
       {/* Tabs */}
       <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="flex flex-wrap rounded-lg bg-surface-muted p-1 gap-1 text-xs">

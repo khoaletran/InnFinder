@@ -304,7 +304,7 @@ export const UsersPage: React.FC = () => {
     landlordStatusTab === 'TU_CHOI' ? (landlordRequestsPage?.totalElements ?? 0) : undefined;
 
   return (
-    <div className="mx-auto max-w-[1280px] space-y-6">
+    <div className="w-full space-y-6">
       {/* Tab Switcher & Actions */}
       <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="flex rounded-lg bg-surface-muted p-1 text-xs gap-1">

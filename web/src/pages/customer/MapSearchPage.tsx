@@ -451,7 +451,7 @@ export const MapSearchPage: React.FC = () => {
         ref={popoverBarRef}
         className="bg-white border-b border-slate-200 z-30 shrink-0"
       >
-        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 divide-y divide-slate-100">
+        <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 divide-y divide-slate-100">
           {/* Dòng 1: Tiêu đề ngữ cảnh + Chế độ Danh sách / Bản đồ */}
           <div className="py-2 flex flex-wrap items-center justify-between gap-2.5">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
@@ -464,7 +464,7 @@ export const MapSearchPage: React.FC = () => {
           {/* Dòng 2: Ô tìm vị trí + các bộ lọc popover + sắp xếp + xóa */}
           <div className="py-2.5 flex flex-wrap lg:flex-nowrap items-center gap-1.5 w-full">
             {/* 0. Thanh tìm kiếm vị trí theo nhu cầu */}
-            <div ref={locationSearchRef} className="relative w-full sm:w-64 lg:flex-1 lg:min-w-[160px] lg:max-w-[280px]">
+            <div ref={locationSearchRef} className="relative w-full sm:w-64 lg:flex-1 lg:min-w-[170px] lg:max-w-[300px]">
               <form onSubmit={handleLocationSearchSubmit} className="relative flex items-center">
                 <input
                   type="text"
@@ -557,7 +557,7 @@ export const MapSearchPage: React.FC = () => {
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <span className="max-w-[82px] xl:max-w-[104px] truncate">{priceLabel}</span>
+                <span className="max-w-[92px] xl:max-w-[148px] truncate">{priceLabel}</span>
                 <ChevronDown className="w-3.5 h-3.5 shrink-0" />
               </button>
 
@@ -623,7 +623,7 @@ export const MapSearchPage: React.FC = () => {
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <span className="max-w-[82px] xl:max-w-[104px] truncate">{categoryLabel}</span>
+                <span className="max-w-[92px] xl:max-w-[148px] truncate">{categoryLabel}</span>
                 <ChevronDown className="w-3.5 h-3.5 shrink-0" />
               </button>
 
@@ -682,7 +682,7 @@ export const MapSearchPage: React.FC = () => {
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <span className="max-w-[78px] xl:max-w-[100px] truncate">{areaLabel}</span>
+                <span className="max-w-[88px] xl:max-w-[136px] truncate">{areaLabel}</span>
                 <ChevronDown className="w-3.5 h-3.5 shrink-0" />
               </button>
 
@@ -726,7 +726,7 @@ export const MapSearchPage: React.FC = () => {
                       : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                   }`}
                 >
-                  <span className="max-w-[74px] xl:max-w-[92px] truncate">{capacityLabel}</span>
+                  <span className="max-w-[84px] xl:max-w-[128px] truncate">{capacityLabel}</span>
                   <ChevronDown className="w-3.5 h-3.5 shrink-0" />
                 </button>
 
@@ -888,7 +888,7 @@ export const MapSearchPage: React.FC = () => {
       </section>
 
       {/* SPLIT 38/62 (DESKTOP) & LIST/MAP TOGGLE (MOBILE) */}
-      <div className="flex-1 w-full max-w-[1360px] mx-auto min-h-0 lg:px-6 lg:py-4 overflow-hidden">
+      <div className="flex-1 w-full max-w-[1440px] mx-auto min-h-0 lg:px-8 lg:py-4 overflow-hidden">
         <div className="w-full h-full min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,38fr)_minmax(0,62fr)] grid-rows-[minmax(0,1fr)] lg:gap-4 overflow-hidden">
           {/* CỘT TRÁI (38%): DANH SÁCH CARD NHỎ KHI QUÉT & CARD CHI TIẾT KHI CHỌN PHÒNG */}
           <div

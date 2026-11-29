@@ -178,7 +178,7 @@ export const PostsPage: React.FC = () => {
   const totalPages = Math.max(roomsPage?.totalPages ?? 1, 1);
 
   return (
-    <div className="mx-auto max-w-[1280px] space-y-6">
+    <div className="w-full space-y-6">
       {/* Status Tab Bar (giống mẫu tab Lịch xem phòng) */}
       <StatusTabBar
         ariaLabel="Lọc bài đăng theo trạng thái"

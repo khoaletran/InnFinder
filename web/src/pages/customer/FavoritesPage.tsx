@@ -466,7 +466,7 @@ export const FavoritesPage: React.FC = () => {
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <span className="max-w-[78px] xl:max-w-[96px] truncate">{priceLabel}</span>
+                <span className="max-w-[92px] xl:max-w-[148px] truncate">{priceLabel}</span>
                 <ChevronDown className="w-3.5 h-3.5 shrink-0" />
               </button>
 
@@ -519,7 +519,7 @@ export const FavoritesPage: React.FC = () => {
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <span className="max-w-[78px] xl:max-w-[96px] truncate">{categoryLabel}</span>
+                <span className="max-w-[92px] xl:max-w-[148px] truncate">{categoryLabel}</span>
                 <ChevronDown className="w-3.5 h-3.5 shrink-0" />
               </button>
 
@@ -576,7 +576,7 @@ export const FavoritesPage: React.FC = () => {
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <span className="max-w-[78px] xl:max-w-[96px] truncate">{areaLabel}</span>
+                <span className="max-w-[88px] xl:max-w-[136px] truncate">{areaLabel}</span>
                 <ChevronDown className="w-3.5 h-3.5 shrink-0" />
               </button>
 
@@ -620,7 +620,7 @@ export const FavoritesPage: React.FC = () => {
                       : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                   }`}
                 >
-                  <span className="max-w-[74px] xl:max-w-[88px] truncate">{capacityLabel}</span>
+                  <span className="max-w-[84px] xl:max-w-[128px] truncate">{capacityLabel}</span>
                   <ChevronDown className="w-3.5 h-3.5 shrink-0" />
                 </button>
 
@@ -731,7 +731,7 @@ export const FavoritesPage: React.FC = () => {
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <span className="max-w-[78px] xl:max-w-[96px] truncate">{provinceLabel}</span>
+                <span className="max-w-[92px] xl:max-w-[148px] truncate">{provinceLabel}</span>
                 <ChevronDown className="w-3.5 h-3.5 shrink-0" />
               </button>
 

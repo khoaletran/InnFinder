@@ -1338,6 +1338,167 @@ public class AdminService {
     }
 
     @Transactional(readOnly = true)
+    public List<Map<String, Object>> searchRoomsForReviewModeration(String keyword) {
+        String trimmed = keyword != null ? keyword.trim() : "";
+        if (trimmed.length() < 3) {
+            return List.of();
+        }
+        List<PhongTro> rooms = phongTroRepository.adminSearchRoomsForReviews(trimmed, PageRequest.of(0, 20));
+        if (rooms.isEmpty()) {
+            return List.of();
+        }
+        List<String> roomIds = rooms.stream().map(PhongTro::getMaPhongTro).toList();
+
+        Map<String, String> coverByRoomId = new HashMap<>();
+        if (entityManager != null) {
+            List<HinhAnh> images = entityManager.createQuery(
+                            "SELECT h FROM HinhAnh h WHERE h.phongTro.maPhongTro IN :ids", HinhAnh.class)
+                    .setParameter("ids", roomIds)
+                    .getResultList();
+            for (HinhAnh ha : images) {
+                if (ha.getPhongTro() != null && ha.getPhongTro().getMaPhongTro() != null) {
+                    coverByRoomId.putIfAbsent(ha.getPhongTro().getMaPhongTro(), ha.getUrl());
+                }
+            }
+        }
+
+        Map<String, Long> countByRoomId = new HashMap<>();
+        Map<String, Double> avgByRoomId = new HashMap<>();
+        if (danhGiaRepository != null) {
+            for (Object[] row : danhGiaRepository.countAndAvgByPhongTroIds(roomIds)) {
+                if (row != null && row.length >= 3 && row[0] instanceof String rId) {
+                    countByRoomId.put(rId, row[1] instanceof Number c ? c.longValue() : 0L);
+                    avgByRoomId.put(rId, row[2] instanceof Number a ? Math.round(a.doubleValue() * 10.0) / 10.0 : 0.0);
+                }
+            }
+        }
+
+        List<Map<String, Object>> result = new ArrayList<>(rooms.size());
+        for (PhongTro pt : rooms) {
+            NguoiDung ctUser = pt.getChuPhongTro() != null ? pt.getChuPhongTro().getNguoiDung() : null;
+            String tenChuTro = ctUser != null
+                    ? (ctUser.getHoVaTen() != null && !ctUser.getHoVaTen().isBlank() ? ctUser.getHoVaTen() : ctUser.getTenDangNhap())
+                    : "Chủ trọ";
+
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("maPhongTro", pt.getMaPhongTro());
+            item.put("diaChi", pt.getDiaChi());
+            item.put("tenLoaiPhong", pt.getLoaiPhong() != null ? pt.getLoaiPhong().getTenLoaiPhongTro() : "Phòng trọ");
+            item.put("giaThue", pt.getGiaThue());
+            item.put("dienTich", pt.getDienTich());
+            item.put("trangThai", pt.getTrangThai());
+            item.put("maChuTro", pt.getChuPhongTro() != null ? pt.getChuPhongTro().getMaChuTro() : null);
+            item.put("tenChuTro", tenChuTro);
+            item.put("sdtChuTro", ctUser != null ? ctUser.getSdt() : null);
+            item.put("emailChuTro", ctUser != null ? ctUser.getEmail() : null);
+            item.put("diemUyTinChuTro", pt.getChuPhongTro() != null && pt.getChuPhongTro().getDiemUyTin() != null ? pt.getChuPhongTro().getDiemUyTin() : 100);
+            item.put("hinhAnhDaiDien", coverByRoomId.get(pt.getMaPhongTro()));
+            item.put("reviewCount", countByRoomId.getOrDefault(pt.getMaPhongTro(), 0L));
+            item.put("avgRating", avgByRoomId.getOrDefault(pt.getMaPhongTro(), 0.0));
+            result.add(item);
+        }
+        result.sort((a, b) -> Long.compare(
+                ((Number) b.getOrDefault("reviewCount", 0L)).longValue(),
+                ((Number) a.getOrDefault("reviewCount", 0L)).longValue()
+        ));
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getRoomReviewsDetailForAdmin(String roomId) {
+        PhongTro pt = phongTroRepository.findByMaPhongTro(roomId)
+                .orElseThrow(() -> new AppException(ErrorCode.ROOM_NOT_FOUND));
+
+        List<String> imageUrls = new ArrayList<>();
+        if (pt.getHinhAnh() != null) {
+            for (HinhAnh ha : pt.getHinhAnh()) {
+                if (ha.getUrl() != null && !ha.getUrl().isBlank()) {
+                    imageUrls.add(ha.getUrl());
+                }
+            }
+        }
+        List<String> tienIchNames = new ArrayList<>();
+        if (pt.getDsTienIch() != null) {
+            for (TienIch ti : pt.getDsTienIch()) {
+                if (ti.getTenTienIch() != null && !ti.getTenTienIch().isBlank()) {
+                    tienIchNames.add(ti.getTenTienIch());
+                }
+            }
+        }
+
+        NguoiDung ctUser = pt.getChuPhongTro() != null ? pt.getChuPhongTro().getNguoiDung() : null;
+        String tenChuTro = ctUser != null
+                ? (ctUser.getHoVaTen() != null && !ctUser.getHoVaTen().isBlank() ? ctUser.getHoVaTen() : ctUser.getTenDangNhap())
+                : "Chủ trọ";
+
+        Map<String, Object> roomInfo = new LinkedHashMap<>();
+        roomInfo.put("maPhongTro", pt.getMaPhongTro());
+        roomInfo.put("diaChi", pt.getDiaChi());
+        roomInfo.put("tenLoaiPhong", pt.getLoaiPhong() != null ? pt.getLoaiPhong().getTenLoaiPhongTro() : "Phòng trọ");
+        roomInfo.put("giaThue", pt.getGiaThue());
+        roomInfo.put("cocPhong", pt.getCocPhong());
+        roomInfo.put("giaDien", pt.getGiaDien());
+        roomInfo.put("giaNuocGia", pt.getGiaNuoc() != null ? pt.getGiaNuoc().getGia() : 0L);
+        roomInfo.put("giaNuocTheoNguoi", pt.getGiaNuoc() != null && Boolean.TRUE.equals(pt.getGiaNuoc().getTheoNguoi()));
+        roomInfo.put("dienTich", pt.getDienTich());
+        roomInfo.put("soNguoi", pt.getSoNguoi());
+        roomInfo.put("trangThai", pt.getTrangThai());
+        roomInfo.put("tamAn", pt.isTamAn());
+        roomInfo.put("thoiGianDang", pt.getThoiGianDang());
+        roomInfo.put("moTa", pt.getMoTa());
+        roomInfo.put("hinhAnhUrls", imageUrls);
+        roomInfo.put("tienIch", tienIchNames);
+        roomInfo.put("maChuTro", pt.getChuPhongTro() != null ? pt.getChuPhongTro().getMaChuTro() : null);
+        roomInfo.put("tenChuTro", tenChuTro);
+        roomInfo.put("sdtChuTro", ctUser != null ? ctUser.getSdt() : null);
+        roomInfo.put("emailChuTro", ctUser != null ? ctUser.getEmail() : null);
+        roomInfo.put("avatarChuTro", ctUser != null ? ctUser.getHinhDaiDien() : null);
+        roomInfo.put("diemUyTinChuTro", pt.getChuPhongTro() != null && pt.getChuPhongTro().getDiemUyTin() != null ? pt.getChuPhongTro().getDiemUyTin() : 100);
+
+        List<DanhGia> rawReviews = danhGiaRepository != null
+                ? danhGiaRepository.findByPhongTro_MaPhongTroOrderByNgayDanhGiaDesc(roomId)
+                : List.of();
+
+        Map<String, Long> starCounts = new LinkedHashMap<>();
+        for (int s = 5; s >= 1; s--) {
+            starCounts.put(String.valueOf(s), 0L);
+        }
+        long sumDiem = 0;
+        List<Map<String, Object>> reviewItems = new ArrayList<>(rawReviews.size());
+        for (DanhGia rv : rawReviews) {
+            int d = rv.getDiem() != null ? rv.getDiem() : 5;
+            sumDiem += d;
+            starCounts.computeIfPresent(String.valueOf(d), (k, v) -> v + 1L);
+
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("maDanhGia", rv.getMaDanhGia());
+            item.put("maPhongTro", roomId);
+            item.put("maNguoiDung", rv.getNguoiDung() != null ? rv.getNguoiDung().getMaNguoiDung() : "");
+            item.put("tenNguoiDanhGia", rv.getNguoiDung() != null
+                    ? (rv.getNguoiDung().getHoVaTen() != null && !rv.getNguoiDung().getHoVaTen().isBlank()
+                            ? rv.getNguoiDung().getHoVaTen()
+                            : rv.getNguoiDung().getTenDangNhap())
+                    : "Khách thuê");
+            item.put("tenDangNhap", rv.getNguoiDung() != null ? rv.getNguoiDung().getTenDangNhap() : "");
+            item.put("hinhDaiDien", rv.getNguoiDung() != null ? rv.getNguoiDung().getHinhDaiDien() : null);
+            item.put("diem", d);
+            item.put("noiDung", rv.getNoiDung() != null ? rv.getNoiDung() : "");
+            item.put("ngayDanhGia", rv.getNgayDanhGia());
+            reviewItems.add(item);
+        }
+
+        double avgRating = rawReviews.isEmpty() ? 0.0 : Math.round((sumDiem * 10.0) / rawReviews.size()) / 10.0;
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("room", roomInfo);
+        res.put("reviews", reviewItems);
+        res.put("reviewCount", rawReviews.size());
+        res.put("avgRating", avgRating);
+        res.put("starCounts", starCounts);
+        return res;
+    }
+
+    @Transactional(readOnly = true)
     public AdminTransactionResponseDTO getTransactionById(String id) {
         GiaoDich gd = giaoDichRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.TRANSACTION_NOT_FOUND));

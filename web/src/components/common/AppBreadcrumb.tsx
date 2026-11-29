@@ -156,7 +156,7 @@ export const AppBreadcrumb: React.FC<AppBreadcrumbProps> = ({
     >
       <div
         className={`${
-          fullWidth ? 'w-full px-4 sm:px-6' : 'max-w-[1200px] w-full mx-auto px-4 sm:px-6'
+          fullWidth ? 'w-full px-4 sm:px-6 lg:px-8' : 'max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8'
         } h-9 flex items-center gap-3 text-xs font-medium text-text-muted min-w-0`}
       >
         {resolvedItems.length > 1 && (

@@ -162,6 +162,7 @@ public class ReviewService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(value = {"admin_statistics", "admin_status_counts"}, allEntries = true)
     public void deleteReview(String id) {
         DanhGia dg = danhGiaRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.REVIEW_NOT_FOUND));

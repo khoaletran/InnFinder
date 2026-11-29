@@ -246,7 +246,7 @@ export const TransactionsPage: React.FC = () => {
     tongQuyThucTe > 0 ? Math.min(100, Math.max(0, Math.round((tongDoanhThu * 100) / tongQuyThucTe))) : 0;
 
   return (
-    <div className="mx-auto max-w-[1280px] space-y-6">
+    <div className="w-full space-y-6">
       <Card className="rounded-xl border border-border border-t-[3px] border-t-tone-teal-base bg-surface p-4 sm:p-5">
         <Card.Header className="p-0 space-y-2.5">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">

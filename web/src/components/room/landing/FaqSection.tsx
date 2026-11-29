@@ -29,7 +29,7 @@ export const FaqSection: React.FC = () => {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   return (
-    <section aria-labelledby="home-faq-title" className="border-t border-border bg-surface py-8 sm:py-10">
+    <section aria-labelledby="home-faq-title" className="border-t border-border bg-bg py-8 sm:py-10">
       <PageContainer width="wide" className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12">
         <div>
           <span className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] bg-accent-soft text-accent">

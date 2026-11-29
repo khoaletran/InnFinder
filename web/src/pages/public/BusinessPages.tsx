@@ -50,7 +50,7 @@ const LegalPageShell: React.FC<LegalPageShellProps> = ({
   const { pathname } = useLocation();
 
   return (
-    <div className="max-w-[1200px] w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b border-slate-100">
           <div className="flex items-start gap-4">

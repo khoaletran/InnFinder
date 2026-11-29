@@ -96,7 +96,7 @@ export const LandlordRoomDetailPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="max-w-5xl mx-auto py-16 flex flex-col items-center justify-center text-slate-500 gap-2">
+      <div className="w-full py-16 flex flex-col items-center justify-center text-slate-500 gap-2">
         <Loader2 className="w-6 h-6 animate-spin text-teal-700" />
         <p className="text-sm">Đang tải thông tin phòng trọ…</p>
       </div>
@@ -126,7 +126,7 @@ export const LandlordRoomDetailPage: React.FC = () => {
   const roomAppointments = appointments.filter((a) => a.maPhongTro === room.maPhongTro);
 
   return (
-    <div className="max-w-5xl w-full mx-auto space-y-5">
+    <div className="w-full space-y-5">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-200/80">
         <div className="flex items-center gap-3 min-w-0">

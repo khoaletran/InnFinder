@@ -6,7 +6,7 @@ import { InnFinderLogo } from '@/components/common/InnFinderLogo';
 export const Footer: React.FC = () => {
   return (
     <footer className="bg-sidebar-bg text-sidebar-text pt-14 pb-10 border-t border-[var(--sidebar-border)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-10 pb-10 border-b border-[var(--sidebar-border)]">
           <div className="md:col-span-1 space-y-4">
             <Link to="/" className="flex items-center gap-2.5">

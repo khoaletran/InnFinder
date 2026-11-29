@@ -263,7 +263,7 @@ export function RoommateListPage() {
         ref={popoverBarRef}
         className="bg-surface border-b border-border shrink-0"
       >
-        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 divide-y divide-slate-100">
+        <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 divide-y divide-slate-100">
           {/* Dòng 1: Tabs ngữ cảnh + Tạo bài + Chế độ Danh sách / Bản đồ */}
           <div className="py-2.5 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -574,7 +574,7 @@ export function RoommateListPage() {
       </section>
 
       {/* KHU VỰC KẾT QUẢ */}
-      <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-10 space-y-5 flex-1">
+      <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-10 space-y-5 flex-1">
         {effectiveTab === 'ALL' && (
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
             <p>
@@ -1012,7 +1012,7 @@ export function RoommateMyApplicationsPage() {
 
   return (
     <div className="flex-1 bg-slate-50">
-      <main className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 space-y-4">
+      <main className="mx-auto max-w-[1440px] w-full px-4 py-6 sm:px-6 lg:px-8 space-y-4">
         <Card className="bg-surface rounded-[var(--radius-card)] border border-border overflow-x-clip p-0">
           <Card.Header className="p-0 border-b border-border sticky top-16 z-30 bg-surface/95 backdrop-blur-md rounded-t-[var(--radius-card)]">
             {/* Hàng 1: Chuyển Đơn đã gửi / Đơn nhận được + Tìm kiếm + Sort + Làm mới + Thêm */}
@@ -1668,7 +1668,7 @@ export function RoommateCreatePage() {
 
   return (
     <div className="flex-1 bg-slate-50">
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-[1440px] w-full px-4 py-6 sm:px-6 lg:px-8">
         {booking.isPending && <LoadingSpinner label="Đang xác minh phiếu thuê…" />}
 
         {booking.error && (
@@ -1972,7 +1972,7 @@ export function RoommateDetailPage() {
 
   return (
     <div className="flex-1 bg-slate-50">
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-[1440px] w-full px-4 py-6 sm:px-6 lg:px-8">
         {detail.isPending && <LoadingSpinner fullHeight label="Đang tải bài ở ghép…" />}
 
         {detail.error && (

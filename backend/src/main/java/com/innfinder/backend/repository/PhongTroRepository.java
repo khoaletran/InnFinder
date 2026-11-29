@@ -105,4 +105,15 @@ public interface PhongTroRepository extends JpaRepository<PhongTro, String>, Jpa
 
     @Query(value = "SELECT ma_phong_tro FROM phong_tro WHERE ma_phong_tro LIKE CONCAT(:prefix, '%') AND CHAR_LENGTH(ma_phong_tro) = 14 ORDER BY ma_phong_tro DESC LIMIT 1", nativeQuery = true)
     String findMaxMaPhongTroByPrefix(@Param("prefix") String prefix);
+
+    @EntityGraph(attributePaths = {"loaiPhong", "chuPhongTro", "chuPhongTro.nguoiDung"})
+    @Query("SELECT p FROM PhongTro p JOIN p.chuPhongTro c JOIN c.nguoiDung u "
+            + "WHERE p.maPhongTro LIKE CONCAT(:kw, '%') "
+            + "OR c.maChuTro LIKE CONCAT(:kw, '%') "
+            + "OR u.sdt = :kw "
+            + "OR u.email = :kw "
+            + "OR u.tenDangNhap = :kw "
+            + "OR u.hoVaTen LIKE CONCAT(:kw, '%') "
+            + "ORDER BY p.thoiGianDang DESC")
+    List<PhongTro> adminSearchRoomsForReviews(@Param("kw") String kw, Pageable pageable);
 }

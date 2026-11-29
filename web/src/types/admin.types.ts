@@ -302,6 +302,8 @@ export interface AdminReviewItem {
   tenPhongTro: string;
   diaChiPhong?: string;
   nguoiDanhGia: string;
+  tenDangNhap?: string;
+  hinhDaiDien?: string;
   diem: number;
   noiDung: string;
   thoiGian: string;
@@ -309,6 +311,54 @@ export interface AdminReviewItem {
   trangThai: 'HIEN_THI' | 'AN';
   tongDanhGiaPhong?: number;
   diemTrungBinhPhong?: number;
+}
+
+export interface AdminReviewRoomSearchItem {
+  maPhongTro: string;
+  diaChi: string;
+  tenLoaiPhong: string;
+  giaThue: number;
+  dienTich: number;
+  trangThai: TrangThaiPhongTro;
+  maChuTro: string;
+  tenChuTro: string;
+  sdtChuTro?: string;
+  emailChuTro?: string;
+  diemUyTinChuTro: number;
+  hinhAnhDaiDien?: string;
+  reviewCount: number;
+  avgRating: number;
+}
+
+export interface AdminRoomReviewDetail {
+  room: {
+    maPhongTro: string;
+    diaChi: string;
+    tenLoaiPhong: string;
+    giaThue: number;
+    cocPhong: number;
+    giaDien: number;
+    giaNuocGia: number;
+    giaNuocTheoNguoi: boolean;
+    dienTich: number;
+    soNguoi: number;
+    trangThai: TrangThaiPhongTro;
+    tamAn: boolean;
+    thoiGianDang: string;
+    moTa?: string;
+    hinhAnhUrls: string[];
+    tienIch: string[];
+    maChuTro?: string;
+    tenChuTro: string;
+    sdtChuTro?: string;
+    emailChuTro?: string;
+    avatarChuTro?: string;
+    diemUyTinChuTro: number;
+  };
+  reviews: AdminReviewItem[];
+  reviewCount: number;
+  avgRating: number;
+  starCounts: Record<string, number>;
 }
 
 export interface AdminAppointmentItem {

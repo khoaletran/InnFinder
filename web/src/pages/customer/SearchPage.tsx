@@ -288,7 +288,7 @@ export const SearchPage: React.FC = () => {
         ref={popoverBarRef}
         className="bg-surface border-b border-border shrink-0"
       >
-        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 divide-y divide-slate-100">
+        <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 divide-y divide-slate-100">
           {/* Dòng 1: Tiêu đề ngữ cảnh + Chế độ Danh sách / Bản đồ */}
           <div className="py-2 flex flex-wrap items-center justify-between gap-2.5">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
@@ -302,7 +302,7 @@ export const SearchPage: React.FC = () => {
           <div className="py-2.5 flex flex-col lg:flex-row lg:flex-nowrap lg:items-center gap-1.5 w-full">
             <form
               onSubmit={handleSearchSubmit}
-              className="flex items-center w-full lg:flex-1 lg:min-w-[140px] lg:max-w-[260px]"
+              className="flex items-center w-full lg:flex-1 lg:min-w-[160px] lg:max-w-[300px]"
             >
               <div className="flex-1 relative flex items-center">
                 <input
@@ -335,7 +335,7 @@ export const SearchPage: React.FC = () => {
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <span className="max-w-[82px] xl:max-w-[104px] truncate">{priceLabel}</span>
+                <span className="max-w-[92px] xl:max-w-[148px] truncate">{priceLabel}</span>
                 <ChevronDown className="w-3.5 h-3.5 shrink-0" />
               </button>
 
@@ -403,7 +403,7 @@ export const SearchPage: React.FC = () => {
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <span className="max-w-[82px] xl:max-w-[104px] truncate">{categoryLabel}</span>
+                <span className="max-w-[92px] xl:max-w-[148px] truncate">{categoryLabel}</span>
                 <ChevronDown className="w-3.5 h-3.5 shrink-0" />
               </button>
 
@@ -464,7 +464,7 @@ export const SearchPage: React.FC = () => {
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <span className="max-w-[78px] xl:max-w-[100px] truncate">{areaLabel}</span>
+                <span className="max-w-[88px] xl:max-w-[136px] truncate">{areaLabel}</span>
                 <ChevronDown className="w-3.5 h-3.5 shrink-0" />
               </button>
 
@@ -509,7 +509,7 @@ export const SearchPage: React.FC = () => {
                       : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                   }`}
                 >
-                  <span className="max-w-[74px] xl:max-w-[92px] truncate">{capacityLabel}</span>
+                  <span className="max-w-[84px] xl:max-w-[128px] truncate">{capacityLabel}</span>
                   <ChevronDown className="w-3.5 h-3.5 shrink-0" />
                 </button>
 
@@ -624,7 +624,7 @@ export const SearchPage: React.FC = () => {
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <span className="max-w-[82px] xl:max-w-[104px] truncate">{provinceLabel}</span>
+                <span className="max-w-[92px] xl:max-w-[148px] truncate">{provinceLabel}</span>
                 <ChevronDown className="w-3.5 h-3.5 shrink-0" />
               </button>
 
@@ -752,7 +752,7 @@ export const SearchPage: React.FC = () => {
       </section>
 
       {/* DANH SÁCH KẾT QUẢ TOÀN CHIỀU RỘNG */}
-      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 flex-1 flex flex-col gap-5">
+      <div className="max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 flex-1 flex flex-col gap-5">
 
         {error ? (
           <div className="bg-white rounded-2xl border border-red-200 p-6 text-center space-y-3 shadow-xs">

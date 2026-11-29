@@ -277,7 +277,7 @@ export const ComplaintsAdminPage: React.FC = () => {
   const filtered = complaints.filter((c) => c.trangThai === statusFilter);
 
   return (
-    <div className="mx-auto max-w-[1280px] space-y-6">
+    <div className="w-full space-y-6">
       {/* Filter Tabs & Create Support Ticket Button */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <StatusTabBar

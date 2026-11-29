@@ -296,7 +296,7 @@ export const FeaturedRoomsSection: React.FC = () => {
                 type="button"
                 aria-label="Trang phòng trước"
                 onClick={() => setPage((p) => Math.max(0, Math.min(p, totalPages - 1) - 1))}
-                className="absolute left-2 xl:-left-5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full border border-border-strong bg-surface/95 text-text shadow-md backdrop-blur-sm flex items-center justify-center hover:border-accent hover:text-accent transition-all cursor-pointer"
+                className="absolute left-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full border border-border-strong bg-surface/95 text-text shadow-md backdrop-blur-sm flex items-center justify-center hover:border-accent hover:text-accent transition-all cursor-pointer"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -308,7 +308,7 @@ export const FeaturedRoomsSection: React.FC = () => {
                 onClick={() =>
                   setPage((p) => Math.min(totalPages - 1, Math.min(p, totalPages - 1) + 1))
                 }
-                className="absolute right-2 xl:-right-5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full border border-border-strong bg-surface/95 text-text shadow-md backdrop-blur-sm flex items-center justify-center hover:border-accent hover:text-accent transition-all cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full border border-border-strong bg-surface/95 text-text shadow-md backdrop-blur-sm flex items-center justify-center hover:border-accent hover:text-accent transition-all cursor-pointer"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
