@@ -47,23 +47,23 @@ const renderPartyDecisionBadge = (
 ) => {
   if (decision === true) {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">
-        <Check className="w-3 h-3 stroke-[2.5]" />
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 whitespace-nowrap shrink-0">
+        <Check className="w-3 h-3 stroke-[2.5] shrink-0" />
         {agreeLabel}
       </span>
     );
   }
   if (decision === false) {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">
-        <X className="w-3 h-3 stroke-[2.5]" />
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 whitespace-nowrap shrink-0">
+        <X className="w-3 h-3 stroke-[2.5] shrink-0" />
         {declineLabel}
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700">
-      <Clock className="w-3 h-3" />
+    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700 whitespace-nowrap shrink-0">
+      <Clock className="w-3 h-3 shrink-0" />
       Chờ xác nhận
     </span>
   );
@@ -313,10 +313,10 @@ export const RentalTimeline: React.FC<RentalTimelineProps> = ({
               </p>
 
               {step.showDualDecision && (
-                <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-white rounded-lg border border-slate-100">
-                    <span className="text-[11px] font-semibold text-slate-600 flex items-center gap-1.5">
-                      <User className="w-3.5 h-3.5 text-teal-600" />
+                <div className="mt-2.5 grid grid-cols-1 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-white rounded-lg border border-slate-100">
+                    <span className="text-[11px] font-semibold text-slate-600 flex items-center gap-1.5 whitespace-nowrap">
+                      <User className="w-3.5 h-3.5 text-teal-600 shrink-0" />
                       Khách hàng:
                     </span>
                     {renderPartyDecisionBadge(
@@ -326,9 +326,9 @@ export const RentalTimeline: React.FC<RentalTimelineProps> = ({
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-white rounded-lg border border-slate-100">
-                    <span className="text-[11px] font-semibold text-slate-600 flex items-center gap-1.5">
-                      <Home className="w-3.5 h-3.5 text-teal-600" />
+                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-white rounded-lg border border-slate-100">
+                    <span className="text-[11px] font-semibold text-slate-600 flex items-center gap-1.5 whitespace-nowrap">
+                      <Home className="w-3.5 h-3.5 text-teal-600 shrink-0" />
                       Chủ trọ:
                     </span>
                     {renderPartyDecisionBadge(
