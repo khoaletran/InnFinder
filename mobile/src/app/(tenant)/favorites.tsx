@@ -1,65 +1,45 @@
 // mobile/src/app/(tenant)/favorites.tsx
 import React, { useEffect, useState } from "react";
-import { View, Text, FlatList, ActivityIndicator } from "react-native";
+import { View, Text, FlatList, ActivityIndicator, TextInput } from "react-native";
 import { Button } from "heroui-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { roomService } from "../../services/room.service";
 import { RoomSummaryResponse } from "../../types/room.types";
 import { useFilterStore } from "../../store/useFilterStore";
-import { useAuthStore } from "../../store/useAuthStore";
+import { FilterModal } from "../../components/room/FilterModal";
+import { useQueries } from '@tanstack/react-query';
+import type { RoomFilterRequest } from '../../types/room.types';
 import { RoomCard } from "../../components/room/RoomCard";
 
 export default function TenantFavoritesScreen() {
-  const { favoriteIds, localFavoriteRooms, loadFavoritesFromStorage } =
-    useFilterStore();
-  const { isAuthenticated } = useAuthStore();
-  const [backendFavorites, setBackendFavorites] = useState<
-    RoomSummaryResponse[]
-  >([]);
-  const [loading, setLoading] = useState<boolean>(true);
-
-  useEffect(() => {
-    loadData();
-  }, [isAuthenticated]);
-
-  const loadData = async () => {
-    setLoading(true);
-    // 1. Luôn đọc các phòng từ AsyncStorage trong máy trước
-    await loadFavoritesFromStorage();
-
-    // 2. Nếu đã đăng nhập: chỉ tải thêm danh sách của tài khoản về để hiển thị chung
-    if (isAuthenticated) {
-      try {
-        const data = await roomService.getMyFavorites();
-        setBackendFavorites(data || []);
-
-        const backendIds = (data || []).map((r) => r.maPhongTro);
-        const currentIds = useFilterStore.getState().favoriteIds;
-        // Gộp thêm ID backend vào ID trong máy
-        useFilterStore
-          .getState()
-          .setFavoriteIds(Array.from(new Set([...currentIds, ...backendIds])));
-      } catch (e) {
-        console.warn("Lỗi lấy yêu thích từ backend:", e);
-      }
-    }
-    setLoading(false);
-  };
-
-  // 3. Gộp cả phòng từ máy (AsyncStorage) và phòng từ Backend lại để hiển thị (bỏ trùng)
-  const combinedRooms = Array.from(
-    new Map(
-      [...localFavoriteRooms, ...backendFavorites].map((item) => [
-        item.maPhongTro,
-        item,
-      ]),
-    ).values(),
-  );
-
-  const displayFavorites = combinedRooms.filter((r) =>
-    favoriteIds.includes(r.maPhongTro),
-  );
+  const {localFavoriteRooms, favoritesLoading:loading, favoritesError, loadFavoritesFromStorage} = useFilterStore();
+  const [keyword,setKeyword]=useState('');
+  const [sort,setSort]=useState(0);
+  const [filters,setFilters]=useState<RoomFilterRequest>({});
+  const [open,setOpen]=useState(false);
+  const amenities=filters.dsTienIch ?? [];
+  const details=useQueries({queries:localFavoriteRooms.map(room=>({
+    queryKey:['favorite-room-detail',room.maPhongTro],
+    enabled:amenities.length>0,staleTime:300000,
+    queryFn:()=>roomService.getRoomDetail(room.maPhongTro)
+  }))});
+  const normalize=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
+  const displayFavorites=localFavoriteRooms.filter((r,i)=>
+    normalize(r.tenLoaiPhong+' '+r.diaChi).includes(normalize(keyword.trim()))
+    && (filters.minGia===undefined || r.giaThue>=filters.minGia)
+    && (filters.minDienTich===undefined || r.dienTich>=filters.minDienTich)
+    && (filters.minGiaDien===undefined || (r.giaDien??-1)>=filters.minGiaDien)
+    && (filters.minGiaNuoc===undefined || (r.giaNuoc?.gia??-1)>=filters.minGiaNuoc)
+    && (!filters.maLpt || r.maLpt===filters.maLpt)
+    && (filters.maxGia===undefined || r.giaThue<=filters.maxGia)
+    && (filters.maxDienTich===undefined || r.dienTich<=filters.maxDienTich)
+    && (filters.soNguoi===undefined || r.soNguoi>=filters.soNguoi)
+    && (filters.maxGiaDien===undefined || (r.giaDien??Infinity)<=filters.maxGiaDien)
+    && (filters.maxGiaNuoc===undefined || (r.giaNuoc?.gia??Infinity)<=filters.maxGiaNuoc)
+    && (filters.nuocTheoNguoi===undefined || r.giaNuoc?.theoNguoi===filters.nuocTheoNguoi)
+    && amenities.every(id=>details[i]?.data?.dsTienIch.some(a=>a.maTienIch===id)));
+  if(sort) displayFavorites.sort((a,b)=>sort===1?a.giaThue-b.giaThue:sort===2?b.giaThue-a.giaThue:b.dienTich-a.dienTich);
   return (
     <View className="flex-1 pt-safe bg-slate-50">
       {/* 1. Header chuẩn phong cách InnFinder */}
@@ -75,14 +55,21 @@ export default function TenantFavoritesScreen() {
           </View>
           <View className="px-2.5 py-1 rounded-full bg-teal-50 border border-teal-200">
             <Text className="text-xs font-bold text-teal-700">
-              {favoriteIds.length} phòng
+              {displayFavorites.length} phòng
             </Text>
           </View>
         </View>
       </View>
 
+      <View className="px-4 py-2 bg-white">
+        <TextInput accessibilityLabel="Tìm trong yêu thích" placeholder="Tìm theo địa chỉ, loại phòng" value={keyword} onChangeText={setKeyword}/>
+        <View className="flex-row justify-between"><Text onPress={()=>setOpen(true)} className="py-2 text-teal-700">Bộ lọc</Text><Text onPress={()=>setSort(v=>(v+1)%4)} className="py-2 text-teal-700">{['Thứ tự đã lưu','Giá tăng dần','Giá giảm dần','Diện tích lớn'][sort]} ⇅</Text></View>
+        <FilterModal visible={open} onClose={()=>setOpen(false)} scopedFilter={filters} onScopedChange={setFilters}/>
+        {amenities.length>0 && details.some(d=>d.isError) && <Text onPress={()=>details.forEach(d=>{if(d.isError)void d.refetch()})}>Chưa tải đủ tiện ích · Thử lại</Text>}
+        {favoritesError && <Text onPress={loadFavoritesFromStorage}>Không tải được danh sách · Thử lại</Text>}
+      </View>
       {/* 2. Danh sách phòng yêu thích từ Backend */}
-      {loading ? (
+      {loading || (amenities.length>0 && details.some(d=>d.isPending)) ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="large" color="#0D9488" />
         </View>
@@ -105,19 +92,19 @@ export default function TenantFavoritesScreen() {
                 />
               </View>
               <Text className="text-sm font-semibold text-slate-700">
-                Chưa có phòng yêu thích
+                {localFavoriteRooms.length?"Không có phòng khớp bộ lọc":"Chưa có phòng yêu thích"}
               </Text>
               <Text className="text-xs text-slate-400 mt-1 text-center">
-                Nhấn biểu tượng trái tim ở phòng trọ bất kỳ để lưu lại xem sau.
+                {localFavoriteRooms.length?"Thử đổi điều kiện hoặc xóa bộ lọc.":"Nhấn biểu tượng trái tim ở phòng trọ để lưu lại."}
               </Text>
               <Button
                 variant="primary"
                 size="md"
-                onPress={() => router.push("/(tenant)" as any)}
+                onPress={() => {if(localFavoriteRooms.length){setKeyword("");setFilters({});}else router.push("/(tenant)");}}
                 className="mt-4 rounded-full bg-teal-600 active:bg-teal-700"
               >
                 <Button.Label className="text-white font-bold text-xs">
-                  Khám phá phòng ngay
+                  {localFavoriteRooms.length?"Xóa bộ lọc":"Khám phá phòng ngay"}
                 </Button.Label>
               </Button>
             </View>

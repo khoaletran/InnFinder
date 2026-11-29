@@ -1,3 +1,7 @@
+import {useQuery} from '@tanstack/react-query';
+import { CommutePanel } from '../../components/room/CommutePanel';
+import { getValidCoords } from '../../utils/roomCoordinates';
+import { DiscoveryShelf } from '../../components/room/DiscoveryShelf';
 // mobile/src/app/room/[id].tsx
 import React, { useEffect, useState, useRef } from "react";
 import {
@@ -34,6 +38,8 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 export default function RoomDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const reviews=useQuery({queryKey:['room-reviews',id],enabled:!!id,queryFn:()=>roomService.getRoomReviews(id)});
+  const [showAllReviews,setShowAllReviews]=useState(false);
   const [room, setRoom] = useState<RoomDetailResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
@@ -235,6 +241,7 @@ export default function RoomDetailScreen() {
       maPhongTro: room.maPhongTro,
       diaChi: room.diaChi,
       giaThue: room.giaThue,
+      giaDien: room.giaDien, giaNuoc: room.giaNuoc,
       dienTich: room.dienTich,
       soNguoi: room.soNguoi,
       maLpt: room.loaiPhong?.maLpt || "",
@@ -249,22 +256,9 @@ export default function RoomDetailScreen() {
       thoiGianDang: room.thoiGianDang,
       trangThai: room.trangThai,
     };
-    // 1. Cập nhật State + Lưu vào AsyncStorage (dù chưa đăng nhập vẫn lưu thành công)
-    const nextState = await toggleFavorite(summaryRoom, isAuthenticated);
-    // 2. CHỈ KHI ĐÃ ĐĂNG NHẬP MỚI ĐỒNG BỘ THÊM XUỐNG DB BACKEND
-    if (isAuthenticated) {
-      try {
-        if (nextState) {
-          await roomService.addFavorite(room.maPhongTro);
-        } else {
-          await roomService.removeFavorite(room.maPhongTro);
-        }
-      } catch (err) {
-        console.warn("Lỗi sync yêu thích lên backend:", err);
-      }
-    }
+    try { await toggleFavorite(summaryRoom, isAuthenticated); }
+    catch { Alert.alert("Yêu thích","Chưa lưu được thay đổi."); }
   };
-
   const handleCall = () => {
     if (room?.chuTro?.sdt) Linking.openURL(`tel:${room.chuTro.sdt}`);
   };
@@ -409,7 +403,7 @@ export default function RoomDetailScreen() {
               {(room.giaThue / 1_000_000).toFixed(1)} triệu/tháng
             </Text>
             <Text className="text-slate-500 text-xs">
-              Đặt cọc: {(room.coc / 1_000_000).toFixed(1)} triệu
+              Cọc hợp đồng: {(room.coc / 1_000_000).toFixed(1)} triệu
             </Text>
           </View>
 
@@ -479,7 +473,7 @@ export default function RoomDetailScreen() {
 
         {/* 5. Thông tin Chủ trọ dùng Avatar HeroUI */}
         {room.chuTro && (
-          <View className="p-5 flex-row items-center justify-between border-b border-slate-100 pb-28">
+          <View className="p-5 flex-row items-center justify-between border-b border-slate-100">
             <View className="flex-row items-center gap-3">
               <Avatar size="md" color="accent">
                 <Avatar.Fallback>
@@ -495,12 +489,22 @@ export default function RoomDetailScreen() {
                   {room.chuTro.hoTen || "Chủ trọ"}
                 </Text>
                 <Text className="text-xs text-teal-700 font-semibold mt-0.5">
-                  Điểm uy tín: {room.chuTro.diemUyTin ?? 100}/100
+                  {room.chuTro.diemUyTin == null ? "Chưa có điểm uy tín" : (room.chuTro.diemUyTin >= 90 ? "Uy tín cao · " : "Điểm uy tín · ")+room.chuTro.diemUyTin+"/100"}
                 </Text>
               </View>
             </View>
           </View>
         )}
+        {getValidCoords(room) && <CommutePanel origin={getValidCoords(room)!}/>}
+        <View className="mx-4 my-3 gap-2">
+          <Text className="font-bold text-lg">Đánh giá từ khách đã xem {reviews.data ? '('+reviews.data.length+')':''}</Text>
+          {reviews.isPending?<ActivityIndicator/>:reviews.isError?<Text onPress={()=>void reviews.refetch()}>Chưa tải được đánh giá · Thử lại</Text>:!reviews.data.length?<Text>Chưa có đánh giá cho phòng này.</Text>:reviews.data.slice(0,showAllReviews?undefined:3).map(review=><View key={review.maDanhGia} className="border-b border-slate-200 py-2">
+            <Text className="font-semibold">{review.tenDangNhap || 'Khách thuê'} · {review.diem}/5</Text>
+            <Text>{review.noiDung}</Text>
+          </View>)}
+          {(reviews.data?.length??0)>3 && <Text className="py-2 text-teal-700" onPress={()=>setShowAllReviews(v=>!v)}>{showAllReviews?'Thu gọn':'Xem tất cả đánh giá'}</Text>}
+        </View>
+        <View className="pb-28"><DiscoveryShelf roomId={room.maPhongTro}/></View>
       </ScrollView>
 
       {/* 6. Fixed Bottom Action Bar */}

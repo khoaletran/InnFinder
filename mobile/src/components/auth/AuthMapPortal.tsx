@@ -31,6 +31,7 @@ export type AuthMode = 'login' | 'register';
 
 interface AuthMapPortalProps {
   initialMode?: AuthMode;
+  bookingRoomId?: string;
   roommatePostId?: string;
 }
 
@@ -70,7 +71,7 @@ const InnFinderPinIcon: React.FC<{ size?: number }> = ({ size = 48 }) => (
 
 export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({
   initialMode = 'login',
-  roommatePostId,
+  bookingRoomId, roommatePostId,
 }) => {
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -415,6 +416,9 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({
 
       if (profile.vaiTro === 'QUAN_TRI' || authRes.vaiTro === 'QUAN_TRI') {
         router.replace('/(admin)');
+      } else if (bookingRoomId) {
+        if(useAuthStore.getState().activeMode==='LANDLORD') useAuthStore.getState().switchMode();
+        router.replace({ pathname:'/booking/schedule-modal',params:{roomId:bookingRoomId}});
       } else if (roommatePostId) {
         router.replace({ pathname: '/roommates/[id]', params: { id: roommatePostId } });
       } else if (profile.chuTro) {

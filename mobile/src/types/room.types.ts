@@ -118,6 +118,12 @@ export interface ReviewResponseDTO {
 // 8. DTO Tham số lọc phòng
 export interface RoomFilterRequest {
   keyword?: string;
+  area?: string;
+  minGiaDien?: number;
+  minGiaNuoc?: number;
+  maxGiaDien?: number;
+  maxGiaNuoc?: number;
+  nuocTheoNguoi?: boolean;
   minGia?: number;
   maxGia?: number;
   minDienTich?: number;
