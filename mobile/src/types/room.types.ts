@@ -119,6 +119,7 @@ export interface ReviewResponseDTO {
 export interface RoomFilterRequest {
   keyword?: string;
   area?: string;
+  minDiemUyTin?: number;
   minGiaDien?: number;
   minGiaNuoc?: number;
   maxGiaDien?: number;

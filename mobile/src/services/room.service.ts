@@ -12,10 +12,11 @@ import { PageResponse } from "../types/api.types";
 
 export const roomService = {
   // 1. Tìm kiếm và lọc phòng trọ phân trang
-  searchRooms: (filter?: Partial<RoomFilterRequest>) => {
+  searchRooms: (filter?: Partial<RoomFilterRequest>, signal?: AbortSignal) => {
     return axiosClient.get<any, PageResponse<RoomSummaryResponse>>(
       "/api/rooms",
       {
+        signal,
         params: { ...filter, dsTienIch: filter?.dsTienIch?.join(",") || undefined },
       },
     );

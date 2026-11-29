@@ -52,9 +52,14 @@ export async function fetchRoadRoute(
   const cached = routeCache.get(key);
   if (cached) return cached;
 
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  if (signal?.aborted) controller.abort();
+  const timer = setTimeout(abort, 8000);
   try {
     const url = `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
-    const res = await fetch(url, { signal });
+    const res = await fetch(url, { signal: controller.signal });
     if (res.ok) {
       const data = (await res.json()) as {
         code?: string;
@@ -65,14 +70,14 @@ export async function fetchRoadRoute(
         }>;
       };
       const first = data.routes?.[0];
-      if (data.code === 'Ok' && first) {
+      if (data.code === 'Ok' && first && Number.isFinite(first.distance) && first.distance >= 0 && Number.isFinite(first.duration) && first.duration >= 0) {
         const coords: [number, number][] = (first.geometry?.coordinates ?? []).map(
           ([lng, lat]) => [lat, lng],
         );
         const result: RouteResult = {
           distanceMeters: first.distance,
           durationSeconds: first.duration,
-          routeCoords: coords.length >= 2 ? coords : [[from.lat, from.lng], [to.lat, to.lng]],
+          routeCoords: coords.length >= 2 && coords.every(([lat,lng]) => Number.isFinite(lat) && Math.abs(lat)<=90 && Number.isFinite(lng) && Math.abs(lng)<=180) ? coords : [[from.lat, from.lng], [to.lat, to.lng]],
           isEstimate: false,
         };
         routeCache.set(key, result);
@@ -81,6 +86,9 @@ export async function fetchRoadRoute(
     }
   } catch (err: unknown) {
     if (signal?.aborted) throw err;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
   }
 
   const straightMeters = haversineDistanceMeters(from, to);

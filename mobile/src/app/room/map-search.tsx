@@ -130,7 +130,7 @@ export default function MapSearchScreen() {
               {filter.keyword || "Bản đồ phòng trọ"}
             </Text>
             <Text className="text-[10px] text-teal-700 font-bold">
-              {nearby?'Trong 5 km':'Kết quả tìm kiếm'} · {filteredRooms.length} phòng trọ
+              {nearby?'Trong 5 km':'Kết quả tìm kiếm'} · {filteredRooms.length} phòng đã tải
             </Text>
           </View>
           {nearby && <Text className="p-2 text-teal-700" onPress={()=>{setNearby(false);setSelectedRoom(null);fitResults();}}>Tất cả</Text>}

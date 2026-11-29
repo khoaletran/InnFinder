@@ -23,7 +23,7 @@ function SavedPlaces({origin,storageKey}:{origin:Coords;storageKey:string}){
     let active=true;
     AsyncStorage.getItem(storageKey).then(raw=>{
       const data=JSON.parse(raw??'[]');
-      if(active)setPlaces(Array.isArray(data)?data.filter(p=>p && typeof p.id==='string' && Number.isFinite(p.lat) && Number.isFinite(p.lng)):[]);
+      if(active)setPlaces(Array.isArray(data)?data.filter(p=>p && typeof p.id==='string' && Number.isFinite(p.lat) && Math.abs(p.lat)<=90 && Number.isFinite(p.lng) && Math.abs(p.lng)<=180 && typeof p.title==='string' && typeof p.fullAddress==='string'):[]);
     }).catch(()=>{if(active)setPlaces([])});
     return ()=>{active=false;};
   },[storageKey]);
@@ -40,7 +40,7 @@ function SavedPlaces({origin,storageKey}:{origin:Coords;storageKey:string}){
   const points=route.data?.routeCoords.map(([latitude,longitude])=>({latitude,longitude}))??[];
   return <View className="mx-4 my-3 gap-2">
     <Text className="font-bold text-lg">Từ phòng đến nơi bạn thường đến</Text>
-    <MapView key={place?.id??'room'} style={{height:180,borderRadius:12}} initialRegion={{latitude:(origin.lat+(place?.lat??origin.lat))/2,longitude:(origin.lng+(place?.lng??origin.lng))/2,latitudeDelta:Math.max(.015,Math.abs(origin.lat-(place?.lat??origin.lat))*1.7),longitudeDelta:Math.max(.015,Math.abs(origin.lng-(place?.lng??origin.lng))*1.7)}}>
+    <MapView key={origin.lat+','+origin.lng+':'+(place?.id??'room')} style={{height:180,borderRadius:12}} initialRegion={{latitude:(origin.lat+(place?.lat??origin.lat))/2,longitude:(origin.lng+(place?.lng??origin.lng))/2,latitudeDelta:Math.max(.015,Math.abs(origin.lat-(place?.lat??origin.lat))*1.7),longitudeDelta:Math.max(.015,Math.abs(origin.lng-(place?.lng??origin.lng))*1.7)}}>
       <Marker coordinate={coordinate(origin)} title="Phòng trọ"/>
       {place && <Marker coordinate={coordinate(place)} title={place.title} pinColor="#0f766e"/>}
       {points.length>1 && <Polyline coordinates={points} strokeColor="#0f766e" strokeWidth={3}/>}

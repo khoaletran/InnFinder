@@ -31,6 +31,7 @@ export default function TenantFavoritesScreen() {
     && (filters.minDienTich===undefined || r.dienTich>=filters.minDienTich)
     && (filters.minGiaDien===undefined || (r.giaDien??-1)>=filters.minGiaDien)
     && (filters.minGiaNuoc===undefined || (r.giaNuoc?.gia??-1)>=filters.minGiaNuoc)
+    && (filters.minDiemUyTin===undefined || r.diemUyTinChuTro>=filters.minDiemUyTin)
     && (!filters.maLpt || r.maLpt===filters.maLpt)
     && (filters.maxGia===undefined || r.giaThue<=filters.maxGia)
     && (filters.maxDienTich===undefined || r.dienTich<=filters.maxDienTich)

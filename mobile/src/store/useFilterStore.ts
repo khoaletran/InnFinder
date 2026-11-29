@@ -91,6 +91,7 @@ export const useFilterStore = create<FilterState>((set, get) => ({
     if (f.maLpt && f.maLpt.trim() !== "") count++;
     // Tiện ích chỉ tính là 1 tiêu chí bộ lọc
     if (f.dsTienIch && f.dsTienIch.length > 0) count++;
+    if(f.minDiemUyTin!==undefined) count++;
     if(f.area) count++;
     if(f.minGiaDien!==undefined || f.minGiaNuoc!==undefined || f.maxGiaDien!==undefined || f.maxGiaNuoc!==undefined || f.nuocTheoNguoi!==undefined) count++;
     return count;

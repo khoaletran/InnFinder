@@ -57,6 +57,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
     ['minGia','Giá thuê từ (đ/tháng)'],['minDienTich','Diện tích từ (m²)'],
     ['minGiaDien','Giá điện từ (đ/kWh)'],['minGiaNuoc','Giá nước từ (đ)']
   ] as const;
+  const [reputation,setReputation]=useState<number>();
   const [electric,setElectric]=useState('');
   const [water,setWater]=useState('');
   const [unit,setUnit]=useState<boolean>();
@@ -87,6 +88,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
     if (visible) {
       setMinimums(Object.fromEntries(lowerBounds.map(([key])=>[key,filter[key]?.toString()??''])));
       setSort((filter.sortBy??'thoiGianDang')+':'+(filter.sortDirection??'DESC'));
+      setReputation(filter.minDiemUyTin);
       setElectric(filter.maxGiaDien?.toString() ?? '');
       setWater(filter.maxGiaNuoc?.toString() ?? '');
       setUnit(filter.nuocTheoNguoi);
@@ -106,6 +108,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
       Alert.alert('Kiểm tra bộ lọc','Mức tối thiểu phải nhỏ hơn hoặc bằng mức tối đa.'); return;
     }
     setFilter({
+      minDiemUyTin:reputation,
       sortBy,sortDirection:direction==='ASC'?'ASC':'DESC',
       minGiaDien:minimums.minGiaDien?Number(minimums.minGiaDien):undefined,
       minGiaNuoc:minimums.minGiaNuoc?Number(minimums.minGiaNuoc):undefined,
@@ -130,6 +133,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
     setSelectedLpt(undefined);
     setSelectedPeople(undefined);
     setSelectedAmenities([]);
+    setReputation(undefined);
     setMinimums({});setSort('thoiGianDang:DESC');
     setElectric(''); setWater(''); setUnit(undefined);
     if(onScopedChange) onScopedChange({}); else store.resetFilter();
@@ -345,6 +349,10 @@ export const FilterModal: React.FC<FilterModalProps> = ({
             <Text className="font-bold text-base mb-2">Mức tối thiểu</Text>
             {lowerBounds.map(([key,label])=><TextInput key={key} accessibilityLabel={label} placeholder={label} value={minimums[key]??''} onChangeText={v=>setMinimums(prev=>({...prev,[key]:v.replace(/[^0-9]/g,'')}))} keyboardType="number-pad" maxLength={10} className="p-3 mb-2 rounded-xl border border-slate-200"/>)}
             {!scopedFilter && <><Text className="font-bold text-base mb-2">Sắp xếp</Text><View className="flex-row flex-wrap gap-2 mb-4">{Object.entries({'thoiGianDang:DESC':'Mới nhất','giaThue:ASC':'Giá thấp','giaThue:DESC':'Giá cao','dienTich:DESC':'Diện tích lớn','giaDien:ASC':'Điện rẻ','giaNuoc:ASC':'Nước rẻ'}).map(([key,label])=><Text key={key} className="p-2" onPress={()=>setSort(key)} style={{color:sort===key?'#0f766e':'#475569',fontWeight:sort===key?'bold':'normal'}}>{label}</Text>)}</View></>}
+            <Text className="font-bold text-base mb-2">Uy tín chủ trọ</Text>
+            <View className="flex-row flex-wrap gap-2 mb-4">
+              {[undefined,70,81,90].map(value=><Text key={value??'all'} className="p-2" onPress={()=>setReputation(value)} style={{color:reputation===value?'#0f766e':'#475569',fontWeight:reputation===value?'bold':'normal'}}>{value===undefined?'Tất cả':value+' điểm trở lên'}</Text>)}
+            </View>
             {/* 5. Tiện ích */}
             <Text className="font-bold text-slate-800 text-base mb-2">
               Tiện ích

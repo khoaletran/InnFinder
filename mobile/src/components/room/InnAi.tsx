@@ -38,7 +38,7 @@ function Conversation({path}:{path:string}) {
   }
   async function send(text:string){
     const message=text.trim();
-    if(!message || pending.current) return;
+    if(!message || message.length>1500 || pending.current) return;
     const controller=new AbortController();
     pending.current=controller;
     setBusy(true);setError('');
@@ -66,9 +66,11 @@ function Conversation({path}:{path:string}) {
     } catch (cause) {
       if(!controller.signal.aborted)setError(cause instanceof Error && cause.message ? cause.message : 'Chưa gửi được. Bạn có thể thử lại.');
     }
-    finally {pending.current=null;if(!controller.signal.aborted)setBusy(false);}
+    finally {
+      if(pending.current===controller){pending.current=null;setBusy(false);}
+    }
   }
-  function close(){pending.current?.abort();setBusy(false);setOpen(false);}
+  function close(){pending.current?.abort();pending.current=null;setBusy(false);setOpen(false);}
   return <>
     <Pressable accessibilityRole="button" onPress={()=>setOpen(true)} style={{position:'absolute',right:14,...(path==='/room/map-search'?{top:insets.top+148}:{bottom:insets.bottom+82}),backgroundColor:'#0f766e',paddingHorizontal:14,paddingVertical:10,borderRadius:24}}><Text style={{color:'white',fontWeight:'700'}}>InnAi</Text></Pressable>
     <Modal visible={open} onRequestClose={close} animationType="slide">
