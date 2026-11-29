@@ -137,7 +137,6 @@ export const TransactionsPage: React.FC = () => {
         keyword: submittedKeyword || undefined,
         filterType,
       }),
-    staleTime: 45_000,
   });
 
   useEffect(() => {
@@ -226,15 +225,16 @@ export const TransactionsPage: React.FC = () => {
     return <StatusBadge className={tone.bg + ' ' + tone.text} dotClass={tone.dot}>{badge.label}</StatusBadge>;
   };
 
-  const statusCounts = txStatusCounts ?? {
-    CHO_THANH_TOAN: 0,
-    THANH_CONG: 0,
-    HOAN_TIEN: 0,
-    THAT_BAI: 0,
-  };
   const filtered = txPage?.content ?? [];
   const totalElements = txPage?.totalElements ?? 0;
   const totalPages = Math.max(txPage?.totalPages ?? 1, 1);
+  const statusCounts: Record<TrangThaiGD, number> = {
+    CHO_THANH_TOAN: txStatusCounts?.CHO_THANH_TOAN ?? 0,
+    THANH_CONG: txStatusCounts?.THANH_CONG ?? 0,
+    HOAN_TIEN: txStatusCounts?.HOAN_TIEN ?? 0,
+    THAT_BAI: txStatusCounts?.THAT_BAI ?? 0,
+    ...(!isLoading && !isFetching && txPage ? { [statusFilter]: txPage.totalElements } : {}),
+  };
 
   const tongDoanhThu = treasury?.tongDoanhThu ?? 0;
   const quyTamGiuCoc = treasury?.quyTamGiuCoc ?? 0;

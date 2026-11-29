@@ -406,8 +406,13 @@ public class BankingWebhookService {
 
     private void evictAdminStatisticsCache() {
         try {
-            if (cacheManager != null && cacheManager.getCache("admin_statistics") != null) {
-                cacheManager.getCache("admin_statistics").clear();
+            if (cacheManager != null) {
+                if (cacheManager.getCache("admin_statistics") != null) {
+                    cacheManager.getCache("admin_statistics").clear();
+                }
+                if (cacheManager.getCache("admin_status_counts") != null) {
+                    cacheManager.getCache("admin_status_counts").clear();
+                }
             }
         } catch (Exception ignored) {}
     }
