@@ -24,7 +24,7 @@ public class RoomRecommendationController {
     @GetMapping("/recommendations")
     public ApiResponse<List<RoomSummaryResponse>> getPersonalized(
             @RequestParam(value = "recentIds", required = false) List<String> recentIds,
-            @RequestParam(value = "limit", defaultValue = "8") @Min(1) @Max(24) int limit) {
+            @RequestParam(value = "limit", defaultValue = "8") @Min(1) @Max(32) int limit) {
         return ApiResponse.ok(
                 recommendationService.getPersonalizedRecommendations(recentIds, limit),
                 "Lấy danh sách phòng gợi ý thành công"

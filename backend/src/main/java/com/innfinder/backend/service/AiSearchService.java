@@ -58,8 +58,16 @@ public class AiSearchService {
     }
 
     public Result search(String prompt, RoomFilterRequest filter, int limit, String sort) {
-        List<RoomDiscoveryService.Document> candidates = discovery.find(filter);
-        if (candidates.isEmpty()) return new Result(List.of(), "FILTERED");
+        return rankCandidates(discovery.find(filter), prompt, filter, limit, sort);
+    }
+
+    public Result rankCandidates(
+            List<RoomDiscoveryService.Document> candidates,
+            String prompt,
+            RoomFilterRequest filter,
+            int limit,
+            String sort) {
+        if (candidates == null || candidates.isEmpty()) return new Result(List.of(), "FILTERED");
         Map<String, PhongTroVector> stored = vectors.findAllById(candidates.stream()
                 .map(r -> r.summary().getMaPhongTro()).toList()).stream()
                 .collect(Collectors.toMap(PhongTroVector::getMaPhongTro, v -> v));

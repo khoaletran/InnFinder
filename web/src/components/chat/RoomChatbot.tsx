@@ -19,11 +19,13 @@ import { chatService } from "@/services/chat.service";
 import { ROOM_CHAT_REFERENCE_PATTERN } from "@/constants/ai";
 import { useChatStore } from "@/store/useChatStore";
 import { useAuthStore } from "@/store/useAuthStore";
+import { useFavoriteStore } from "@/store/useFavoriteStore";
 import { useRoomFilterStore } from "@/store/useRoomFilterStore";
 import type { ChatRequest } from "@/types/chat.types";
 import type { RoomSummaryResponse } from "@/types/room.types";
 import { resolveBestPlaceMatch } from "@/utils/geocoding";
 import { ChatRoomCard } from "./ChatRoomCard";
+import { ChatRoommateCard } from "./ChatRoommateCard";
 
 const STARTERS = [
   "Phòng dưới 3 triệu ở Gò Vấp",
@@ -418,6 +420,7 @@ export function RoomChatbot() {
       targetLat: targetPlace?.lat,
       targetLng: targetPlace?.lng,
       targetPlaceName: targetPlace?.name ?? placeQuery ?? undefined,
+      favoriteRoomIds: useFavoriteStore.getState().favoriteIds.slice(0, 50),
     };
     try {
       const response = await mutateAsync({
@@ -837,6 +840,13 @@ export function RoomChatbot() {
                         )
                       }
                       onBook={(r) => openBooking(r.maPhongTro)}
+                    />
+                  ))}
+                  {message.roommatePosts?.map((post, index) => (
+                    <ChatRoommateCard
+                      key={post.id}
+                      post={post}
+                      index={index}
                     />
                   ))}
                   {message.searchMode === "FILTERED" &&

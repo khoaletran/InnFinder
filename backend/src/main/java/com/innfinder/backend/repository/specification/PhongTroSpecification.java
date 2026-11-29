@@ -62,12 +62,18 @@ public class PhongTroSpecification {
     public static Specification<PhongTro> buildFilter(RoomFilterRequest filter) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
-            // 1. RÀNG BUỘC BẮT BUỘC: Chỉ lấy phòng ĐÃ DUYỆT cho khách vãng lai & không thuộc chủ trọ đang tạm ẩn
+            // 1. RÀNG BUỘC BẮT BUỘC: Chỉ lấy phòng ĐÃ DUYỆT cho khách vãng lai & không thuộc chủ trọ đang tạm ẩn hoặc bị khóa
+            var landlordJoin = root.join("chuPhongTro", JoinType.INNER);
+            var landlordUserJoin = landlordJoin.join("nguoiDung", JoinType.LEFT);
             predicates.add(cb.equal(root.get("trangThai"), TrangThaiPhongTro.DA_DUYET));
             predicates.add(cb.isFalse(root.get("tamAn")));
             predicates.add(cb.or(
-                    cb.isNull(root.get("chuPhongTro").get("tamAnDen")),
-                    cb.lessThanOrEqualTo(root.get("chuPhongTro").get("tamAnDen"), LocalDateTime.now())
+                    cb.isNull(landlordJoin.get("tamAnDen")),
+                    cb.lessThanOrEqualTo(landlordJoin.get("tamAnDen"), LocalDateTime.now())
+            ));
+            predicates.add(cb.or(
+                    cb.isNull(landlordUserJoin.get("trangThaiKhoa")),
+                    cb.isFalse(landlordUserJoin.get("trangThaiKhoa"))
             ));
             if (filter == null) {
                 return cb.and(predicates.toArray(new Predicate[0]));

@@ -82,7 +82,7 @@ public class RoomRecommendationService {
     @Transactional(readOnly = true)
     public List<RoomSummaryResponse> getPersonalizedRecommendations(List<String> recentIds, int limit) {
         long start = System.nanoTime();
-        int safeLimit = Math.clamp(limit, 1, 24);
+        int safeLimit = Math.clamp(limit, 1, 32);
         List<RoomDiscoveryService.Document> allDocs = discovery.findRecommendationCandidates();
         if (allDocs.isEmpty()) return List.of();
 

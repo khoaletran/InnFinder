@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowRight, Home as HomeIcon } from 'lucide-react';
+import { AlertCircle, ArrowRight, ChevronLeft, ChevronRight, Home as HomeIcon } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -23,9 +23,13 @@ const TABS: ReadonlyArray<{ key: FeaturedTab; label: string }> = [
   { key: 'price', label: 'Giá tốt' },
 ];
 
+const ROOMS_PER_PAGE = 8;
+const MAX_FEATURED_ROOMS = 32;
+
 export const FeaturedRoomsSection: React.FC = () => {
   const navigate = useNavigate();
   const [tab, setTab] = useState<FeaturedTab>('recommended');
+  const [page, setPage] = useState(0);
   const userId = useAuthStore((s) => s.user?.maNguoiDung ?? 'guest');
   const userLat = useRoomFilterStore((s) => s.userLat);
   const userLng = useRoomFilterStore((s) => s.userLng);
@@ -72,7 +76,7 @@ export const FeaturedRoomsSection: React.FC = () => {
     queryFn: () =>
       roomService.searchRooms({
         page: 0,
-        size: 16,
+        size: MAX_FEATURED_ROOMS,
         minDiemUyTin: tab === 'recommended' ? 81 : undefined,
         sortBy: tab === 'price' ? 'giaThue' : 'thoiGianDang',
         sortDirection: tab === 'price' ? 'ASC' : 'DESC',
@@ -80,8 +84,8 @@ export const FeaturedRoomsSection: React.FC = () => {
   });
 
   const { data: personalizedRooms } = useQuery({
-    queryKey: ['rooms', 'recommendations', 'personalized', userId, recentIds.join(','), 24],
-    queryFn: () => recommendationService.getPersonalized(recentIds, 24),
+    queryKey: ['rooms', 'recommendations', 'personalized', userId, recentIds.join(','), MAX_FEATURED_ROOMS],
+    queryFn: () => recommendationService.getPersonalized(recentIds, MAX_FEATURED_ROOMS),
     enabled: tab === 'recommended',
     staleTime: 60_000,
   });
@@ -153,13 +157,23 @@ export const FeaturedRoomsSection: React.FC = () => {
 
         return getRoomTime(b) - getRoomTime(a);
       })
-      .slice(0, 8);
+      .slice(0, MAX_FEATURED_ROOMS);
   }, [roomsPage?.content, personalizedRooms, tab, userLat, userLng]);
 
-  const roomKeys = rooms.map((room) => room.maPhongTro).join(',');
+  const totalPages = Math.max(1, Math.ceil(rooms.length / ROOMS_PER_PAGE));
+  const safePage = Math.min(page, totalPages - 1);
+  const visibleRooms = useMemo(
+    () => rooms.slice(safePage * ROOMS_PER_PAGE, (safePage + 1) * ROOMS_PER_PAGE),
+    [rooms, safePage],
+  );
+
   useEffect(() => {
     impressionRef.current = {};
-    if (tab !== 'recommended' || !roomKeys || !gridRef.current) return;
+  }, [tab, userId]);
+
+  const visibleRoomKeys = visibleRooms.map((room) => room.maPhongTro).join(',');
+  useEffect(() => {
+    if (tab !== 'recommended' || !visibleRoomKeys || !gridRef.current) return;
     if (typeof IntersectionObserver === 'undefined') return;
 
     const observer = new IntersectionObserver(
@@ -185,7 +199,7 @@ export const FeaturedRoomsSection: React.FC = () => {
       .querySelectorAll('[data-featured-room-id]')
       .forEach((card) => observer.observe(card));
     return () => observer.disconnect();
-  }, [tab, roomKeys, userId]);
+  }, [tab, visibleRoomKeys, userId]);
 
   const handleRecommendedRoomSelect = useCallback(
     (selectedRoom: RoomSummaryResponse) => {
@@ -239,7 +253,10 @@ export const FeaturedRoomsSection: React.FC = () => {
             }}
             type="button"
             aria-pressed={tab === key}
-            onClick={() => setTab(key)}
+            onClick={() => {
+              setTab(key);
+              setPage(0);
+            }}
             className="px-3.5 py-2.5 text-sm font-semibold text-text-muted hover:text-text aria-pressed:text-accent transition-colors duration-[var(--dur-fast)] cursor-pointer"
           >
             {label}
@@ -273,17 +290,64 @@ export const FeaturedRoomsSection: React.FC = () => {
         />
       ) : rooms.length > 0 ? (
         <>
-          <div ref={gridRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {rooms.map((room) => (
-              <div key={room.maPhongTro} data-featured-room-id={room.maPhongTro}>
-                <RoomCard
-                  room={room}
-                  layout="vertical"
-                  onSelect={tab === 'recommended' ? handleRecommendedRoomSelect : undefined}
-                />
-              </div>
-            ))}
+          <div className="relative">
+            {totalPages > 1 && safePage > 0 && (
+              <button
+                type="button"
+                aria-label="Trang phòng trước"
+                onClick={() => setPage((p) => Math.max(0, Math.min(p, totalPages - 1) - 1))}
+                className="absolute left-2 xl:-left-5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full border border-border-strong bg-surface/95 text-text shadow-md backdrop-blur-sm flex items-center justify-center hover:border-accent hover:text-accent transition-all cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+            {totalPages > 1 && safePage < totalPages - 1 && (
+              <button
+                type="button"
+                aria-label="Trang phòng tiếp theo"
+                onClick={() =>
+                  setPage((p) => Math.min(totalPages - 1, Math.min(p, totalPages - 1) + 1))
+                }
+                className="absolute right-2 xl:-right-5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full border border-border-strong bg-surface/95 text-text shadow-md backdrop-blur-sm flex items-center justify-center hover:border-accent hover:text-accent transition-all cursor-pointer"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
+            <div ref={gridRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {visibleRooms.map((room) => (
+                <div key={room.maPhongTro} data-featured-room-id={room.maPhongTro}>
+                  <RoomCard
+                    room={room}
+                    layout="vertical"
+                    onSelect={tab === 'recommended' ? handleRecommendedRoomSelect : undefined}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <div className="flex items-center gap-1.5" role="group" aria-label="Chọn trang phòng nổi bật">
+                {Array.from({ length: totalPages }, (_, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    aria-label={`Trang ${index + 1}`}
+                    aria-current={safePage === index ? 'page' : undefined}
+                    onClick={() => setPage(index)}
+                    className={`h-2 rounded-full transition-all cursor-pointer ${
+                      safePage === index
+                        ? 'w-6 bg-accent'
+                        : 'w-2 bg-border-strong hover:bg-text-muted'
+                    }`}
+                  />
+                ))}
+              </div>
+              <span className="text-xs font-medium text-text-muted tabular-nums">
+                Trang {safePage + 1} / {totalPages}
+              </span>
+            </div>
+          )}
           <div className="pt-2 flex justify-center">
             <Link
               to="/search"

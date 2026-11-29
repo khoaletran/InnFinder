@@ -29,6 +29,9 @@ public class ChatService {
     @Autowired(required = false)
     private AiTrackingService trackingService;
 
+    @Autowired(required = false)
+    private RoommateService roommateService;
+
     public record Plan(String intent, String query, String roomId, SearchCriteria criteria, String reply) {
         public Plan(String intent, String query, String roomId, SearchCriteria criteria) {
             this(intent, query, roomId, criteria, null);
@@ -39,7 +42,8 @@ public class ChatService {
 
     private static final String PLANNER = """
             Bạn là InnAi — trợ lý AI thân thiện, trò chuyện tự nhiên của nền tảng tìm phòng trọ InnFinder. Trả JSON theo schema.
-            Phạm vi hỗ trợ: tìm phòng trọ, so sánh/giải thích thông tin phòng trên InnFinder, tư vấn thuê trọ và đời sống sinh viên (chọn khu vực, kinh nghiệm đi xem phòng, kiểm tra điện nước/an ninh/hợp đồng, mẹo thương lượng giá, ở ghép, ước tính chi phí sinh hoạt), và hướng dẫn quy trình đặt lịch/cọc trên InnFinder.
+            Phạm vi hỗ trợ: tìm phòng trọ, tìm trong danh sách phòng yêu thích của người dùng, tìm bài đăng phòng trọ cần ở ghép (theo vị trí, giá, loại phòng, số người, tiện ích và thói quen sinh hoạt), so sánh/giải thích thông tin phòng trên InnFinder, tư vấn thuê trọ và đời sống sinh viên (chọn khu vực, kinh nghiệm đi xem phòng, kiểm tra điện nước/an ninh/hợp đồng, mẹo thương lượng giá, ở ghép, ước tính chi phí sinh hoạt), và hướng dẫn quy trình đặt lịch/cọc trên InnFinder.
+            Phòng của chủ trọ đang bị xử phạt (tạm ẩn hoặc khóa tài khoản) sẽ luôn bị ẩn khỏi mọi kết quả tìm kiếm.
             intent:
             - SEARCH: khi tìm phòng mới, đổi tiêu chí lọc, hoặc xem danh sách phòng đang có.
             - DETAIL: khi hỏi chi tiết hoặc nhờ so sánh các phòng đang xem/đã gợi ý.
@@ -130,6 +134,17 @@ public class ChatService {
                     List.of(), null, request.criteria(),
                     List.of("Tìm phòng ở TP.HCM", "Tìm phòng dưới 3 triệu"), "CONTEXT");
         }
+        int resultLimit = extractRequestedRoomCount(request.message());
+        if (ChatRoommateSearchHelper.isRoommateSearchQuery(request.message())) {
+            AiTrackingContext.setIntent("SEARCH");
+            recordLocalBypass(ctx, "SEARCH", "roommate_search", start);
+            return roommateSearchResponse(request, resultLimit);
+        }
+        if (isFavoriteRoomsQuery(request.message())) {
+            AiTrackingContext.setIntent("SEARCH");
+            recordLocalBypass(ctx, "SEARCH", "favorite_rooms_search", start);
+            return favoriteRoomsResponse(request, resultLimit, nearbyQuery);
+        }
         boolean pureNearbyRequest = nearbyQuery && Set.of(
                 "tim phong gan vi tri cua toi", "phong gan vi tri cua toi",
                 "tim phong gan toi", "phong gan toi", "tim phong gan day", "phong gan day",
@@ -177,7 +192,6 @@ public class ChatService {
             }
         }
 
-        int resultLimit = extractRequestedRoomCount(request.message());
         boolean hasTargetPlaceCoords = request.targetLat() != null && request.targetLng() != null;
         boolean hasTargetPlaceNameOnly = !hasTargetPlaceCoords
                 && request.targetPlaceName() != null && !request.targetPlaceName().isBlank();
@@ -250,6 +264,131 @@ public class ChatService {
                 : List.of("Tìm phòng rẻ hơn", "Tôi muốn đặt lịch xem phòng");
         return new ChatResponse(answer, facts.stream().map(RoomDiscoveryService.Document::summary).toList(),
                 null, criteria, suggestions, mode);
+    }
+
+    private ChatResponse roommateSearchResponse(ChatRequest request, int limit) {
+        SearchCriteria criteria = ChatCriteriaEnricher.enrich(
+                request.message(), null, categories.getAllRoomTypes(), categories.getAllAmenities());
+        String extractedLoc = ChatRoommateSearchHelper.extractLocationPhrase(request.message());
+        if (extractedLoc != null && (criteria == null || criteria.location() == null || criteria.location().isBlank())) {
+            criteria = criteria == null
+                    ? new SearchCriteria(extractedLoc, null, null, null, null, null, null, null, null, null, null, null, List.of(), "RELEVANCE")
+                    : new SearchCriteria(
+                            extractedLoc, criteria.minPrice(), criteria.maxPrice(),
+                            criteria.minElectricityPrice(), criteria.maxElectricityPrice(),
+                            criteria.minWaterPrice(), criteria.maxWaterPrice(), criteria.waterByPerson(),
+                            criteria.minArea(), criteria.maxArea(), criteria.capacity(),
+                            criteria.categoryId(), criteria.amenityIds(), criteria.sort());
+        }
+        return ChatRoommateSearchHelper.searchRoommates(
+                request, criteria, roommateService, discovery, categories, limit);
+    }
+
+    private ChatResponse favoriteRoomsResponse(ChatRequest request, int limit, boolean nearbyQuery) {
+        LinkedHashSet<String> favIds = new LinkedHashSet<>(discovery.findCurrentUserFavoriteIds());
+        if (request.favoriteRoomIds() != null) {
+            favIds.addAll(request.favoriteRoomIds());
+        }
+        if (favIds.isEmpty()) {
+            return new ChatResponse(
+                    "Hiện bạn chưa lưu phòng nào trong danh sách Yêu thích. Bạn hãy bấm biểu tượng trái tim ở các phòng ưng ý để lưu lại, sau đó nhắn mình tìm hoặc đặt lịch xem phòng nhé!",
+                    List.of(), null, request.criteria(),
+                    List.of("Tìm phòng dưới 3 triệu", "Tìm phòng ở TP.HCM"), "CONTEXT");
+        }
+
+        String stripped = stripFavoriteKeywords(request.message());
+        SearchCriteria criteria = ChatCriteriaEnricher.enrich(
+                stripped, null, categories.getAllRoomTypes(), categories.getAllAmenities());
+        String extractedLoc = ChatRoommateSearchHelper.extractLocationPhrase(stripped);
+        if (extractedLoc != null && (criteria == null || criteria.location() == null || criteria.location().isBlank())) {
+            criteria = criteria == null
+                    ? new SearchCriteria(extractedLoc, null, null, null, null, null, null, null, null, null, null, null, List.of(), "RELEVANCE")
+                    : new SearchCriteria(
+                            extractedLoc, criteria.minPrice(), criteria.maxPrice(),
+                            criteria.minElectricityPrice(), criteria.maxElectricityPrice(),
+                            criteria.minWaterPrice(), criteria.maxWaterPrice(), criteria.waterByPerson(),
+                            criteria.minArea(), criteria.maxArea(), criteria.capacity(),
+                            criteria.categoryId(), criteria.amenityIds(), criteria.sort());
+        }
+
+        RoomFilterRequest favFilter = filter(criteria);
+        boolean hasTargetCoords = request.targetLat() != null && request.targetLng() != null;
+        boolean hasUserNearby = !hasTargetCoords && nearbyQuery
+                && request.userLat() != null && request.userLng() != null;
+        if (hasTargetCoords || hasUserNearby) {
+            favFilter.setArea(null);
+            favFilter.setKeyword(null);
+        }
+
+        List<RoomDiscoveryService.Document> filtered = discovery.findInIds(favFilter, favIds);
+        String sort = criteria == null ? null : criteria.sort();
+
+        if (hasTargetCoords || hasUserNearby) {
+            double centerLat = hasTargetCoords ? request.targetLat() : request.userLat();
+            double centerLng = hasTargetCoords ? request.targetLng() : request.userLng();
+            filtered = filtered.stream()
+                    .map(doc -> {
+                        double[] coords = parseRoomCoords(doc.summary());
+                        if (coords == null) return null;
+                        double km = distanceKm(centerLat, centerLng, coords[0], coords[1]);
+                        return km <= NEARBY_RADIUS_KM ? new RoomDistance(doc, km) : null;
+                    })
+                    .filter(Objects::nonNull)
+                    .sorted(nearbyComparator(sort))
+                    .map(RoomDistance::doc)
+                    .toList();
+        }
+
+        AiSearchService.Result ranked = search.rankCandidates(
+                filtered, stripped, favFilter, limit, sort);
+        List<RoomDiscoveryService.Document> docs = ranked.rooms();
+
+        if (isBookingRequest(request.message())) {
+            if (docs.size() == 1) {
+                return bookingResponse(docs.get(0), docs, criteria);
+            }
+            if (!docs.isEmpty()) {
+                return new ChatResponse(
+                        "Mình tìm thấy " + docs.size() + " phòng trong Yêu thích của bạn. Bạn muốn đặt lịch xem phòng nào bên dưới (hoặc bấm trực tiếp nút Đặt lịch xem nhé)?",
+                        docs.stream().map(RoomDiscoveryService.Document::summary).toList(),
+                        null, criteria, List.of("Tôi muốn đặt lịch xem phòng thứ nhất"), ranked.mode());
+            }
+        }
+
+        if (docs.isEmpty()) {
+            List<RoomDiscoveryService.Document> anyVisible = discovery.findInIds(new RoomFilterRequest(), favIds);
+            String emptyMsg = anyVisible.isEmpty()
+                    ? "Các phòng bạn đã lưu trong Yêu thích hiện không còn mở hoặc đã tạm ẩn (do đã cho thuê hoặc chủ trọ đang bị xử phạt). Bạn có muốn mình tìm các phòng mới tương tự không?"
+                    : "Trong danh sách Yêu thích của bạn hiện chưa có phòng nào khớp thêm điều kiện bạn vừa nêu. Bạn có muốn xem lại toàn bộ phòng Yêu thích không?";
+            return new ChatResponse(
+                    emptyMsg, List.of(), null, criteria,
+                    List.of("Xem các phòng yêu thích của tôi", "Tìm phòng dưới 3 triệu"), ranked.mode());
+        }
+
+        return new ChatResponse(
+                "Mình tìm thấy " + docs.size() + " phòng trong danh sách Yêu thích của bạn. Bạn có thể hỏi thêm thông tin hoặc bấm Đặt lịch xem như phòng bình thường nhé!",
+                docs.stream().map(RoomDiscoveryService.Document::summary).toList(),
+                null, criteria,
+                List.of("Tìm phòng yêu thích giá rẻ nhất", "Tôi muốn đặt lịch xem phòng thứ nhất"),
+                ranked.mode());
+    }
+
+    static boolean isFavoriteRoomsQuery(String message) {
+        if (message == null || message.isBlank()) return false;
+        String norm = AiSearchService.normalize(message).replaceAll("[^a-z0-9\\s]", " ").replaceAll("\\s+", " ").trim();
+        if (!norm.contains("yeu thich") && !norm.contains("da luu") && !norm.contains("da thich")
+                && !norm.contains("trong muc luu") && !norm.contains("danh sach luu")) {
+            return false;
+        }
+        return !norm.matches("(?s).*(lam sao|cach|huong dan|the nao).*(luu|them|xoa).*yeu thich.*");
+    }
+
+    private static String stripFavoriteKeywords(String message) {
+        if (message == null) return "";
+        return AiSearchService.normalize(message)
+                .replaceAll("(?i)\\b(?:trong\\s+danh\\s+sach|danh\\s+sach|trong\\s+muc|muc|cac\\s+phong|nhung\\s+phong|phong\\s+tro|phong|yeu\\s+thich|da\\s+luu|da\\s+thich|cua\\s+toi|cua\\s+minh|cua\\s+ban|tim\\s+kiem|tim|xem|cho\\s+toi|giup\\s+toi|dat\\s+lich|dat\\s+hen)\\b", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
     }
 
     private ChatResponse nearbySearchResponse(

@@ -144,6 +144,7 @@ export const useChatStore = create<ChatState>((set) => ({
           role: 'assistant' as const,
           text: response.message,
           rooms: response.rooms,
+          roommatePosts: response.roommatePosts,
           suggestions: response.suggestions,
           searchMode: response.searchMode,
         },

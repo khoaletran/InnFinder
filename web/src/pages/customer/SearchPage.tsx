@@ -286,13 +286,23 @@ export const SearchPage: React.FC = () => {
       {/* THANH TÌM KIẾM NGÔN NGỮ TỰ NHIÊN, BỘ LỌC & CHUYỂN CHẾ ĐỘ */}
       <section
         ref={popoverBarRef}
-        className="bg-surface border-b border-border py-2.5 shrink-0"
+        className="bg-surface border-b border-border shrink-0"
       >
-        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 flex flex-col lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between gap-2">
-          <div className="flex flex-col lg:flex-row lg:flex-nowrap lg:items-center gap-1.5 w-full lg:flex-1 lg:min-w-0">
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 divide-y divide-slate-100">
+          {/* Dòng 1: Tiêu đề ngữ cảnh + Chế độ Danh sách / Bản đồ */}
+          <div className="py-2 flex flex-wrap items-center justify-between gap-2.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+              <Search className="w-4 h-4 text-teal-700" />
+              <span>Tìm kiếm phòng trọ</span>
+            </span>
+            <SearchModeTabs activeMode="list" />
+          </div>
+
+          {/* Dòng 2: Ô tìm kiếm ngôn ngữ tự nhiên + các bộ lọc popover + sắp xếp + xóa */}
+          <div className="py-2.5 flex flex-col lg:flex-row lg:flex-nowrap lg:items-center gap-1.5 w-full">
             <form
               onSubmit={handleSearchSubmit}
-              className="flex items-center w-full lg:flex-1 lg:min-w-[130px] lg:max-w-[210px]"
+              className="flex items-center w-full lg:flex-1 lg:min-w-[140px] lg:max-w-[260px]"
             >
               <div className="flex-1 relative flex items-center">
                 <input
@@ -737,10 +747,6 @@ export const SearchPage: React.FC = () => {
               </button>
             )}
             </div>
-          </div>
-
-          <div className="flex justify-end w-full lg:w-auto lg:ml-auto shrink-0">
-            <SearchModeTabs activeMode="list" />
           </div>
         </div>
       </section>

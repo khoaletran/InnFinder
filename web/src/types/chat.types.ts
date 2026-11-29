@@ -1,3 +1,4 @@
+import type { RoommatePost } from '@/services/roommate.service';
 import type { RoomSummaryResponse } from '@/types/room.types';
 
 export interface SearchCriteria {
@@ -36,11 +37,13 @@ export interface ChatRequest {
   targetLat?: number;
   targetLng?: number;
   targetPlaceName?: string;
+  favoriteRoomIds?: string[];
 }
 
 export interface ChatResponse {
   message: string;
   rooms: RoomSummaryResponse[];
+  roommatePosts?: RoommatePost[];
   action: { type: 'OPEN_BOOKING'; roomId: string } | null;
   criteria: SearchCriteria | null;
   suggestions: string[];
@@ -52,6 +55,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
   rooms?: RoomSummaryResponse[];
+  roommatePosts?: RoommatePost[];
   suggestions?: string[];
   searchMode?: ChatResponse['searchMode'];
 }

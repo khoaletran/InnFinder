@@ -3,13 +3,22 @@ package com.innfinder.backend.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.innfinder.backend.dto.chat.*;
 import com.innfinder.backend.dto.room.*;
+import com.innfinder.backend.dto.roommate.RoommateDtos;
+import com.innfinder.backend.entity.ChuTro;
+import com.innfinder.backend.entity.NguoiDung;
+import com.innfinder.backend.entity.PhongTro;
+import com.innfinder.backend.entity.enums.TrangThaiPhongTro;
 import com.innfinder.backend.exception.AppException;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.test.util.ReflectionTestUtils;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -412,5 +421,112 @@ class ChatServiceTest {
         assertTrue(water.message().contains("đầu người"));
 
         verifyNoInteractions(gemini);
+    }
+
+    @Test void searchesFavoriteRoomsAndAllowsBookingLikeNormalRooms() {
+        RoomDiscoveryService.Document favDoc = room(ID);
+        when(discovery.findCurrentUserFavoriteIds()).thenReturn(List.of(ID));
+        when(discovery.findInIds(any(), anyCollection())).thenReturn(List.of(favDoc));
+        when(search.rankCandidates(anyList(), anyString(), any(), eq(6), any()))
+                .thenReturn(new AiSearchService.Result(List.of(favDoc), "FILTERED"));
+
+        ChatResponse searchFav = service.chat(new ChatRequest(
+                "tìm các phòng yêu thích của tôi dưới 3 triệu",
+                List.of(), null, null, List.of(), null));
+
+        assertEquals(1, searchFav.rooms().size());
+        assertEquals(ID, searchFav.rooms().get(0).getMaPhongTro());
+        ArgumentCaptor<RoomFilterRequest> favFilter = ArgumentCaptor.forClass(RoomFilterRequest.class);
+        verify(discovery).findInIds(favFilter.capture(), eq(Set.of(ID)));
+        assertEquals(3_000_000L, favFilter.getValue().getMaxGia());
+
+        ChatResponse bookFav = service.chat(new ChatRequest(
+                "đặt lịch xem phòng yêu thích của tôi",
+                List.of(), null, null, List.of(), null));
+        assertNotNull(bookFav.action());
+        assertEquals("OPEN_BOOKING", bookFav.action().type());
+        assertEquals(ID, bookFav.action().roomId());
+        verifyNoInteractions(gemini);
+    }
+
+    @Test void searchesRoommatePostsByHabitsPriceLocationAmenitiesAndExcludesPenalizedLandlord() {
+        RoommateService roommateService = mock(RoommateService.class);
+        ReflectionTestUtils.setField(service, "roommateService", roommateService);
+
+        when(categories.getAllRoomTypes()).thenReturn(List.of(
+                CategoryResponse.builder().maLpt("LPT001").tenLoaiPhongTro("Phòng trọ khép kín").build()));
+        when(categories.getAllAmenities()).thenReturn(List.of(
+                AmenityResponse.builder().maTienIch("TI0001").tenTienIch("Máy lạnh").build()));
+
+        RoommateDtos.Post matchingPost = new RoommateDtos.Post(
+                "RM001", ID, "Phòng trọ khép kín", null,
+                "Phường 5, Gò Vấp, TP.HCM", 2, 0, 1_800_000L,
+                "2026-12-01", "Phòng thoáng sạch, cần bạn yên tĩnh, không hút thuốc",
+                "NAM", List.of("Không hút thuốc", "Sạch sẽ, gọn gàng", "Yên tĩnh"),
+                "Nguyễn Văn A", "DANG_TIM", false, 10.82, 106.68,
+                3_500L, 100_000L, true);
+
+        RoommateDtos.Post penalizedPost = new RoommateDtos.Post(
+                "RM002", OTHER, "Phòng trọ khép kín", null,
+                "Phường 5, Gò Vấp, TP.HCM", 2, 0, 1_500_000L,
+                "2026-12-01", "Không hút thuốc, sạch sẽ, yên tĩnh",
+                "NAM", List.of("Không hút thuốc", "Sạch sẽ, gọn gàng", "Yên tĩnh"),
+                "Trần Văn B", "DANG_TIM", false, 10.82, 106.68,
+                3_500L, 100_000L, true);
+
+        RoommateDtos.Post wrongHabitPost = new RoommateDtos.Post(
+                "RM003", "PT191126150003", "Phòng trọ khép kín", null,
+                "Phường 5, Gò Vấp, TP.HCM", 2, 0, 1_700_000L,
+                "2026-12-01", "Thoải mái tiệc tùng",
+                "NAM", List.of("Giờ giấc tự do"),
+                "Lê Văn C", "DANG_TIM", false, 10.82, 106.68,
+                3_500L, 100_000L, true);
+
+        when(roommateService.list(isNull(), isNull(), isNull(), eq(200), isNull()))
+                .thenReturn(new RoommateDtos.Page<>(List.of(matchingPost, penalizedPost, wrongHabitPost), null));
+
+        when(discovery.findLinkedRoomsForRoommates(anyCollection())).thenReturn(Map.of(
+                ID, new RoomDiscoveryService.RoommateLinkedRoom(
+                        ID, "LPT001", "Phòng trọ khép kín", 24, 3,
+                        "Phường 5, Gò Vấp, TP.HCM", 3_500L, 100_000L, true,
+                        Set.of("TI0001"), List.of("Máy lạnh"), false),
+                OTHER, new RoomDiscoveryService.RoommateLinkedRoom(
+                        OTHER, "LPT001", "Phòng trọ khép kín", 24, 3,
+                        "Phường 5, Gò Vấp, TP.HCM", 3_500L, 100_000L, true,
+                        Set.of("TI0001"), List.of("Máy lạnh"), true),
+                "PT191126150003", new RoomDiscoveryService.RoommateLinkedRoom(
+                        "PT191126150003", "LPT001", "Phòng trọ khép kín", 24, 3,
+                        "Phường 5, Gò Vấp, TP.HCM", 3_500L, 100_000L, true,
+                        Set.of("TI0001"), List.of("Máy lạnh"), false)));
+
+        ChatResponse response = service.chat(new ChatRequest(
+                "tìm phòng ở ghép ở Gò Vấp khép kín cho 2 người có máy lạnh dưới 2 triệu không hút thuốc sạch sẽ yên tĩnh",
+                List.of(), null, null, List.of(), null));
+
+        assertTrue(response.rooms().isEmpty());
+        assertEquals(1, response.roommatePosts().size());
+        assertEquals("RM001", response.roommatePosts().get(0).id());
+        assertTrue(response.message().contains("Không hút thuốc"));
+        verifyNoInteractions(gemini);
+    }
+
+    @Test void excludesPenalizedAndLockedLandlordRoomsFromPublicVisibility() {
+        NguoiDung activeUser = NguoiDung.builder().maNguoiDung("ND01").trangThaiKhoa(false).build();
+        ChuTro okLandlord = ChuTro.builder().maChuTro("ND01").nguoiDung(activeUser).tamAnDen(null).build();
+        PhongTro validRoom = PhongTro.builder().maPhongTro(ID).trangThai(TrangThaiPhongTro.DA_DUYET)
+                .tamAn(false).chuPhongTro(okLandlord).build();
+        assertTrue(RoomDiscoveryService.isPubliclyVisible(validRoom));
+
+        ChuTro tempHiddenLandlord = ChuTro.builder().maChuTro("ND01").nguoiDung(activeUser)
+                .tamAnDen(LocalDateTime.now().plusDays(3)).build();
+        PhongTro hiddenLandlordRoom = PhongTro.builder().maPhongTro(ID).trangThai(TrangThaiPhongTro.DA_DUYET)
+                .tamAn(false).chuPhongTro(tempHiddenLandlord).build();
+        assertFalse(RoomDiscoveryService.isPubliclyVisible(hiddenLandlordRoom));
+
+        NguoiDung lockedUser = NguoiDung.builder().maNguoiDung("ND02").trangThaiKhoa(true).build();
+        ChuTro lockedLandlord = ChuTro.builder().maChuTro("ND02").nguoiDung(lockedUser).tamAnDen(null).build();
+        PhongTro lockedRoom = PhongTro.builder().maPhongTro(OTHER).trangThai(TrangThaiPhongTro.DA_DUYET)
+                .tamAn(false).chuPhongTro(lockedLandlord).build();
+        assertFalse(RoomDiscoveryService.isPubliclyVisible(lockedRoom));
     }
 }

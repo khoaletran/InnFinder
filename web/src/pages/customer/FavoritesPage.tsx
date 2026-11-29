@@ -410,12 +410,30 @@ export const FavoritesPage: React.FC = () => {
       {rooms.length > 0 && (
         <div
           ref={popoverBarRef}
-          className="bg-surface rounded-[var(--radius-card)] p-3 border border-border shadow-[var(--shadow-card)] flex flex-col lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between gap-2"
+          className="bg-surface rounded-[var(--radius-card)] px-3.5 border border-border shadow-[var(--shadow-card)] divide-y divide-slate-100"
         >
-          <div className="flex flex-col lg:flex-row lg:flex-nowrap lg:items-center gap-1.5 w-full lg:flex-1 lg:min-w-0">
+          {/* Dòng 1: Tiêu đề ngữ cảnh + Nút Tìm thêm phòng */}
+          <div className="py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+              <Heart className="w-4 h-4 text-rose-500" />
+              <span>Phòng yêu thích ({rooms.length})</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate('/search')}
+              className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>Tìm thêm phòng</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Dòng 2: Ô tìm kiếm + các bộ lọc popover + sắp xếp + xóa */}
+          <div className="py-2.5 flex flex-col lg:flex-row lg:flex-nowrap lg:items-center gap-1.5 w-full">
             <form
               onSubmit={handleSearchSubmit}
-              className="flex items-center w-full lg:flex-1 lg:min-w-[120px] lg:max-w-[185px]"
+              className="flex items-center w-full lg:flex-1 lg:min-w-[140px] lg:max-w-[250px]"
             >
               <div className="flex-1 relative flex items-center">
                 <input
@@ -828,16 +846,6 @@ export const FavoritesPage: React.FC = () => {
             )}
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => navigate('/search')}
-            className="w-full sm:w-auto lg:ml-auto inline-flex items-center justify-center gap-1.5 h-9 px-2.5 xl:px-3 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-          >
-            <Search className="w-3.5 h-3.5" />
-            <span>Tìm thêm phòng</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
         </div>
       )}
 

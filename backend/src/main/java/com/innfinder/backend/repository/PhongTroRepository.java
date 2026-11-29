@@ -59,7 +59,7 @@ public interface PhongTroRepository extends JpaRepository<PhongTro, String>, Jpa
     @EntityGraph(attributePaths = {"hinhAnh", "loaiPhong", "chuPhongTro", "chuPhongTro.nguoiDung"})
     List<PhongTro> findByTrangThai(TrangThaiPhongTro trangThai);
 
-    @EntityGraph(attributePaths = {"hinhAnh", "loaiPhong", "chuPhongTro"})
+    @EntityGraph(attributePaths = {"hinhAnh", "loaiPhong", "chuPhongTro", "chuPhongTro.nguoiDung"})
     List<PhongTro> findByMaPhongTroIn(List<String> maPhongTroList);
 
     @EntityGraph(attributePaths = {"loaiPhong", "chuPhongTro", "chuPhongTro.nguoiDung"})

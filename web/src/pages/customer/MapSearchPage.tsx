@@ -449,12 +449,22 @@ export const MapSearchPage: React.FC = () => {
       {/* THANH CÔNG CỤ BẢN ĐỒ: CHUYỂN CHẾ ĐỘ + BỘ LỌC + SẮP XẾP */}
       <section
         ref={popoverBarRef}
-        className="bg-white border-b border-slate-200 py-2.5 z-30 shrink-0"
+        className="bg-white border-b border-slate-200 z-30 shrink-0"
       >
-        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 flex flex-col lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between gap-2">
-          <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 xl:gap-1.5 w-full lg:flex-1 lg:min-w-0">
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 divide-y divide-slate-100">
+          {/* Dòng 1: Tiêu đề ngữ cảnh + Chế độ Danh sách / Bản đồ */}
+          <div className="py-2 flex flex-wrap items-center justify-between gap-2.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+              <MapPin className="w-4 h-4 text-teal-700" />
+              <span>Tìm phòng trên bản đồ</span>
+            </span>
+            <SearchModeTabs activeMode="map" />
+          </div>
+
+          {/* Dòng 2: Ô tìm vị trí + các bộ lọc popover + sắp xếp + xóa */}
+          <div className="py-2.5 flex flex-wrap lg:flex-nowrap items-center gap-1.5 w-full">
             {/* 0. Thanh tìm kiếm vị trí theo nhu cầu */}
-            <div ref={locationSearchRef} className="relative w-full sm:w-64 lg:flex-1 lg:min-w-[145px] lg:max-w-[235px]">
+            <div ref={locationSearchRef} className="relative w-full sm:w-64 lg:flex-1 lg:min-w-[160px] lg:max-w-[280px]">
               <form onSubmit={handleLocationSearchSubmit} className="relative flex items-center">
                 <input
                   type="text"
@@ -873,10 +883,6 @@ export const MapSearchPage: React.FC = () => {
                 <span>Xóa</span>
               </button>
             )}
-          </div>
-
-          <div className="flex justify-end w-full lg:w-auto lg:ml-auto shrink-0">
-            <SearchModeTabs activeMode="map" />
           </div>
         </div>
       </section>
