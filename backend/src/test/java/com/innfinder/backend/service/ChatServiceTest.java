@@ -529,4 +529,44 @@ class ChatServiceTest {
                 .tamAn(false).chuPhongTro(lockedLandlord).build();
         assertFalse(RoomDiscoveryService.isPubliclyVisible(lockedRoom));
     }
+
+    @Test void filtersRoommatePostsByGenderPreferenceAndIgnoresPlaceNamesWithNam() {
+        RoommateService roommateService = mock(RoommateService.class);
+        ReflectionTestUtils.setField(service, "roommateService", roommateService);
+
+        RoommateDtos.Post femalePost = new RoommateDtos.Post(
+                "RM_NU", ID, "Phòng trọ", null, "Nam Từ Liêm, Hà Nội", 2, 0, 1_800_000L,
+                "2026-12-01", "Tìm bạn nữ ở ghép sạch sẽ", "NU", List.of("Sạch sẽ, gọn gàng"),
+                "Lan", "DANG_TIM", false, 21.02, 105.76, 3_500L, 100_000L, true);
+        RoommateDtos.Post malePost = new RoommateDtos.Post(
+                "RM_NAM", OTHER, "Phòng trọ", null, "Cầu Giấy, Hà Nội", 2, 0, 1_900_000L,
+                "2026-12-01", "Tìm bạn nam đi làm", "NAM", List.of("Người đi làm"),
+                "Minh", "DANG_TIM", false, 21.03, 105.79, 3_500L, 100_000L, true);
+        RoommateDtos.Post anyGenderPost = new RoommateDtos.Post(
+                "RM_ANY", "PT191126150003", "Phòng trọ", null, "Cầu Giấy, Hà Nội", 2, 0, 2_000_000L,
+                "2026-12-01", "Nam nữ đều được, yên tĩnh", "KHONG_YEU_CAU", List.of("Yên tĩnh"),
+                "Huy", "DANG_TIM", false, 21.03, 105.79, 3_500L, 100_000L, true);
+
+        when(roommateService.list(isNull(), isNull(), isNull(), eq(200), isNull()))
+                .thenReturn(new RoommateDtos.Page<>(List.of(malePost, anyGenderPost, femalePost), null));
+        when(discovery.findLinkedRoomsForRoommates(anyCollection())).thenReturn(Map.of());
+
+        ChatResponse femaleRes = service.chat(new ChatRequest(
+                "tìm phòng ở ghép giới tính nữ", List.of(), null, null, List.of(), null));
+        assertEquals(List.of("RM_NU", "RM_ANY"),
+                femaleRes.roommatePosts().stream().map(RoommateDtos.Post::id).toList());
+        assertTrue(femaleRes.message().contains("ưu tiên Nữ"));
+
+        ChatResponse anyRes = service.chat(new ChatRequest(
+                "tìm phòng ở ghép không yêu cầu giới tính", List.of(), null, null, List.of(), null));
+        assertEquals(List.of("RM_ANY"),
+                anyRes.roommatePosts().stream().map(RoommateDtos.Post::id).toList());
+        assertTrue(anyRes.message().contains("không yêu cầu giới tính"));
+
+        ChatResponse placeRes = service.chat(new ChatRequest(
+                "tìm phòng ở ghép ở Nam Từ Liêm", List.of(), null, null, List.of(), null));
+        assertEquals(List.of("RM_NU"),
+                placeRes.roommatePosts().stream().map(RoommateDtos.Post::id).toList());
+        verifyNoInteractions(gemini);
+    }
 }

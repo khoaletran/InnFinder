@@ -26,10 +26,13 @@ final class ChatRoommateSearchHelper {
 
     private static final double NEARBY_RADIUS_KM = 15.0;
     private static final Pattern LOCATION_PHRASE_PATTERN = Pattern.compile(
-            "(?:^|\\s)(?:khu vuc|o|tai|quan|q\\.?|huyen|phuong|duong|thanh pho|tp\\.?|tinh)\\s+([^,;.!?]+)",
+            "(?:^|\\s)(?:khu vuc|o|tai|quan|q\\.?|huyen|phuong|duong|thanh pho|tp\\.?|(?<!gioi\\s)tinh)\\s+([^,;.!?]+)",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern LOCATION_TRAILING_STOP_PATTERN = Pattern.compile(
-            "\\s+(?:gia|duoi|tren|tu|tam|khoang|re|co|khong|ko|kh\\b|dien|nuoc|cho|o ghep|ghep phong|yen tinh|sach se|gon gang|sinh vien|di lam|gio giac|nau an|thu cung|hut thuoc|uu tien|nam|nu|\\d+\\s*(?:tr|trieu|k|nghin|nguoi|cho|slot|m2|m²)).*$",
+            "\\s+(?:gia|duoi|tren|tu|tam|khoang|re|co|khong|ko|kh\\b|dien|nuoc|cho|o ghep|ghep phong|khep kin|phong tro|chung cu|ccmn|studio|ky tuc xa|ki tuc xa|ktx|sleepbox|nguyen can|can ho|yen tinh|sach se|gon gang|sinh vien|di lam|gio giac|nau an|thu cung|hut thuoc|gioi tinh|uu tien|tuyen nam|tuyen nu|cho nam|cho nu|ban nam|ban nu|chi nam|chi nu|\\d+\\s*(?:tr|trieu|k|nghin|nguoi|cho|slot|m2|m²)).*$",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern ROOMMATE_MARKER_STRIP_PATTERN = Pattern.compile(
+            "\\b(?:tim\\s+ban\\s+o\\s+ghep|ban\\s+o\\s+ghep|nguoi\\s+o\\s+ghep|ban\\s+cung\\s+phong|o\\s+ghep|ghep\\s+phong|roommate|khong\\s+yeu\\s+cau\\s+gioi\\s+tinh|khong\\s+phan\\s+biet\\s+gioi\\s+tinh|gioi\\s+tinh(?:\\s+(?:nam|nu))?)\\b",
             Pattern.CASE_INSENSITIVE);
 
     private static final List<List<String>> AMENITY_SYNONYM_GROUPS = List.of(
@@ -160,21 +163,49 @@ final class ChatRoommateSearchHelper {
     }
 
     static String extractGenderPreference(String normalizedMsg) {
-        if (containsPhrase(normalizedMsg, "uu tien nam")
-                || containsPhrase(normalizedMsg, "o ghep nam")
-                || containsPhrase(normalizedMsg, "tim nam")
-                || containsPhrase(normalizedMsg, "ban nam")
-                || containsPhrase(normalizedMsg, "cho nam")
-                || containsPhrase(normalizedMsg, "con trai")) {
-            return "NAM";
+        if (containsPhrase(normalizedMsg, "khong yeu cau gioi tinh")
+                || containsPhrase(normalizedMsg, "khong phan biet gioi tinh")
+                || containsPhrase(normalizedMsg, "nam nu deu duoc")
+                || containsPhrase(normalizedMsg, "nam hay nu deu duoc")
+                || containsPhrase(normalizedMsg, "khong gioi han gioi tinh")) {
+            return "KHONG_YEU_CAU";
         }
         if (containsPhrase(normalizedMsg, "uu tien nu")
                 || containsPhrase(normalizedMsg, "o ghep nu")
+                || containsPhrase(normalizedMsg, "nu o ghep")
                 || containsPhrase(normalizedMsg, "tim nu")
                 || containsPhrase(normalizedMsg, "ban nu")
                 || containsPhrase(normalizedMsg, "cho nu")
-                || containsPhrase(normalizedMsg, "con gai")) {
+                || containsPhrase(normalizedMsg, "con gai")
+                || containsPhrase(normalizedMsg, "gioi tinh nu")
+                || containsPhrase(normalizedMsg, "tuyen nu")
+                || containsPhrase(normalizedMsg, "chi nu")
+                || containsPhrase(normalizedMsg, "sinh vien nu")
+                || containsPhrase(normalizedMsg, "phong nu")
+                || containsPhrase(normalizedMsg, "voi nu")
+                || containsPhrase(normalizedMsg, "nguoi nu")
+                || containsPhrase(normalizedMsg, "cung nu")
+                || containsPhrase(normalizedMsg, "ghep nu")
+                || containsPhrase(normalizedMsg, "ban gai")) {
             return "NU";
+        }
+        if (containsPhrase(normalizedMsg, "uu tien nam")
+                || containsPhrase(normalizedMsg, "o ghep nam")
+                || containsPhrase(normalizedMsg, "nam o ghep")
+                || containsPhrase(normalizedMsg, "tim nam")
+                || containsPhrase(normalizedMsg, "ban nam")
+                || containsPhrase(normalizedMsg, "cho nam")
+                || containsPhrase(normalizedMsg, "con trai")
+                || containsPhrase(normalizedMsg, "gioi tinh nam")
+                || containsPhrase(normalizedMsg, "tuyen nam")
+                || containsPhrase(normalizedMsg, "chi nam")
+                || containsPhrase(normalizedMsg, "sinh vien nam")
+                || containsPhrase(normalizedMsg, "phong nam")
+                || containsPhrase(normalizedMsg, "voi nam")
+                || containsPhrase(normalizedMsg, "nguoi nam")
+                || containsPhrase(normalizedMsg, "cung nam")
+                || containsPhrase(normalizedMsg, "ghep nam")) {
+            return "NAM";
         }
         return null;
     }
@@ -182,7 +213,10 @@ final class ChatRoommateSearchHelper {
     static String extractLocationPhrase(String message) {
         if (message == null || message.isBlank()) return null;
         if (ChatService.isNearbyLocationQuery(message)) return null;
-        String norm = normalizePhrase(message);
+        String norm = ROOMMATE_MARKER_STRIP_PATTERN.matcher(normalizePhrase(message))
+                .replaceAll(" ")
+                .replaceAll("\\s+", " ")
+                .trim();
         Matcher m = LOCATION_PHRASE_PATTERN.matcher(norm);
         while (m.find()) {
             String candidate = LOCATION_TRAILING_STOP_PATTERN.matcher(m.group(1)).replaceAll("").trim();
@@ -301,10 +335,16 @@ final class ChatRoommateSearchHelper {
             }
 
             // 7. Giới tính ưu tiên
-            if (requestedGender != null && post.gioiTinhUuTien() != null
-                    && !"KHONG_YEU_CAU".equals(post.gioiTinhUuTien())
-                    && !requestedGender.equals(post.gioiTinhUuTien())) {
-                continue;
+            if (requestedGender != null) {
+                if ("KHONG_YEU_CAU".equals(requestedGender)) {
+                    if (post.gioiTinhUuTien() != null && !"KHONG_YEU_CAU".equals(post.gioiTinhUuTien())) {
+                        continue;
+                    }
+                } else if (post.gioiTinhUuTien() != null
+                        && !"KHONG_YEU_CAU".equals(post.gioiTinhUuTien())
+                        && !requestedGender.equals(post.gioiTinhUuTien())) {
+                    continue;
+                }
             }
 
             // 8. Thói quen sinh hoạt (đối chiếu tiêu chí + mô tả)
@@ -330,11 +370,22 @@ final class ChatRoommateSearchHelper {
                     List.of("Tìm phòng ở ghép dưới 3 triệu", "Tìm phòng dưới 3 triệu"), "FILTERED", List.of());
         }
 
-        String habitNote = requestedHabits.isEmpty()
-                ? ""
-                : " (khớp thói quen: " + requestedHabits.stream().map(HabitRule::label)
-                        .collect(java.util.stream.Collectors.joining(", ")) + ")";
-        String reply = "Mình tìm thấy " + matched.size() + " bài tìm bạn ở ghép phù hợp" + habitNote
+        List<String> noteParts = new ArrayList<>();
+        if (requestedGender != null) {
+            noteParts.add(switch (requestedGender) {
+                case "NAM" -> "giới tính: ưu tiên Nam";
+                case "NU" -> "giới tính: ưu tiên Nữ";
+                case "KHONG_YEU_CAU" -> "không yêu cầu giới tính";
+                default -> "";
+            });
+        }
+        if (!requestedHabits.isEmpty()) {
+            noteParts.add("thói quen: " + requestedHabits.stream().map(HabitRule::label)
+                    .collect(java.util.stream.Collectors.joining(", ")));
+        }
+        noteParts.removeIf(String::isBlank);
+        String criteriaNote = noteParts.isEmpty() ? "" : " (" + String.join("; ", noteParts) + ")";
+        String reply = "Mình tìm thấy " + matched.size() + " bài tìm bạn ở ghép phù hợp" + criteriaNote
                 + ". Bạn có thể bấm vào từng thẻ để xem chi tiết phòng, chi phí và gửi đơn xin ở ghép nhé!";
         return new ChatResponse(reply, List.of(), null, baseCriteria,
                 List.of("Tìm bài ở ghép giá rẻ hơn", "Tìm phòng trọ thông thường dưới 3 triệu"),
