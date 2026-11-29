@@ -168,7 +168,7 @@ export const ReviewPage: React.FC = () => {
   const activeMood = RATING_MOODS[hoverRating || diem];
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 space-y-6 animate-in fade-in duration-200">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
@@ -194,7 +194,7 @@ export const ReviewPage: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          <Card className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex items-center gap-4">
+          <Card className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs !flex-row items-center gap-4">
             <div className="w-20 h-20 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
               {roomImage ? (
                 <img src={roomImage} alt={roomTitle} className="w-full h-full object-cover" />
