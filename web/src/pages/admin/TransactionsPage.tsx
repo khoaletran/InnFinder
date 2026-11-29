@@ -94,7 +94,6 @@ export const TransactionsPage: React.FC = () => {
 
   // Modal xác nhận chuyển tiền 2 bước có chứng từ (Proof of Transfer)
   const [approvingTx, setApprovingTx] = useState<AdminTransactionItem | null>(null);
-  const [bankRefCode, setBankRefCode] = useState('');
   const [isConfirmedTransfer, setIsConfirmedTransfer] = useState(false);
 
   const handleCopy = (text: string, field: string) => {
@@ -167,7 +166,6 @@ export const TransactionsPage: React.FC = () => {
     onSuccess: () => {
       toast.success('Đã phê duyệt và cập nhật sổ cái thành công!');
       setApprovingTx(null);
-      setBankRefCode('');
       setIsConfirmedTransfer(false);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'transactions'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'treasury-stats'] });
@@ -602,7 +600,6 @@ export const TransactionsPage: React.FC = () => {
                     const tx = selectedTx;
                     setSelectedTx(null);
                     setApprovingTx(tx);
-                    setBankRefCode('');
                     setIsConfirmedTransfer(false);
                   }}
                   className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
@@ -789,7 +786,6 @@ export const TransactionsPage: React.FC = () => {
                 if (!approvingTx) return;
                 approveWithdrawalMutation.mutate({
                   id: approvingTx.maGiaoDich,
-                  refCode: bankRefCode.trim() || undefined,
                 });
               }}
               className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
@@ -820,23 +816,6 @@ export const TransactionsPage: React.FC = () => {
                   </span>
                 </div>
               )}
-            </div>
-
-            {/* Ô nhập mã tham chiếu ngân hàng */}
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Mã tham chiếu ngân hàng (Mã giao dịch ngân hàng):
-              </label>
-              <input
-                type="text"
-                placeholder="VD: FT2411220001 (khuyến nghị để làm bằng chứng đối soát)"
-                value={bankRefCode}
-                onChange={(e) => setBankRefCode(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-              />
-              <span className="text-[10px] text-slate-400 mt-0.5 block">
-                Mã này sẽ hiển thị trên biên nhận của khách hàng để minh bạch thông tin giao dịch.
-              </span>
             </div>
 
             {/* Checkbox cam kết */}
