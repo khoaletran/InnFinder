@@ -32,6 +32,7 @@ import { ChatDrawer } from '@/components/chat/ChatDrawer';
 import { ChatInboxModal } from '@/components/chat/ChatInboxModal';
 import type { ChatConversationSummary } from '@/services/directChat.service';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useDirectChatStore } from '@/store/useDirectChatStore';
 import { useFavoriteStore } from '@/store/useFavoriteStore';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import { useRoomFilterStore } from '@/store/useRoomFilterStore';
@@ -41,6 +42,7 @@ export const CustomerLayout: React.FC = () => {
   const navigate = useNavigate();
   const { isAuthenticated, user, isAdmin, isChuTro, logout } = useAuthStore();
   const unreadCount = useNotificationStore((s) => s.unreadCount);
+  const unreadChatCount = Object.keys(useDirectChatStore((s) => s.unreadByChannel)).length;
   const fetchNotifications = useNotificationStore((s) => s.fetchNotifications);
   const favoriteIds = useFavoriteStore((s) => s.favoriteIds);
   const lastSearchMode = useRoomFilterStore((s) => s.lastSearchMode);
@@ -79,6 +81,7 @@ export const CustomerLayout: React.FC = () => {
 
   const handleLogout = () => {
     setIsAvatarMenuOpen(false);
+    useDirectChatStore.getState().reset();
     logout();
     toast.success('Đã đăng xuất khỏi tài khoản');
     navigate('/');
@@ -241,6 +244,11 @@ export const CustomerLayout: React.FC = () => {
                     aria-label="Xem tin nhắn mới nhất"
                   >
                     <MessageCircle className="w-5 h-5" />
+                    {unreadChatCount > 0 && (
+                      <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center leading-none">
+                        {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                      </span>
+                    )}
                   </button>
 
                   <ChatInboxModal

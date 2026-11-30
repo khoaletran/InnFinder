@@ -1,10 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Loader2, MessageCircle, X } from 'lucide-react';
 import {
   directChatService,
   type ChatConversationSummary,
 } from '@/services/directChat.service';
+import { useAuthStore } from '@/store/useAuthStore';
+import { useDirectChatStore } from '@/store/useDirectChatStore';
 
 interface ChatInboxModalProps {
   isOpen: boolean;
@@ -17,6 +19,11 @@ export const ChatInboxModal: React.FC<ChatInboxModalProps> = ({
   onClose,
   onSelectConversation,
 }) => {
+  const currentUser = useAuthStore((s) => s.user);
+  const currentUserDisplay = currentUser?.hoVaTen || currentUser?.tenDangNhap || '';
+  const unreadByChannel = useDirectChatStore((s) => s.unreadByChannel);
+  const markChannelRead = useDirectChatStore((s) => s.markChannelRead);
+
   const {
     data,
     isLoading,
@@ -48,6 +55,12 @@ export const ChatInboxModal: React.FC<ChatInboxModalProps> = ({
     }
     return list;
   }, [data]);
+
+  useEffect(() => {
+    if (conversations.length > 0) {
+      useDirectChatStore.getState().syncConversationsUnread(conversations, currentUserDisplay);
+    }
+  }, [conversations, currentUserDisplay]);
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
@@ -93,58 +106,75 @@ export const ChatInboxModal: React.FC<ChatInboxModalProps> = ({
             </p>
           </div>
         ) : (
-          conversations.map((conv) => (
-            <button
-              key={conv.channelId}
-              type="button"
-              onClick={() => {
-                onSelectConversation(conv);
-                onClose();
-              }}
-              className="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors flex items-start gap-3 cursor-pointer"
-            >
-              <div className="w-10 h-10 rounded-full bg-teal-600 text-white font-bold flex items-center justify-center text-xs overflow-hidden shrink-0">
-                {conv.partnerAvatar ? (
-                  <img
-                    src={conv.partnerAvatar}
-                    alt={conv.partnerName}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  conv.partnerName.charAt(0).toUpperCase()
-                )}
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-900 truncate">
-                    {conv.partnerName}
-                  </span>
-                  {conv.updatedAt && (
-                    <span className="text-[10px] text-slate-400 shrink-0">
-                      {new Date(conv.updatedAt).toLocaleTimeString('vi-VN', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </span>
+          conversations.map((conv) => {
+            const isUnread = Boolean(unreadByChannel[conv.channelId]);
+            return (
+              <button
+                key={conv.channelId}
+                type="button"
+                onClick={() => {
+                  markChannelRead(conv.channelId, conv.updatedAtMs || Date.now());
+                  onSelectConversation(conv);
+                  onClose();
+                }}
+                className={`w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors flex items-start gap-3 cursor-pointer ${
+                  isUnread ? 'bg-teal-50/45' : ''
+                }`}
+              >
+                <div className="w-10 h-10 rounded-full bg-teal-600 text-white font-bold flex items-center justify-center text-xs overflow-hidden shrink-0">
+                  {conv.partnerAvatar ? (
+                    <img
+                      src={conv.partnerAvatar}
+                      alt={conv.partnerName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    conv.partnerName.charAt(0).toUpperCase()
                   )}
                 </div>
-                <p className="text-[11px] text-teal-700 font-medium truncate">
-                  {conv.partnerRoleLabel} · {conv.title}
-                </p>
-                <p className="text-xs text-slate-600 truncate mt-0.5">
-                  {conv.lastMessage ? (
-                    <>
-                      {conv.lastSenderName ? `${conv.lastSenderName}: ` : ''}
-                      {conv.lastMessage}
-                    </>
-                  ) : (
-                    <span className="text-slate-400 italic">Bấm để bắt đầu trò chuyện</span>
-                  )}
-                </p>
-              </div>
-            </button>
-          ))
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`text-xs truncate flex items-center gap-1.5 ${
+                        isUnread ? 'font-extrabold text-slate-950' : 'font-bold text-slate-900'
+                      }`}
+                    >
+                      {isUnread && (
+                        <span className="w-2 h-2 rounded-full bg-teal-600 shrink-0" aria-hidden="true" />
+                      )}
+                      <span className="truncate">{conv.partnerName}</span>
+                    </span>
+                    {conv.updatedAt && (
+                      <span className="text-[10px] text-slate-400 shrink-0">
+                        {new Date(conv.updatedAt).toLocaleTimeString('vi-VN', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-teal-700 font-medium truncate">
+                    {conv.partnerRoleLabel} · {conv.title}
+                  </p>
+                  <p
+                    className={`text-xs truncate mt-0.5 ${
+                      isUnread ? 'text-slate-900 font-semibold' : 'text-slate-600'
+                    }`}
+                  >
+                    {conv.lastMessage ? (
+                      <>
+                        {conv.lastSenderName ? `${conv.lastSenderName}: ` : ''}
+                        {conv.lastMessage}
+                      </>
+                    ) : (
+                      <span className="text-slate-400 italic">Bấm để bắt đầu trò chuyện</span>
+                    )}
+                  </p>
+                </div>
+              </button>
+            );
+          })
         )}
         {isFetchingNextPage && (
           <div className="py-3 flex items-center justify-center gap-1.5 text-slate-400">

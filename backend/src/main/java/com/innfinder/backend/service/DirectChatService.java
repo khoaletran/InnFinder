@@ -34,6 +34,15 @@ public class DirectChatService {
     private static final TypeReference<Map<String, Object>> SINGLE_MAP = new TypeReference<>() {};
     private static final int DEFAULT_PAGE_LIMIT = 10;
     private static final int MAX_PAGE_LIMIT = 50;
+    private static final long ROOMMATE_POST_CACHE_TTL_NANOS = java.time.Duration.ofMinutes(5).toNanos();
+
+    private record CachedRoommatePost(String authorId, String khuVuc, long expiresAtNanos) {
+        boolean isExpired() {
+            return System.nanoTime() > expiresAtNanos;
+        }
+    }
+
+    private final Map<String, CachedRoommatePost> roommatePostCache = new ConcurrentHashMap<>();
 
     private final RoommateRealtimeDbClient rtdb;
     private final PhieuDatLichRepository bookings;
@@ -85,11 +94,8 @@ public class DirectChatService {
         List<String> roommateChannelIds = new ArrayList<>();
         if (!"LANDLORD".equals(scope)) {
             Map<String, Object> indexedChats = rtdb.get("userChats/" + currentUserId, SINGLE_MAP);
-            Map<String, Object> sourceChats = (indexedChats != null && !indexedChats.isEmpty())
-                    ? indexedChats
-                    : rtdb.getWithQuery("chats", "shallow=true", SINGLE_MAP);
-            if (sourceChats != null) {
-                for (String channelId : sourceChats.keySet()) {
+            if (indexedChats != null && !indexedChats.isEmpty()) {
+                for (String channelId : indexedChats.keySet()) {
                     if (channelId.startsWith("roommate_")) {
                         roommateChannelIds.add(channelId);
                         candidateChannelIds.add(channelId);
@@ -435,14 +441,28 @@ public class DirectChatService {
             String postId = parts[0];
             String applicantId = parts[1];
 
-            Map<String, Object> postDoc = rtdb.get("baiOGhep/" + postId, SINGLE_MAP);
-            if (postDoc == null || postDoc.isEmpty()) {
-                throw new AppException(ErrorCode.ROOMMATE_NOT_FOUND);
-            }
-
-            String authorId = str(postDoc.get("maNguoiDang"));
-            if (authorId == null) {
-                authorId = str(postDoc.get("maNguoiDung"));
+            CachedRoommatePost cachedPost = roommatePostCache.get(postId);
+            String authorId;
+            String khuVuc;
+            if (cachedPost != null && !cachedPost.isExpired()) {
+                authorId = cachedPost.authorId();
+                khuVuc = cachedPost.khuVuc();
+            } else {
+                Map<String, Object> postDoc = rtdb.get("baiOGhep/" + postId, SINGLE_MAP);
+                if (postDoc == null || postDoc.isEmpty()) {
+                    throw new AppException(ErrorCode.ROOMMATE_NOT_FOUND);
+                }
+                authorId = str(postDoc.get("maNguoiDang"));
+                if (authorId == null) {
+                    authorId = str(postDoc.get("maNguoiDung"));
+                }
+                khuVuc = str(postDoc.get("khuVuc"));
+                if (authorId != null && !authorId.isBlank()) {
+                    roommatePostCache.put(
+                            postId,
+                            new CachedRoommatePost(authorId, khuVuc, System.nanoTime() + ROOMMATE_POST_CACHE_TTL_NANOS)
+                    );
+                }
             }
             if (authorId == null || authorId.equals(applicantId)) {
                 throw new AppException(ErrorCode.INVALID_KEY);
@@ -458,7 +478,6 @@ public class DirectChatService {
             NguoiDung partner = users.findById(partnerId).orElse(null);
             String partnerName = partner != null ? nonBlank(partner.getHoVaTen(), partner.getTenDangNhap()) : "Bạn ở ghép";
             String partnerAvatar = partner != null ? partner.getHinhDaiDien() : null;
-            String khuVuc = str(postDoc.get("khuVuc"));
 
             return new ChatContext(
                     "roommate_" + sanitizeKey(postId) + "_" + sanitizeKey(applicantId),

@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { BASE_URL, tokenStorage } from '@/api/axiosClient';
 import { applySseChatMessage, type ChatSsePayload } from '@/services/directChat.service';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useBookingStore } from '@/store/useBookingStore';
+import { useDirectChatStore } from '@/store/useDirectChatStore';
 import { useNotificationStore } from '@/store/useNotificationStore';
 
 const RECONNECT_DELAYS_MS = [2000, 5000, 15000];
@@ -33,6 +35,17 @@ export function useRealtimeEvents() {
             try {
               const payload = JSON.parse(rawData) as ChatSsePayload;
               applySseChatMessage(queryClient, payload);
+              const currentUserId = useAuthStore.getState().user?.maNguoiDung;
+              const shouldNotify = useDirectChatStore
+                .getState()
+                .recordIncomingSse(payload, currentUserId);
+              if (shouldNotify) {
+                const rawContent = payload.message.content || '';
+                const preview = rawContent.length > 80 ? `${rawContent.slice(0, 80)}…` : rawContent;
+                toast.message(`Tin nhắn mới từ ${payload.message.senderName}`, {
+                  description: preview,
+                });
+              }
             } catch {
               void queryClient.invalidateQueries({ queryKey: ['chat'] });
             }

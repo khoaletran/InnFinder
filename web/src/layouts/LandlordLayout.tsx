@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/useAuthStore';
 import { Outlet, useLocation } from 'react-router-dom';
 import { LandlordHeader } from '@/components/landlord/LandlordHeader';
@@ -61,15 +60,8 @@ const LandlordContent: React.FC = () => {
   );
 };
 
-function LandlordSession() {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: {
-    staleTime: 15000, refetchOnWindowFocus: true, retry: 1,
-  } } }));
-  return <QueryClientProvider client={client}><LandlordContent /></QueryClientProvider>;
-}
-
 export const LandlordLayout: React.FC = () => {
   const userId = useAuthStore((state) => state.user?.maNguoiDung);
   const token = useAuthStore((state) => state.token);
-  return <LandlordSession key={`${userId}:${token}`} />;
+  return <LandlordContent key={`${userId}:${token}`} />;
 };

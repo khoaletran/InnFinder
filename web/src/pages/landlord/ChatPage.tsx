@@ -12,11 +12,13 @@ import {
   appendOptimisticChatMessage,
   directChatService,
   reconcileSavedChatMessage,
+  updateConversationPreview,
   type ChatConversationSummary,
   type ChatMessage,
   type ChatThread,
 } from '@/services/directChat.service';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useDirectChatStore } from '@/store/useDirectChatStore';
 
 export const LandlordChatPage: React.FC = () => {
   const currentUser = useAuthStore((s) => s.user);
@@ -103,7 +105,7 @@ export const LandlordChatPage: React.FC = () => {
       await queryClient.cancelQueries({
         queryKey: ['chat', target.contextType, target.contextId],
       });
-      const tempId = `temp-${Date.now()}`;
+      const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const previous = appendOptimisticChatMessage(
         queryClient,
         target.contextType,
@@ -129,8 +131,8 @@ export const LandlordChatPage: React.FC = () => {
           saved,
           ctx.tempId,
         );
+        updateConversationPreview(queryClient, ctx.target.channelId, saved);
       }
-      void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations', 'LANDLORD'] });
     },
     onError: (err: Error, _content, ctx) => {
       if (ctx?.previous && ctx.target) {
@@ -163,6 +165,22 @@ export const LandlordChatPage: React.FC = () => {
   }, [threadQuery.data]);
 
   const newestMessageId = messages.length > 0 ? messages[messages.length - 1].id : null;
+
+  const unreadByChannel = useDirectChatStore((s) => s.unreadByChannel);
+  const currentUserDisplay = currentUser?.hoVaTen || currentUser?.tenDangNhap || '';
+
+  useEffect(() => {
+    if (conversations.length > 0) {
+      useDirectChatStore.getState().syncConversationsUnread(conversations, currentUserDisplay);
+    }
+  }, [conversations, currentUserDisplay]);
+
+  useEffect(() => {
+    const setActiveChannel = useDirectChatStore.getState().setActiveChannel;
+    const channelId = activeConversation?.channelId ?? null;
+    setActiveChannel(channelId);
+    return () => setActiveChannel(null);
+  }, [activeConversation?.channelId]);
 
   useEffect(() => {
     lastNewestMsgIdRef.current = null;
@@ -204,7 +222,7 @@ export const LandlordChatPage: React.FC = () => {
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = draft.trim();
-    if (!trimmed || !activeConversation || sendMutation.isPending) return;
+    if (!trimmed || !activeConversation) return;
     sendMutation.mutate(trimmed);
   };
 
@@ -245,13 +263,14 @@ export const LandlordChatPage: React.FC = () => {
           ) : (
             filteredConversations.map((conv) => {
               const isSelected = activeConversation?.channelId === conv.channelId;
+              const isUnread = Boolean(unreadByChannel[conv.channelId]) && !isSelected;
               return (
                 <button
                   key={conv.channelId}
                   type="button"
                   onClick={() => setSelectedChannel(conv)}
                   className={`w-full text-left p-3.5 flex items-start gap-3 transition-colors cursor-pointer ${
-                    isSelected ? 'bg-teal-50/80' : 'hover:bg-slate-50'
+                    isSelected ? 'bg-teal-50/80' : isUnread ? 'bg-teal-50/35 hover:bg-slate-50' : 'hover:bg-slate-50'
                   }`}
                 >
                   <div className="w-10 h-10 rounded-full bg-teal-600 text-white font-bold flex items-center justify-center text-xs overflow-hidden shrink-0">
@@ -267,8 +286,11 @@ export const LandlordChatPage: React.FC = () => {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-900 truncate">
-                        {conv.partnerName}
+                      <span className="text-xs font-bold text-slate-900 truncate flex items-center gap-1.5">
+                        {isUnread && (
+                          <span className="w-2 h-2 rounded-full bg-teal-600 shrink-0" aria-hidden="true" />
+                        )}
+                        <span className="truncate">{conv.partnerName}</span>
                       </span>
                       {conv.updatedAt && (
                         <span className="text-[10px] text-slate-400 shrink-0">
@@ -399,14 +421,10 @@ export const LandlordChatPage: React.FC = () => {
               />
               <button
                 type="submit"
-                disabled={!draft.trim() || sendMutation.isPending}
+                disabled={!draft.trim()}
                 className="h-9 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
               >
-                {sendMutation.isPending ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Send className="w-3.5 h-3.5" />
-                )}
+                <Send className="w-3.5 h-3.5" />
                 <span>Gửi</span>
               </button>
             </form>

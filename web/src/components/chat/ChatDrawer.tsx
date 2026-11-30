@@ -11,11 +11,13 @@ import {
   appendOptimisticChatMessage,
   directChatService,
   reconcileSavedChatMessage,
+  updateConversationPreview,
   type ChatChannelType,
   type ChatMessage,
   type ChatThread,
 } from '@/services/directChat.service';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useDirectChatStore } from '@/store/useDirectChatStore';
 
 interface ChatDrawerProps {
   open: boolean;
@@ -56,7 +58,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
     mutationFn: (content: string) => directChatService.sendMessage(channelType, contextId, content),
     onMutate: async (content: string) => {
       await queryClient.cancelQueries({ queryKey: ['chat', channelType, contextId] });
-      const tempId = `temp-${Date.now()}`;
+      const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const previous = appendOptimisticChatMessage(queryClient, channelType, contextId, {
         id: tempId,
         senderId: currentUserId || '',
@@ -72,7 +74,10 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
       if (ctx?.tempId) {
         reconcileSavedChatMessage(queryClient, channelType, contextId, saved, ctx.tempId);
       }
-      void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+      const activeId = threadQuery.data?.pages[0]?.channelId;
+      if (activeId) {
+        updateConversationPreview(queryClient, activeId, saved);
+      }
     },
     onError: (err: Error, _content, ctx) => {
       if (ctx?.previous) {
@@ -133,6 +138,18 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
     }
   };
 
+  const activeChannelId = threadQuery.data?.pages[0]?.channelId ?? null;
+
+  useEffect(() => {
+    const setActiveChannel = useDirectChatStore.getState().setActiveChannel;
+    if (open && activeChannelId) {
+      setActiveChannel(activeChannelId);
+    } else {
+      setActiveChannel(null);
+    }
+    return () => setActiveChannel(null);
+  }, [open, activeChannelId]);
+
   if (!open) return null;
 
   const thread = threadQuery.data?.pages[0];
@@ -140,7 +157,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = draft.trim();
-    if (!trimmed || sendMutation.isPending) return;
+    if (!trimmed) return;
     sendMutation.mutate(trimmed);
   };
 
@@ -269,14 +286,10 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
           />
           <button
             type="submit"
-            disabled={!draft.trim() || sendMutation.isPending || Boolean(threadQuery.error)}
+            disabled={!draft.trim() || Boolean(threadQuery.error)}
             className="h-9 px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
           >
-            {sendMutation.isPending ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Send className="w-3.5 h-3.5" />
-            )}
+            <Send className="w-3.5 h-3.5" />
             <span>Gửi</span>
           </button>
         </form>

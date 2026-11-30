@@ -1,13 +1,14 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { ArrowLeftRight, LogOut, Shield, X } from 'lucide-react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { InnFinderLogo } from '@/components/common/InnFinderLogo';
 import { LANDLORD_NAV_ITEMS } from '@/constants/navigation';
-import { directChatService } from '@/services/directChat.service';
+import { directChatService, type ChatConversationSummary } from '@/services/directChat.service';
 import { landlordService } from '@/services/landlord.service';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useDirectChatStore } from '@/store/useDirectChatStore';
 
 interface LandlordSidebarProps {
   isOpen?: boolean;
@@ -31,18 +32,41 @@ export const LandlordSidebar: React.FC<LandlordSidebarProps> = ({
     queryFn: () => landlordService.getComplaints(),
     staleTime: 30_000,
   });
-  const { data: conversationPage } = useQuery({
-    queryKey: ['landlord', 'chat-conversations'],
-    queryFn: () => directChatService.getConversations('LANDLORD', 20),
+  const { data: conversationPages } = useInfiniteQuery({
+    queryKey: ['chat', 'conversations', 'LANDLORD'],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => directChatService.getConversations('LANDLORD', 10, pageParam),
+    getNextPageParam: (lastPage) =>
+      lastPage.hasMore && lastPage.nextCursor ? lastPage.nextCursor : undefined,
     staleTime: 30_000,
+    retry: false,
   });
 
   const currentUserDisplay = user?.hoVaTen || user?.tenDangNhap || '';
-  const conversations = conversationPage?.items ?? [];
+  const conversations = useMemo(() => {
+    const pages = conversationPages?.pages ?? [];
+    const seen = new Set<string>();
+    const list: ChatConversationSummary[] = [];
+    for (const page of pages) {
+      for (const item of page.items) {
+        if (!seen.has(item.channelId)) {
+          seen.add(item.channelId);
+          list.push(item);
+        }
+      }
+    }
+    return list;
+  }, [conversationPages]);
+
+  useEffect(() => {
+    if (conversations.length > 0) {
+      useDirectChatStore.getState().syncConversationsUnread(conversations, currentUserDisplay);
+    }
+  }, [conversations, currentUserDisplay]);
+
+  const unreadByChannel = useDirectChatStore((s) => s.unreadByChannel);
   const appointments = appointmentsPage?.content ?? [];
-  const unreadChatCount = conversations.filter(
-    (c) => Boolean(c.lastMessage) && c.lastSenderName !== currentUserDisplay,
-  ).length;
+  const unreadChatCount = Object.keys(unreadByChannel).length;
   const pendingAppointmentCount = appointments.filter(
     (a) => a.trangThai === 'CHO_XAC_NHAN',
   ).length;

@@ -152,6 +152,59 @@ export function reconcileSavedChatMessage(
   });
 }
 
+export function updateConversationPreview(
+  queryClient: QueryClient,
+  channelId: string,
+  message: ChatMessage,
+  updatedAt?: string,
+  updatedAtMs?: number,
+): boolean {
+  let foundInConversations = false;
+  const convQueries = queryClient.getQueriesData<InfiniteData<ChatConversationPage>>({
+    queryKey: ['chat', 'conversations'],
+  });
+  for (const [key, data] of convQueries) {
+    if (!data || !Array.isArray(data.pages) || data.pages.length === 0) continue;
+    let matched: ChatConversationSummary | null = null;
+    for (const page of data.pages) {
+      const hit = page.items.find((c) => c.channelId === channelId);
+      if (hit) {
+        matched = hit;
+        break;
+      }
+    }
+    if (matched) {
+      foundInConversations = true;
+      const updatedItem: ChatConversationSummary = {
+        ...matched,
+        lastMessage: message.content,
+        lastSenderName: message.senderName,
+        updatedAt: updatedAt || message.createdAt,
+        updatedAtMs: updatedAtMs || Date.now(),
+      };
+      const [firstPage, ...rest] = data.pages;
+      const nextPages: ChatConversationPage[] = [
+        {
+          ...firstPage,
+          items: [
+            updatedItem,
+            ...firstPage.items.filter((c) => c.channelId !== channelId),
+          ],
+        },
+        ...rest.map((p) => ({
+          ...p,
+          items: p.items.filter((c) => c.channelId !== channelId),
+        })),
+      ];
+      queryClient.setQueryData<InfiniteData<ChatConversationPage>>(key, {
+        ...data,
+        pages: nextPages,
+      });
+    }
+  }
+  return foundInConversations;
+}
+
 export function applySseChatMessage(
   queryClient: QueryClient,
   payload: ChatSsePayload,
@@ -175,49 +228,13 @@ export function applySseChatMessage(
     }
   }
 
-  let foundInConversations = false;
-  const convQueries = queryClient.getQueriesData<InfiniteData<ChatConversationPage>>({
-    queryKey: ['chat', 'conversations'],
-  });
-  for (const [key, data] of convQueries) {
-    if (!data || !Array.isArray(data.pages) || data.pages.length === 0) continue;
-    let matched: ChatConversationSummary | null = null;
-    for (const page of data.pages) {
-      const hit = page.items.find((c) => c.channelId === payload.channelId);
-      if (hit) {
-        matched = hit;
-        break;
-      }
-    }
-    if (matched) {
-      foundInConversations = true;
-      const updatedItem: ChatConversationSummary = {
-        ...matched,
-        lastMessage: payload.message.content,
-        lastSenderName: payload.message.senderName,
-        updatedAt: payload.updatedAt || payload.message.createdAt,
-        updatedAtMs: payload.updatedAtMs || Date.now(),
-      };
-      const [firstPage, ...rest] = data.pages;
-      const nextPages: ChatConversationPage[] = [
-        {
-          ...firstPage,
-          items: [
-            updatedItem,
-            ...firstPage.items.filter((c) => c.channelId !== payload.channelId),
-          ],
-        },
-        ...rest.map((p) => ({
-          ...p,
-          items: p.items.filter((c) => c.channelId !== payload.channelId),
-        })),
-      ];
-      queryClient.setQueryData<InfiniteData<ChatConversationPage>>(key, {
-        ...data,
-        pages: nextPages,
-      });
-    }
-  }
+  const foundInConversations = updateConversationPreview(
+    queryClient,
+    payload.channelId,
+    payload.message,
+    payload.updatedAt,
+    payload.updatedAtMs,
+  );
 
   if (!foundInConversations) {
     void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
