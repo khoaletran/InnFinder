@@ -19,6 +19,19 @@ import { MoneyText } from '@/components/common/MoneyText';
 import { formatVND } from '@/utils/formatters';
 
 export const DashboardPage: React.FC = () => {
+  const [currentYear, currentMonth] = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit',
+  }).format(new Date()).split('-').map(Number);
+
+  const revenueQuery = useQuery({
+    queryKey: ['admin', 'statistics', 'all', currentMonth, currentYear],
+    queryFn: () => adminService.getStatistics({ month: currentMonth, year: currentYear }),
+  });
+  const monthlyRevenue = (revenueQuery.data?.bieuDoDoanhThu ?? []).map((point) => ({
+    thang: point.nhan,
+    giaTri: point.doanhThu,
+  }));
+
   const {
     data: stats,
     isLoading: isLoadingStats,
@@ -44,6 +57,7 @@ export const DashboardPage: React.FC = () => {
   const handleRefresh = () => {
     void refetchStats();
     void refetchTreasury();
+    void revenueQuery.refetch();
   };
 
   if (isLoadingStats || isLoadingTreasury) {
@@ -204,9 +218,13 @@ export const DashboardPage: React.FC = () => {
       </dl>
 
       <PlatformRevenueChart
-        data={stats?.tangTruongGiaoDich ?? []}
+        data={monthlyRevenue}
+        isLoading={revenueQuery.isLoading}
+        isError={revenueQuery.isError}
+        errorMessage={revenueQuery.error instanceof Error ? revenueQuery.error.message : undefined}
+        onRetry={() => void revenueQuery.refetch()}
         title="Tăng trưởng doanh thu hoa hồng sàn"
-        subtitle="Hoa hồng theo tháng từ các giao dịch thuê phòng đã hoàn tất"
+        subtitle={`Doanh thu theo ngày trong tháng ${String(currentMonth).padStart(2, '0')}/${currentYear}`}
         height={185}
       />
     </div>
