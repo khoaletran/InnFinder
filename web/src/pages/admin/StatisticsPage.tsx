@@ -41,6 +41,15 @@ import { formatVND } from '@/utils/formatters';
 
 const PIE_COLORS = ['#0d9488', '#0f766e', '#10b981', '#f59e0b', '#64748b', '#06b6d4'];
 
+type PeriodMode = 'year' | 'month' | 'day' | 'all';
+
+function currentPeriod() {
+  const [year, month, day] = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date()).split('-').map(Number);
+  return { mode: 'year' as PeriodMode, year, month, day };
+}
+
 type AdminStatsTab = 'overview' | 'funnel' | 'ai';
 type QuickBadgeTone = 'emerald' | 'rose' | 'amber' | 'blue' | 'slate';
 
@@ -118,28 +127,17 @@ function formatPeriodLabel(
   return 'Toàn thời gian';
 }
 
-function escapeCsvCell(value: string | number): string {
-  const str = String(value);
-  if (/[",\n\r]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-}
-
 function buildExportFilename(
   day: number | null,
   month: number | null,
   year: number | null,
 ): string {
   if (day === null && month === null && year === null) {
-    return 'bao-cao-thong-ke-innfinder-toan-thoi-gian.csv';
+    return 'bao-cao-thong-ke-innfinder-toan-thoi-gian.xlsx';
   }
-  const parts = [
-    year ? String(year) : 'tat-ca-nam',
-    month ? pad2(month) : 'tat-ca-thang',
-    day ? pad2(day) : 'tat-ca-ngay',
-  ];
-  return `bao-cao-thong-ke-innfinder-${parts.join('-')}.csv`;
+  const parts = [year, month === null ? null : pad2(month), day === null ? null : pad2(day)]
+    .filter((part) => part !== null);
+  return `bao-cao-kinh-doanh-innfinder-${parts.join('-')}.xlsx`;
 }
 
 function renderToneIcon(tone: QuickBadgeTone) {
@@ -176,9 +174,11 @@ function writeStoredInsights(data: Record<string, AdminRevenueInsightResponse>):
 
 export const StatisticsPage: React.FC = () => {
   const queryClient = useQueryClient();
-  const [selectedDay, setSelectedDay] = useState<number | null>(null);
-  const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
-  const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [period, setPeriod] = useState(currentPeriod);
+  const selectedDay = period.mode === 'day' ? period.day : null;
+  const selectedMonth = period.mode === 'day' || period.mode === 'month' ? period.month : null;
+  const selectedYear = period.mode === 'all' ? null : period.year;
   const [activeTab, setActiveTab] = useState<AdminStatsTab>('overview');
   const [roomMixView, setRoomMixView] = useState<'matrix' | 'pie'>('matrix');
 
@@ -236,96 +236,40 @@ export const StatisticsPage: React.FC = () => {
     },
   });
 
-  const maxDays = getMaxDaysInMonth(selectedMonth, selectedYear);
-
-  const dateInputValue = useMemo(() => {
-    if (
-      selectedDay !== null &&
-      selectedMonth !== null &&
-      selectedYear !== null &&
-      selectedDay <= maxDays
-    ) {
-      return `${selectedYear}-${pad2(selectedMonth)}-${pad2(selectedDay)}`;
-    }
-    return '';
-  }, [selectedDay, selectedMonth, selectedYear, maxDays]);
-
+  const dateInputValue = `${period.year}-${pad2(period.month)}-${pad2(period.day)}`;
   const dbYears = stats?.cacNamCoDuLieu;
-  const yearOptions = useMemo(() => {
-    const baseYears =
-      dbYears && dbYears.length > 0 ? [...dbYears] : [new Date().getFullYear()];
-    if (selectedYear !== null && !baseYears.includes(selectedYear)) {
-      baseYears.push(selectedYear);
-      baseYears.sort((a, b) => b - a);
-    }
-    return baseYears;
-  }, [dbYears, selectedYear]);
-
-  const dayOptions = useMemo(
-    () => Array.from({ length: maxDays }, (_, idx) => idx + 1),
-    [maxDays],
+  const yearOptions = useMemo(
+    () => [...new Set([...(dbYears ?? []), currentPeriod().year, period.year])].sort((a, b) => b - a),
+    [dbYears, period.year],
   );
 
-  const monthOptions = useMemo(() => Array.from({ length: 12 }, (_, idx) => idx + 1), []);
-
-  const handleDateInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value;
+  const handleModeChange = (mode: PeriodMode) => {
     insightMutation.reset();
-    if (!raw) {
-      setSelectedDay(null);
-      setSelectedMonth(null);
-      setSelectedYear(null);
-      return;
-    }
-    const parts = raw.split('-');
-    if (parts.length !== 3) return;
-    const y = Number(parts[0]);
-    const m = Number(parts[1]);
-    const d = Number(parts[2]);
-    if (Number.isFinite(y) && Number.isFinite(m) && Number.isFinite(d)) {
-      setSelectedYear(y);
-      setSelectedMonth(m);
-      setSelectedDay(d);
-    }
+    setPeriod((previous) => ({ ...previous, mode }));
   };
 
-  const handleDayChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const val = e.target.value;
+  const handleDateInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (!event.target.value || !event.target.validity.valid) return;
+    const [year, month, day] = event.target.value.split('-').map(Number);
+    if (!year || !month || !day) return;
     insightMutation.reset();
-    setSelectedDay(val ? Number(val) : null);
+    setPeriod({ mode: 'day', year, month, day });
   };
 
-  const handleMonthChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const val = e.target.value;
-    const nextMonth = val ? Number(val) : null;
+  const handleCalendarChange = (field: 'month' | 'year', value: number) => {
     insightMutation.reset();
-    setSelectedMonth(nextMonth);
-    const nextMax = getMaxDaysInMonth(nextMonth, selectedYear);
-    if (selectedDay !== null && selectedDay > nextMax) {
-      setSelectedDay(nextMax);
-    }
-  };
-
-  const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const val = e.target.value;
-    const nextYear = val ? Number(val) : null;
-    insightMutation.reset();
-    setSelectedYear(nextYear);
-    const nextMax = getMaxDaysInMonth(selectedMonth, nextYear);
-    if (selectedDay !== null && selectedDay > nextMax) {
-      setSelectedDay(nextMax);
-    }
+    setPeriod((previous) => {
+      const next = { ...previous, [field]: value };
+      return { ...next, day: Math.min(next.day, getMaxDaysInMonth(next.month, next.year)) };
+    });
   };
 
   const handleResetFilters = () => {
     insightMutation.reset();
-    setSelectedDay(null);
-    setSelectedMonth(null);
-    setSelectedYear(null);
+    setPeriod(currentPeriod());
   };
 
-  const hasActiveFilter =
-    selectedDay !== null || selectedMonth !== null || selectedYear !== null;
+  const hasActiveFilter = period.mode !== 'year' || period.year !== currentPeriod().year;
 
   const activePeriodLabel = useMemo(
     () => formatPeriodLabel(selectedDay, selectedMonth, selectedYear),
@@ -439,115 +383,19 @@ export const StatisticsPage: React.FC = () => {
     ];
   }, [stats]);
 
-  const handleExportReport = () => {
-    if (!stats) {
-      toast.error('Chưa có dữ liệu để xuất báo cáo');
-      return;
+  const handleExportReport = async () => {
+    if (!stats || isFetching || isExporting) return;
+    setIsExporting(true);
+    try {
+      const { exportStatistics } = await import('@/utils/exportStatistics');
+      await exportStatistics(stats, activePeriodLabel,
+        buildExportFilename(selectedDay, selectedMonth, selectedYear), currentInsight);
+      toast.success('Đã xuất báo cáo Excel');
+    } catch {
+      toast.error('Không thể xuất Excel. Vui lòng thử lại.');
+    } finally {
+      setIsExporting(false);
     }
-
-    const aiInsight = currentInsight;
-    const funnel = stats.pheuChuyenDoi;
-    const ai = stats.tongQuanAiTracking;
-
-    const rows: Array<Array<string | number>> = [
-      ['BÁO CÁO THỐNG KÊ DOANH THU, PHỄU CHUYỂN ĐỔI & TRACKING INNFINDER'],
-      ['Kỳ thống kê', activePeriodLabel],
-      ['Thời gian xuất', new Date().toLocaleString('vi-VN')],
-      [],
-      ['I. TỔNG QUAN CHỈ SỐ', 'Giá trị'],
-      ['Doanh thu hoa hồng (VNĐ)', stats.tongDoanhThu],
-      ['Số lịch hẹn hoàn tất', stats.soLichHoanThanh],
-      ['Tổng quỹ luân chuyển (VNĐ)', stats.tongQuyHeThong],
-      ['Tổng két thực tế (VNĐ)', stats.tongQuyThucTe],
-      ['Cọc tạm giữ (VNĐ)', stats.quyTamGiuCoc],
-      ['Số dư ví chủ trọ (VNĐ)', stats.tongSoDuViChuTro],
-      ['Quỹ chờ rút (VNĐ)', stats.quyChoRut],
-      ['Số lệnh rút chờ duyệt', stats.soLenhRutChoDuyet],
-      ['Tổng phòng trọ', stats.tongSoPhong],
-      ['Phòng đang hiển thị', stats.soPhongDaDuyet],
-      ['Phòng chờ duyệt', stats.soPhongChoDuyet],
-      ['Phòng đã hoàn thành', stats.soPhongHoanThanh],
-      ['Tổng người dùng', stats.tongNguoiDung],
-      ['Chủ trọ', stats.soChuTro],
-      [],
-      ['II. PHỄU CHUYỂN ĐỔI TƯƠNG TÁC -> CHỐT THUÊ', 'Số lượng'],
-      ['Lượt tìm kiếm AI', funnel?.luotTimKiemAi ?? 0],
-      ['Hiển thị gợi ý phòng', funnel?.luotHienThiGoiY ?? 0],
-      ['Lượt bấm gợi ý phòng', funnel?.luotClickGoiY ?? 0],
-      ['Tỷ lệ bấm gợi ý (%)', funnel?.ctrGoiYPercent ?? 0],
-      ['Lượt xem chi tiết phòng', funnel?.luotXemChiTiet ?? 0],
-      ['Lượt xem Tour 360°', funnel?.luotXemTour360 ?? 0],
-      ['Lượt lưu yêu thích', funnel?.luotYeuThich ?? 0],
-      ['Lịch đặt có cọc', funnel?.soLichDatCoc ?? 0],
-      ['Lịch đã gặp xem thực tế', funnel?.soLichDaXem ?? 0],
-      ['Lịch chốt thuê hoàn tất', funnel?.soLichHoanThanh ?? 0],
-      ['Lịch hủy / không thuê', funnel?.soLichHuy ?? 0],
-      ['Khách từ chối sau xem', funnel?.soLichKhachTuChoi ?? 0],
-      ['Chủ trọ từ chối', funnel?.soLichChuTroTuChoi ?? 0],
-      ['Ca khách vắng mặt', funnel?.soCaNoShow ?? 0],
-      [],
-      ['III. DOANH THU HOA HỒNG THEO MỐC THỜI GIAN', 'Doanh thu hoa hồng (VNĐ)', 'Lịch đặt', 'Lịch hoàn tất'],
-      ...stats.bieuDoDoanhThu.map((point) => [
-        point.nhan,
-        point.doanhThu,
-        point.soLichDat ?? 0,
-        point.soLichHoanThanh,
-      ]),
-      [],
-      ['IV. MA TRẬN CUNG - CẦU - HOA HỒNG THEO LOẠI PHÒNG', 'Tổng phòng', 'Đang mở', 'Lượt xem', 'Lịch đặt', 'Hoàn tất', 'Hoa hồng (VNĐ)', 'Tỷ lệ chốt (%)'],
-      ...stats.coCauLoaiPhong.map((item) => [
-        item.tenLoaiPhong,
-        item.soLuong,
-        item.soPhongDangHienThi ?? 0,
-        item.luotXem ?? 0,
-        item.soLichDat ?? 0,
-        item.soLichHoanThanh ?? 0,
-        item.doanhThuHoaHong ?? 0,
-        item.tyLeChot ?? 0,
-      ]),
-    ];
-
-    if (ai) {
-      rows.push(
-        [],
-        ['V. HIỆU SUẤT & CHI PHÍ AI', 'Giá trị'],
-        ['Lượt gọi AI (Gemini)', ai.tongLuotGoiProvider],
-        ['Lượt xử lý nội bộ (tiết kiệm AI)', ai.tongLuotBypass],
-        ['Tỷ lệ tiết kiệm chi phí AI (%)', ai.tyLeTietKiemBypassPercent],
-        ['Tổng ký tự xử lý', ai.tongToken],
-        ['Chi phí AI ước tính (VNĐ)', ai.chiPhiUocTinhVnd],
-        ['Biên lợi nhuận sau chi phí AI (VNĐ)', ai.bienLoiNhuanSauAiVnd],
-        ['Độ phủ tìm kiếm thông minh (%)', ai.vectorCoveragePercent],
-      );
-    }
-
-    if (aiInsight) {
-      rows.push(
-        [],
-        ['VI. ĐÁNH GIÁ & ĐỀ XUẤT QUYẾT ĐỊNH', 'Nội dung'],
-        ['Tổng quan', aiInsight.tongQuan],
-        ['Đánh giá doanh thu', aiInsight.danhGiaDoanhThu],
-        ['Đánh giá ngân khố', aiInsight.danhGiaNganKho],
-        ['Đánh giá loại phòng', aiInsight.danhGiaLoaiPhong],
-        [],
-        ['Đề xuất quyết định', 'Mức ưu tiên', 'Chi tiết hành động'],
-        ...aiInsight.deXuatQuyetDinh.map((act) => [act.tieuDe, act.mucDoUuTien, act.moTa]),
-      );
-    }
-
-    const csvContent =
-      '\uFEFF' + rows.map((row) => row.map(escapeCsvCell).join(',')).join('\r\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = buildExportFilename(selectedDay, selectedMonth, selectedYear);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-
-    toast.success('Đã xuất báo cáo thống kê thành công');
   };
 
   const revenueChartData = useMemo(
@@ -668,84 +516,95 @@ export const StatisticsPage: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Compact Filter Toolbar + Export */}
-      <div className="px-3.5 py-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2">
-          <Calendar className="w-4 h-4 text-teal-600 shrink-0" />
-          <span className="text-xs font-bold text-slate-800">Kỳ lọc</span>
-          <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[11px] font-semibold border border-teal-200/70">
+      <div className="px-3.5 py-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5">
+        <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+          <div className="w-8 h-8 rounded-xl bg-teal-50 border border-teal-200/70 flex items-center justify-center shrink-0">
+            <Calendar className="w-4 h-4 text-teal-700" />
+          </div>
+          <span className="text-xs font-bold text-slate-700">Kỳ lọc</span>
+          <span className="px-2.5 py-1 rounded-lg bg-teal-50/90 text-teal-800 text-xs font-semibold border border-teal-200/80 tabular-nums">
             {activePeriodLabel}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="date"
-            aria-label="Chọn nhanh theo lịch"
-            value={dateInputValue}
-            onChange={handleDateInputChange}
-            className="h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-white focus:border-teal-500 transition-colors"
-          />
-
-          <select
-            aria-label="Lọc theo ngày"
-            value={selectedDay ?? ''}
-            onChange={handleDayChange}
-            className="h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-white focus:border-teal-500 cursor-pointer transition-colors"
-          >
-            <option value="">Tất cả ngày</option>
-            {dayOptions.map((d) => (
-              <option key={d} value={d}>
-                Ngày {d}
-              </option>
+        <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5">
+          <div role="group" aria-label="Kiểu kỳ thống kê" className="inline-flex items-center gap-0.5 rounded-xl bg-slate-100/90 p-1 border border-slate-200/60 shrink-0">
+            {([
+              ['year', 'Theo năm'], ['month', 'Theo tháng'], ['day', 'Theo ngày'], ['all', 'Toàn thời gian'],
+            ] as const).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={period.mode === mode}
+                onClick={() => handleModeChange(mode)}
+                className={`h-7 rounded-lg px-2.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
+                  period.mode === mode
+                    ? 'bg-white text-teal-800 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+                }`}
+              >
+                {label}
+              </button>
             ))}
-          </select>
+          </div>
 
-          <select
-            aria-label="Lọc theo tháng"
-            value={selectedMonth ?? ''}
-            onChange={handleMonthChange}
-            className="h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-white focus:border-teal-500 cursor-pointer transition-colors"
-          >
-            <option value="">Tất cả tháng</option>
-            {monthOptions.map((m) => (
-              <option key={m} value={m}>
-                Tháng {m}
-              </option>
-            ))}
-          </select>
+          {period.mode === 'day' && (
+            <input
+              type="date"
+              required
+              aria-label="Ngày thống kê"
+              value={dateInputValue}
+              onChange={handleDateInputChange}
+              className="h-9 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white px-2.5 text-xs font-medium text-slate-800 tabular-nums focus-visible:outline-2 focus-visible:outline-teal-600 transition-colors shrink-0"
+            />
+          )}
 
-          <select
-            aria-label="Lọc theo năm"
-            value={selectedYear ?? ''}
-            onChange={handleYearChange}
-            className="h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-white focus:border-teal-500 cursor-pointer transition-colors"
-          >
-            <option value="">Tất cả năm</option>
-            {yearOptions.map((y) => (
-              <option key={y} value={y}>
-                Năm {y}
-              </option>
-            ))}
-          </select>
+          {period.mode === 'month' && (
+            <select
+              aria-label="Tháng thống kê"
+              value={period.month}
+              onChange={(event) => handleCalendarChange('month', Number(event.target.value))}
+              className="h-9 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white px-2.5 text-xs font-semibold text-slate-800 tabular-nums focus-visible:outline-2 focus-visible:outline-teal-600 transition-colors cursor-pointer shrink-0"
+            >
+              {Array.from({ length: 12 }, (_, index) => index + 1).map((month) => (
+                <option key={month} value={month}>Tháng {month}</option>
+              ))}
+            </select>
+          )}
+
+          {(period.mode === 'year' || period.mode === 'month') && (
+            <select
+              aria-label="Năm thống kê"
+              value={period.year}
+              onChange={(event) => handleCalendarChange('year', Number(event.target.value))}
+              className="h-9 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white px-2.5 text-xs font-semibold text-slate-800 tabular-nums focus-visible:outline-2 focus-visible:outline-teal-600 transition-colors cursor-pointer shrink-0"
+            >
+              {yearOptions.map((year) => <option key={year} value={year}>Năm {year}</option>)}
+            </select>
+          )}
+
+          <div className="h-5 w-px bg-slate-200 hidden sm:block mx-0.5 shrink-0" />
 
           {hasActiveFilter && (
             <button
               type="button"
               onClick={handleResetFilters}
-              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap transition-colors cursor-pointer shrink-0"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Đặt lại</span>
+              <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+              <span>Về năm nay</span>
             </button>
           )}
 
           <button
             type="button"
-            onClick={handleExportReport}
-            className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+            onClick={() => void handleExportReport()}
+            disabled={isFetching || isExporting}
+            aria-busy={isExporting}
+            className="h-9 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors shadow-xs shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Xuất CSV</span>
+            <span>{isExporting ? 'Đang xuất…' : 'Xuất Excel'}</span>
           </button>
         </div>
       </div>
