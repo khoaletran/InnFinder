@@ -1839,12 +1839,12 @@ public class AdminService {
         user.setCccd(yc.getCccd());
         user.setChuTro(true);
 
-        // 3. Khởi tạo bản ghi ChuTro nếu chưa có (100 điểm uy tín, số dư = 0)
+        // 3. Khởi tạo bản ghi ChuTro nếu chưa có (80 điểm uy tín, số dư = 0)
         ChuTro chuTro = chuTroRepository.findById(user.getMaNguoiDung()).orElse(null);
         if (chuTro == null) {
             chuTro = ChuTro.builder()
                     .nguoiDung(user)
-                    .diemUyTin(100)
+                    .diemUyTin(ChuTro.INITIAL_REPUTATION)
                     .soDu(0L)
                     .build();
             user.setThongTinChuTro(chuTro);

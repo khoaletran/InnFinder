@@ -450,7 +450,7 @@ export const LANDLORD_POLICY_SECTIONS: BusinessSection[] = [
     content: (
       <div className="space-y-2">
         <p>
-          Khi hồ sơ Chủ trọ được duyệt, tài khoản được khởi tạo mặc định <strong>100 điểm uy tín</strong>{' '}
+          Khi hồ sơ Chủ trọ được duyệt, tài khoản được khởi tạo mặc định <strong>80 điểm uy tín</strong>{' '}
           (thang điểm từ <code>0</code> đến <code>100</code>). Hệ thống tự động áp dụng ngưỡng
           phân hạng và chế tài theo điểm số hiện tại:
         </p>

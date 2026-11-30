@@ -15,6 +15,8 @@ import java.util.List;
 @Builder
 public class ChuTro {
 
+    public static final int INITIAL_REPUTATION = 80;
+
     @Id
     @Column(name = "ma_chu_tro", length = 50)
     private String maChuTro;
@@ -26,7 +28,7 @@ public class ChuTro {
 
     @Column(name = "diem_uy_tin")
     @Builder.Default
-    private Integer diemUyTin = 100;
+    private Integer diemUyTin = INITIAL_REPUTATION;
 
     @Column(name = "so_du")
     @Builder.Default
