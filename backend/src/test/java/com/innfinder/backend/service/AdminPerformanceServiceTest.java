@@ -5,6 +5,7 @@ import com.innfinder.backend.dto.response.AdminStatisticsResponseDTO;
 import com.innfinder.backend.dto.response.AdminTransactionPageResponseDTO;
 import com.innfinder.backend.entity.ChuTro;
 import com.innfinder.backend.entity.GiaoDich;
+import com.innfinder.backend.entity.HinhAnh;
 import com.innfinder.backend.entity.LoaiPhongTro;
 import com.innfinder.backend.entity.NguoiDung;
 import com.innfinder.backend.entity.PhongTro;
@@ -16,6 +17,7 @@ import com.innfinder.backend.entity.enums.TrangThaiPhongTro;
 import com.innfinder.backend.entity.enums.TrangThaiYeuCauChuTro;
 import com.innfinder.backend.repository.*;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.TypedQuery;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -178,6 +180,11 @@ class AdminPerformanceServiceTest {
                 new Object[]{TrangThaiPhongTro.CHO_DUYET, 1L},
                 new Object[]{TrangThaiPhongTro.DA_DUYET, 7L}
         ));
+        @SuppressWarnings("unchecked")
+        TypedQuery<HinhAnh> imageQuery = mock(TypedQuery.class);
+        when(entityManager.createQuery(anyString(), eq(HinhAnh.class))).thenReturn(imageQuery);
+        when(imageQuery.setParameter(eq("ids"), anyList())).thenReturn(imageQuery);
+        when(imageQuery.getResultList()).thenReturn(List.of());
 
         AdminRoomPageResponseDTO result = adminService.getRoomsPaged(TrangThaiPhongTro.CHO_DUYET, PageRequest.of(0, 15));
 

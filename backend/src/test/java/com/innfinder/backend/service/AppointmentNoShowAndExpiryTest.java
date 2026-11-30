@@ -285,18 +285,18 @@ class AppointmentNoShowAndExpiryTest {
 
         // 1. Trạng thái phiếu sang HUY
         assertEquals(TrangThaiDatLich.HUY, phieu.getTrangThai());
-        assertTrue(phieu.getLiDoHuy().contains("Chờ đối soát 24h để bồi thường cọc"));
+        assertTrue(phieu.getLiDoHuy().contains("Chờ đối soát 24h để bồi thường 70% cọc"));
 
         // 2. KHÔNG cộng tiền ngay vào ví Chủ trọ (Bảo vệ khách khỏi bị vu oan)
         verify(chuTroRepository, never()).save(any());
         assertEquals(100_000L, chuTro.getSoDu());
 
-        // 3. Tiền cọc được tạo giao dịch đóng băng CHO_THANH_TOAN
+        // 3. Tiền cọc được tạo giao dịch đóng băng CHO_THANH_TOAN (70% bồi thường chủ trọ = 140.000đ, 30% phí xử lý sàn)
         verify(transactionService).taoGiaoDichLichHen(
                 eq(chuTroUser),
-                eq(200_000L),
+                eq(140_000L),
                 eq("BOI_THUONG_NO_SHOW"),
-                contains("Bồi thường tiền cọc (chờ đối soát 24h)"),
+                contains("Bồi thường 70% tiền cọc"),
                 eq(TrangThaiGD.CHO_THANH_TOAN),
                 any(PhieuDatLich.class)
         );
@@ -306,12 +306,12 @@ class AppointmentNoShowAndExpiryTest {
     // TRƯỜNG HỢP 7: ADMIN PHÊ DUYỆT LỆNH BOI_THUONG_NO_SHOW SAU 24H ĐỐI SOÁT
     // =========================================================================
     @Test
-    @DisplayName("TH7: Admin duyệt lệnh BOI_THUONG_NO_SHOW -> Tiền được giải ngân cộng vào ví Chủ trọ")
+    @DisplayName("TH7: Admin duyệt lệnh BOI_THUONG_NO_SHOW -> Tiền bồi thường 70% được giải ngân cộng vào ví Chủ trọ")
     void testAdminDuyet_BoiThuongNoShow_CongTienViChuTro() {
         GiaoDich gd = GiaoDich.builder()
                 .maGiaoDich("GD20261123001")
                 .nguoiDung(chuTroUser)
-                .soTien(200_000L)
+                .soTien(140_000L)
                 .loaiGiaoDich("BOI_THUONG_NO_SHOW")
                 .trangThai(TrangThaiGD.CHO_THANH_TOAN)
                 .ngayGiaoDich(LocalDateTime.now())
@@ -324,7 +324,7 @@ class AppointmentNoShowAndExpiryTest {
         when(chuTroRepository.findByIdForUpdate(chuTroUser.getMaNguoiDung())).thenReturn(Optional.of(chuTro));
         when(chuTroRepository.save(any(ChuTro.class))).thenAnswer(i -> i.getArgument(0));
 
-        // Lệnh bồi thường đang chờ xử lý vẫn là cọc giữ tại sàn.
+        // Lệnh bồi thường đang chờ xử lý vẫn giữ đủ 200.000đ cọc tại sàn.
         lenient().when(giaoDichRepository.findAll()).thenReturn(List.of(gd));
         lenient().when(giaoDichRepository.sumPendingRefundAndNoShow()).thenReturn(200_000L);
         lenient().when(chuTroRepository.sumTotalSoDu()).thenReturn(100_000L);
@@ -335,8 +335,8 @@ class AppointmentNoShowAndExpiryTest {
         assertEquals(TrangThaiGD.THANH_CONG, gd.getTrangThai());
         assertTrue(gd.getNoiDung().contains("ĐÃ DUYỆT BỞI ADMIN"));
 
-        // 2. Tiền cọc bồi thường 200.000đ được cộng chính thức vào ví Chủ trọ (100k + 200k = 300k)
-        assertEquals(300_000L, chuTro.getSoDu());
+        // 2. Tiền cọc bồi thường 70% (140.000đ) được cộng chính thức vào ví Chủ trọ (100k + 140k = 240k)
+        assertEquals(240_000L, chuTro.getSoDu());
         verify(chuTroRepository).save(chuTro);
     }
 

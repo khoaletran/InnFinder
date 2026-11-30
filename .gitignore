@@ -19,3 +19,7 @@ graphify-out/
 # Firebase Admin SDK Secrets (Never commit)
 backend/secrets/
 *firebase-adminsdk*.json
+
+# Build / scratch / confidential individual peer evaluation
+target/
+docs/Phieu_Danh_Gia_Cheo_Thanh_Vien_Nhom.docx
