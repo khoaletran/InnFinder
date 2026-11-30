@@ -7,7 +7,7 @@ interface LoadingSpinnerProps {
 }
 
 export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
-  label = 'Đang tải dữ liệu...',
+  label = 'Đang tải dữ liệu…',
   fullHeight = false,
 }) => {
   return (

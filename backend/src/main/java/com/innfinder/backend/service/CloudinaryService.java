@@ -28,10 +28,11 @@ import java.util.*;
 @RequiredArgsConstructor
 public class CloudinaryService {
     private final Cloudinary cloudinary;
-    // Giới hạn dung lượng: 10MB theo đặc tả nghiệp vụ
+    // Giới hạn dung lượng: 10MB cho ảnh thường, 15MB cho ảnh toàn cảnh 360°
     private static final long MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+    private static final long MAX_PANORAMA_FILE_SIZE = 15 * 1024 * 1024; // 15MB
     private static final String BASE_FOLDER = "innfinder";
-    private static final Set<String> ALLOWED_FOLDERS = Set.of("banks", "avatars", "rooms", "cccd", "reviews", "complaints");
+    private static final Set<String> ALLOWED_FOLDERS = Set.of("banks", "avatars", "rooms", "cccd", "reviews", "complaints", "tours360");
 
     /**
      * Xác định chính xác đường dẫn folder trên Cloudinary:
@@ -60,6 +61,7 @@ public class CloudinaryService {
         if (clean.startsWith("review")) return BASE_FOLDER + "/reviews";
         if (clean.startsWith("complaint")) return BASE_FOLDER + "/complaints";
         if (clean.startsWith("bank")) return BASE_FOLDER + "/banks";
+        if (clean.startsWith("tour")) return BASE_FOLDER + "/tours360";
 
         return BASE_FOLDER + "/rooms";
     }
@@ -72,7 +74,41 @@ public class CloudinaryService {
      * @return URL ảnh dạng HTTPS an toàn
      */
     public String uploadImage(MultipartFile file, String folder) {
-        validateImageFile(file);
+        return uploadImageInternal(file, folder, MAX_FILE_SIZE);
+    }
+
+    public record PanoramaUploadResult(String url, int width, int height) {}
+
+    /**
+     * Upload ảnh toàn cảnh 360° / Panorama và đọc width/height trực tiếp từ metadata Cloudinary (không giải nén ảnh vào JVM heap).
+     */
+    public PanoramaUploadResult uploadPanoramaImageWithMeta(MultipartFile file) {
+        validateImageFile(file, MAX_PANORAMA_FILE_SIZE);
+        String targetFolder = resolveFolder("tours360");
+        try {
+            Map<?, ?> uploadResult = cloudinary.uploader().upload(
+                    file.getBytes(),
+                    ObjectUtils.asMap(
+                            "folder", targetFolder,
+                            "resource_type", "image"
+                    )
+            );
+            String secureUrl = (String) uploadResult.get("secure_url");
+            int width = uploadResult.get("width") instanceof Number n ? n.intValue() : 0;
+            int height = uploadResult.get("height") instanceof Number n ? n.intValue() : 0;
+            log.info("Upload ảnh 360° thành công lên Cloudinary [{}]: {} ({}x{})", targetFolder, secureUrl, width, height);
+            return new PanoramaUploadResult(secureUrl, width, height);
+        } catch (IOException e) {
+            log.error("Lỗi I/O khi upload ảnh lên Cloudinary: {}", e.getMessage(), e);
+            throw new AppException(ErrorCode.UPLOAD_IMAGE_FAILED);
+        } catch (Exception e) {
+            log.error("Lỗi bất thường từ Cloudinary: {}", e.getMessage(), e);
+            throw new AppException(ErrorCode.UPLOAD_IMAGE_FAILED);
+        }
+    }
+
+    private String uploadImageInternal(MultipartFile file, String folder, long maxBytes) {
+        validateImageFile(file, maxBytes);
         String targetFolder = resolveFolder(folder);
         try {
             Map<?, ?> uploadResult = cloudinary.uploader().upload(
@@ -133,62 +169,15 @@ public class CloudinaryService {
     }
 
     /**
-     * Xóa ảnh trên Cloudinary bằng publicId.
-     *
-     * @param publicId Định danh ảnh trên Cloudinary (ví dụ: innfinder/rooms/abcxyz)
-     */
-    public void deleteImageByPublicId(String publicId) {
-        if (publicId == null || publicId.isBlank()) {
-            return;
-        }
-        try {
-            cloudinary.uploader().destroy(publicId, ObjectUtils.emptyMap());
-            log.info("Đã xóa ảnh trên Cloudinary: {}", publicId);
-        } catch (Exception e) {
-            log.warn("Không thể xóa ảnh trên Cloudinary với publicId {}: {}", publicId, e.getMessage());
-        }
-    }
-
-    /**
-     * Trích xuất publicId từ Cloudinary URL để phục vụ thao tác xóa.
-     * Ví dụ URL: https://res.cloudinary.com/.../image/upload/v12345/innfinder/rooms/img1.jpg
-     * Kết quả trích xuất: innfinder/rooms/img1
-     */
-    public String extractPublicIdFromUrl(String imageUrl) {
-        if (imageUrl == null || imageUrl.isBlank()) {
-            return null;
-        }
-        try {
-            int uploadIndex = imageUrl.indexOf("/upload/");
-            if (uploadIndex == -1) return null;
-            // Bỏ qua phần "/upload/v12345678/"
-            String pathAfterUpload = imageUrl.substring(uploadIndex + 8);
-            int firstSlash = pathAfterUpload.indexOf("/");
-            if (firstSlash != -1) {
-                pathAfterUpload = pathAfterUpload.substring(firstSlash + 1);
-            }
-            // Cắt bỏ phần mở rộng .jpg, .png...
-            int dotIndex = pathAfterUpload.lastIndexOf(".");
-            if (dotIndex != -1) {
-                return pathAfterUpload.substring(0, dotIndex);
-            }
-            return pathAfterUpload;
-        } catch (Exception e) {
-            log.warn("Không thể bóc tách public_id từ URL {}: {}", imageUrl, e.getMessage());
-            return null;
-        }
-    }
-
-    /**
      * Kiểm tra tính hợp lệ của file trước khi gửi sang Cloudinary.
      */
-    private void validateImageFile(MultipartFile file) {
+    private void validateImageFile(MultipartFile file, long maxBytes) {
         if (file == null || file.isEmpty()) {
             throw new AppException(ErrorCode.INVALID_IMAGE_FILE);
         }
-        // Kiểm tra dung lượng (tối đa 10MB)
-        if (file.getSize() > MAX_FILE_SIZE) {
-            log.warn("File vượt quá kích thước 10MB cho phép: {} bytes", file.getSize());
+        // Kiểm tra dung lượng tối đa
+        if (file.getSize() > maxBytes) {
+            log.warn("File vượt quá kích thước {} bytes cho phép: {} bytes", maxBytes, file.getSize());
             throw new AppException(ErrorCode.INVALID_IMAGE_FILE);
         }
         // Kiểm tra Content-Type hoặc phần mở rộng của file

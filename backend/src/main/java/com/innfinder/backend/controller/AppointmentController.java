@@ -1,18 +1,27 @@
 package com.innfinder.backend.controller;
 
+import com.innfinder.backend.config.TestDepositAccess;
 import com.innfinder.backend.dto.appointment.AppointmentCancelRequest;
 import com.innfinder.backend.dto.appointment.AppointmentCreateRequest;
 import com.innfinder.backend.dto.appointment.AppointmentDecisionRequest;
 import com.innfinder.backend.dto.appointment.AppointmentResponse;
+import com.innfinder.backend.dto.appointment.BookedSlotsResponse;
+import com.innfinder.backend.dto.appointment.DepositStatusResponse;
 import com.innfinder.backend.dto.response.ApiResponse;
+import com.innfinder.backend.exception.AppException;
+import com.innfinder.backend.exception.ErrorCode;
 import com.innfinder.backend.security.SecurityUtils;
 import com.innfinder.backend.service.AppointmentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import com.innfinder.backend.service.BankingWebhookService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -22,9 +31,20 @@ import java.util.List;
 public class AppointmentController {
 
     private final AppointmentService appointmentService;
+    private final BankingWebhookService bankingWebhookService;
+    private final TestDepositAccess testDepositAccess;
 
     private String getCurrentUsername() {
         return SecurityUtils.getCurrentUsername();
+    }
+
+    @GetMapping("/booked-slots")
+    @Operation(summary = "Lấy danh sách các khung giờ đang có khách đặt của một phòng trong ngày")
+    public ApiResponse<BookedSlotsResponse> layKhungGioDaDat(
+            @RequestParam("maPhongTro") String maPhongTro,
+            @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        BookedSlotsResponse res = appointmentService.layKhungGioDaDat(maPhongTro, date);
+        return ApiResponse.ok(res, "Lấy danh sách khung giờ đã đặt thành công");
     }
 
     @PostMapping
@@ -43,6 +63,15 @@ public class AppointmentController {
         return ApiResponse.ok(response, "Lấy danh sách lịch hẹn thành công");
     }
 
+    @GetMapping("/my-appointments/paged")
+    @Operation(summary = "Khách hàng xem danh sách lịch hẹn có phân trang (mới nhất trước)")
+    public ApiResponse<org.springframework.data.domain.Slice<AppointmentResponse>> layLichHenCuaToiPaged(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size) {
+        String username = getCurrentUsername();
+        return ApiResponse.ok(appointmentService.layLichHenCuaToiPaged(username, page, size), "Lấy danh sách lịch hẹn thành công");
+    }
+
     @PatchMapping("/{id}/cancel")
     @Operation(summary = "Hủy lịch hẹn xem phòng (kèm lý do hủy)")
     public ApiResponse<String> huyLichHen(
@@ -54,11 +83,30 @@ public class AppointmentController {
     }
 
     @PostMapping("/{id}/pay-deposit")
-    @Operation(summary = "Khách hàng nộp tiền cọc giữ chân sau khi Chủ trọ đã xác nhận lịch hẹn")
+    @Operation(summary = "Kiểm tra tiền cọc đã được ngân hàng xác nhận")
     public ApiResponse<String> nopTienCoc(@PathVariable("id") String maDatLich) {
         String username = getCurrentUsername();
         appointmentService.nopTienCoc(maDatLich, username);
         return ApiResponse.ok(null, "Nộp tiền cọc giữ chân thành công");
+    }
+
+    @PostMapping("/{id}/test-deposit")
+    @Operation(summary = "Ghi nhận cọc thử nghiệm khi bật chế độ test")
+    public ApiResponse<String> giaLapNopCoc(@PathVariable("id") String maDatLich, HttpServletRequest request) {
+        if (!testDepositAccess.isAllowed(request)) {
+            throw new AppException(ErrorCode.ACCESS_DENIED);
+        }
+        bankingWebhookService.xuLyCocThuNghiem(maDatLich, getCurrentUsername());
+        return ApiResponse.ok(null, "Đã ghi nhận cọc thử nghiệm");
+    }
+
+    @GetMapping("/{id}/deposit-status")
+    @Operation(summary = "Kiểm tra nhanh trạng thái cọc của lịch hẹn (Polling realtime)")
+    public ApiResponse<DepositStatusResponse> kiemTraTrangThaiCoc(
+            @PathVariable("id") String maDatLich, HttpServletRequest request) {
+        DepositStatusResponse res = appointmentService.kiemTraTrangThaiCoc(maDatLich);
+        res.setChoPhepGiaLap(testDepositAccess.isAllowed(request));
+        return ApiResponse.ok(res, "Lấy trạng thái nộp cọc thành công");
     }
 
     @PatchMapping("/{id}/confirm-received-deposit")
@@ -86,5 +134,23 @@ public class AppointmentController {
         String username = getCurrentUsername();
         appointmentService.khachHangXacNhanThue(maDatLich, username);
         return ApiResponse.ok(null, "Xác nhận thuê phòng thành công");
+    }
+
+    @PostMapping("/{id}/report-landlord-noshow")
+    @Operation(summary = "Khách hàng báo cáo Chủ trọ vắng mặt (No-show) sau giờ hẹn 30 phút")
+    public ApiResponse<String> khachBaoCaoNoShow(@PathVariable("id") String maDatLich) {
+        String username = getCurrentUsername();
+        appointmentService.khachBaoCaoNoShow(maDatLich, username);
+        return ApiResponse.ok(null, "Đã ghi nhận báo cáo chủ trọ vắng mặt. Yêu cầu hoàn cọc đang được xử lý.");
+    }
+
+    @PostMapping("/{id}/request-refund")
+    @Operation(summary = "Khách hàng gửi yêu cầu hoàn cọc hoặc cập nhật STK nhận hoàn cọc cho lịch hẹn")
+    public ApiResponse<String> khachYeuCauHoanCoc(
+            @PathVariable("id") String maDatLich,
+            @Valid @RequestBody com.innfinder.backend.dto.appointment.RetryRefundRequest request) {
+        String username = getCurrentUsername();
+        appointmentService.khachYeuCauHoanCoc(maDatLich, username, request);
+        return ApiResponse.ok(null, "Đã gửi yêu cầu hoàn cọc. Ban Quản Trị sẽ đối soát và chuyển khoản.");
     }
 }

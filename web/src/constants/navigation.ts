@@ -11,8 +11,7 @@ import {
   Home,
   LayoutDashboard,
   Layers,
-  MessageSquare,
-  PlusCircle,
+  MessageCircle,
   Receipt,
   Search,
   Star,
@@ -32,12 +31,14 @@ export interface NavItemConfig {
 export const PUBLIC_NAV_ITEMS: NavItemConfig[] = [
   { label: 'Trang chủ', path: '/', icon: Home, end: true },
   { label: 'Tìm phòng', path: '/search', icon: Search },
+  { label: 'Ở ghép', path: '/roommates', icon: Users },
   { label: 'Yêu thích', path: '/favorites', icon: Heart },
 ];
 
 export const CUSTOMER_NAV_ITEMS: NavItemConfig[] = [
   { label: 'Trang chủ', path: '/', icon: Home, end: true, group: 'Khám phá & Đặt lịch' },
   { label: 'Tìm phòng & Bản đồ', path: '/search', icon: Search, group: 'Khám phá & Đặt lịch' },
+  { label: 'Ở ghép', path: '/roommates', icon: Users, group: 'Khám phá & Đặt lịch' },
   { label: 'Phòng yêu thích', path: '/favorites', icon: Heart, group: 'Khám phá & Đặt lịch' },
   { label: 'Lịch xem phòng', path: '/appointments', icon: Calendar, group: 'Khám phá & Đặt lịch' },
   { label: 'Lịch sử giao dịch', path: '/transactions', icon: Receipt, group: 'Tài khoản & Giao dịch' },
@@ -48,21 +49,24 @@ export const CUSTOMER_NAV_ITEMS: NavItemConfig[] = [
 
 export const LANDLORD_NAV_ITEMS: NavItemConfig[] = [
   { label: 'Tổng quan Chủ trọ', path: '/landlord/dashboard', icon: LayoutDashboard, end: true },
-  { label: 'Quản lý phòng trọ', path: '/landlord/rooms', icon: Building2 },
-  { label: 'Đăng phòng mới', path: '/landlord/rooms/create', icon: PlusCircle },
-  { label: 'Lịch hẹn xem phòng', path: '/landlord/appointments', icon: CalendarCheck },
-  { label: 'Ví & Rút tiền', path: '/landlord/wallet', icon: Wallet },
-  { label: 'Đánh giá & Khiếu nại', path: '/landlord/reviews', icon: MessageSquare },
+  { label: 'Tin nhắn', path: '/landlord/chat', icon: MessageCircle, group: 'Vận hành hằng ngày' },
+  { label: 'Lịch hẹn xem phòng', path: '/landlord/appointments', icon: CalendarCheck, group: 'Vận hành hằng ngày' },
+  { label: 'Quản lý phòng trọ', path: '/landlord/rooms', icon: Building2, group: 'Vận hành hằng ngày' },
+  { label: 'Ví & Rút tiền', path: '/landlord/wallet', icon: Wallet, group: 'Tài chính & Hiệu quả' },
+  { label: 'Thống kê & Tối ưu', path: '/landlord/statistics', icon: BarChart3, group: 'Tài chính & Hiệu quả' },
+  { label: 'Đánh giá', path: '/landlord/reviews', icon: Star, group: 'Phản hồi' },
+  { label: 'Khiếu nại', path: '/landlord/complaints', icon: AlertTriangle, group: 'Phản hồi' },
 ];
 
 export const ADMIN_NAV_ITEMS: NavItemConfig[] = [
   { label: 'Tổng quan sàn', path: '/admin/dashboard', icon: LayoutDashboard, end: true },
-  { label: 'Người dùng & CCCD', path: '/admin/users', icon: Users },
-  { label: 'Kiểm duyệt phòng', path: '/admin/posts', icon: Building2 },
-  { label: 'Giám sát lịch xem', path: '/admin/viewings', icon: CalendarCheck },
-  { label: 'Sổ cái giao dịch', path: '/admin/transactions', icon: CreditCard },
-  { label: 'Kiểm duyệt đánh giá', path: '/admin/reviews', icon: Star },
-  { label: 'Xử lý khiếu nại', path: '/admin/complaints', icon: AlertTriangle },
-  { label: 'Danh mục & Phí sàn', path: '/admin/categories', icon: Layers },
-  { label: 'Thống kê doanh thu', path: '/admin/statistics', icon: BarChart3 },
+  { label: 'Xử lý khiếu nại', path: '/admin/complaints', icon: AlertTriangle, group: 'Cần xử lý' },
+  { label: 'Kiểm duyệt phòng', path: '/admin/posts', icon: Building2, group: 'Cần xử lý' },
+  { label: 'Bài đăng ở ghép', path: '/admin/roommates', icon: Users, group: 'Cần xử lý' },
+  { label: 'Kiểm duyệt đánh giá', path: '/admin/reviews', icon: Star, group: 'Cần xử lý' },
+  { label: 'Người dùng & CCCD', path: '/admin/users', icon: Users, group: 'Cần xử lý' },
+  { label: 'Giám sát lịch xem', path: '/admin/viewings', icon: CalendarCheck, group: 'Giám sát' },
+  { label: 'Sổ cái giao dịch', path: '/admin/transactions', icon: CreditCard, group: 'Giám sát' },
+  { label: 'Thống kê doanh thu', path: '/admin/statistics', icon: BarChart3, group: 'Báo cáo' },
+  { label: 'Danh mục & Phí sàn', path: '/admin/categories', icon: Layers, group: 'Cấu hình' },
 ];

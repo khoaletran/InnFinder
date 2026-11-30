@@ -12,6 +12,7 @@ package com.innfinder.backend.dto.room;
  * @version: 1.0
  * @created: 11/5/2026 9:51 PM
  */
+import com.innfinder.backend.entity.GiaNuoc;
 import com.innfinder.backend.entity.HinhAnh;
 import com.innfinder.backend.entity.PhongTro;
 import com.innfinder.backend.entity.enums.TrangThaiPhongTro;
@@ -26,7 +27,11 @@ import java.time.LocalDateTime;
 public class RoomSummaryResponse {
     private String maPhongTro;
     private String diaChi;
+    private boolean tamAn;
     private Long giaThue;
+    private Long cocPhong;
+    private Long giaDien;
+    private GiaNuoc giaNuoc;
     private Integer dienTich;
     private Integer soNguoi;
     private String maLpt;
@@ -39,10 +44,18 @@ public class RoomSummaryResponse {
     private TrangThaiPhongTro trangThai;
 
     public static RoomSummaryResponse fromEntity(PhongTro entity) {
+        return fromEntityInternal(entity, null, false);
+    }
+
+    public static RoomSummaryResponse fromEntity(PhongTro entity, String preloadedAnhDaiDien) {
+        return fromEntityInternal(entity, preloadedAnhDaiDien, true);
+    }
+
+    private static RoomSummaryResponse fromEntityInternal(
+            PhongTro entity, String preloadedAnhDaiDien, boolean usePreloaded) {
         if (entity == null) return null;
-        // Ưu tiên lấy ảnh đại diện (laDaiDien = true), nếu không thì lấy ảnh đầu tiên
-        String anhDaiDienUrl = null;
-        if (entity.getHinhAnh() != null && !entity.getHinhAnh().isEmpty()) {
+        String anhDaiDienUrl = preloadedAnhDaiDien;
+        if (!usePreloaded && entity.getHinhAnh() != null && !entity.getHinhAnh().isEmpty()) {
             anhDaiDienUrl = entity.getHinhAnh().stream()
                     .filter(img -> Boolean.TRUE.equals(img.getLaDaiDien()))
                     .map(HinhAnh::getUrl)
@@ -55,7 +68,11 @@ public class RoomSummaryResponse {
         return RoomSummaryResponse.builder()
                 .maPhongTro(entity.getMaPhongTro())
                 .diaChi(entity.getDiaChi())
+                .tamAn(entity.isTamAn())
                 .giaThue(entity.getGiaThue())
+                .cocPhong(entity.getCocPhong())
+                .giaDien(entity.getGiaDien() != null ? entity.getGiaDien() : 0L)
+                .giaNuoc(entity.getGiaNuoc() != null ? entity.getGiaNuoc() : new GiaNuoc())
                 .dienTich(entity.getDienTich())
                 .soNguoi(entity.getSoNguoi())
                 .maLpt(maLptStr)

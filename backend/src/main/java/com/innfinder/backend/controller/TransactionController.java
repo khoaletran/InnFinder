@@ -33,6 +33,15 @@ public class TransactionController {
         return ApiResponse.ok(response, "Lấy lịch sử giao dịch thành công");
     }
 
+    @GetMapping("/api/transactions/my-history/paged")
+    @Operation(summary = "Xem lịch sử giao dịch có phân trang (mới nhất trước)")
+    public ApiResponse<org.springframework.data.domain.Slice<TransactionResponse>> layLichSuGiaoDichPaged(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "15") int size) {
+        String username = getCurrentUsername();
+        return ApiResponse.ok(transactionService.layLichSuGiaoDichPaged(username, page, size), "Lấy lịch sử giao dịch thành công");
+    }
+
     @GetMapping("/api/landlord/wallet")
     @Operation(summary = "Lấy thông tin ví của chủ trọ (Số dư, điểm uy tín, danh sách ngân hàng)")
     public ApiResponse<LandlordWalletResponse> getLandlordWallet() {
@@ -47,5 +56,15 @@ public class TransactionController {
         String username = getCurrentUsername();
         TransactionResponse response = transactionService.taoYeuCauRutTien(username, request);
         return ApiResponse.ok(response, "Tạo yêu cầu rút tiền thành công");
+    }
+
+    @PatchMapping("/api/transactions/{id}/retry-refund")
+    @Operation(summary = "Khách hàng cập nhật lại STK khi yêu cầu hoàn cọc trước đó bị từ chối")
+    public ApiResponse<TransactionResponse> capNhatLaiStkHoanCoc(
+            @PathVariable("id") String maGiaoDich,
+            @Valid @RequestBody com.innfinder.backend.dto.appointment.RetryRefundRequest request) {
+        String username = getCurrentUsername();
+        TransactionResponse response = transactionService.capNhatLaiStkHoanCoc(username, maGiaoDich, request);
+        return ApiResponse.ok(response, "Cập nhật tài khoản nhận tiền hoàn thành công");
     }
 }

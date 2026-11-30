@@ -1,3 +1,5 @@
+import { DiscoveryShelf } from '../../components/room/DiscoveryShelf';
+import { useQuery } from '@tanstack/react-query';
 // mobile/src/app/(tenant)/index.tsx
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -20,52 +22,9 @@ import { useAuthStore } from "../../store/useAuthStore";
 import { useNotificationStore } from "../../store/useNotificationStore";
 import { InnFinderLogo } from "../../components/common/InnFinderLogo";
 import { FilterModal } from "../../components/room/FilterModal";
+import { RoommateLanding } from "../../components/roommate/RoommateUI";
 
 const PAGE_SIZE = 10;
-// Danh sách các khu vực trọng điểm tìm trọ
-const POPULAR_DISTRICTS = [
-  {
-    id: "binh-thanh",
-    name: "Bình Thạnh",
-    keyword: "Bình Thạnh",
-    imageUrl:
-      "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=500",
-  },
-  {
-    id: "quan-10",
-    name: "Quận 10",
-    keyword: "Quận 10",
-    imageUrl: "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=500",
-  },
-  {
-    id: "thu-duc",
-    name: "TP. Thủ Đức",
-    keyword: "Thủ Đức",
-    imageUrl:
-      "https://images.unsplash.com/photo-1509062522246-3755977927d7?w=500",
-  },
-  {
-    id: "go-vap",
-    name: "Gò Vấp",
-    keyword: "Gò Vấp",
-    imageUrl:
-      "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=500",
-  },
-  {
-    id: "quan-5",
-    name: "Quận 5",
-    keyword: "Quận 5",
-    imageUrl:
-      "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=500",
-  },
-  {
-    id: "quan-1",
-    name: "Quận 1",
-    keyword: "Quận 1",
-    imageUrl: "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=500",
-  },
-];
-
 export default function TenantHomeScreen() {
   const [rooms, setRooms] = useState<RoomSummaryResponse[]>([]);
   const [loading, setLoading] = useState<boolean>(true); // loading lần đầu
@@ -75,18 +34,7 @@ export default function TenantHomeScreen() {
   const [hasMore, setHasMore] = useState<boolean>(true);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState<boolean>(false);
 
-  const sortedDistricts = useMemo(() => {
-    return [...POPULAR_DISTRICTS].sort((a, b) => {
-      const countA = rooms.filter((r) =>
-        r.diaChi?.toLowerCase().includes(a.keyword.toLowerCase()),
-      ).length;
-      const countB = rooms.filter((r) =>
-        r.diaChi?.toLowerCase().includes(b.keyword.toLowerCase()),
-      ).length;
-      return countB - countA;
-    });
-  }, [rooms]);
-
+  const {data:sortedDistricts=[],isError:areaError,isPending:areaLoading,refetch:reloadAreas} = useQuery({queryKey:["popular-areas"],queryFn:roomService.getPopularAreas});
   const { setFilter } = useFilterStore();
   const { user, token } = useAuthStore();
   const unreadNotifications = useNotificationStore((s) => s.unreadCount);
@@ -113,20 +61,6 @@ export default function TenantHomeScreen() {
             : content.length === PAGE_SIZE,
         );
 
-        // Chỉ gọi API yêu thích nếu đã đăng nhập
-        if (token) {
-          const favRes = await roomService.getMyFavorites().catch(() => []);
-          if (favRes && Array.isArray(favRes)) {
-            const backendIds = favRes.map((r) => r.maPhongTro);
-            const currentIds = useFilterStore.getState().favoriteIds;
-            // Gộp thêm ID từ backend vào ID đang có trong máy (không ghi đè làm mất)
-            useFilterStore
-              .getState()
-              .setFavoriteIds(
-                Array.from(new Set([...currentIds, ...backendIds])),
-              );
-          }
-        }
       } catch (error) {
         console.warn("Lỗi tải phòng từ Backend:", error);
       } finally {
@@ -179,12 +113,13 @@ export default function TenantHomeScreen() {
   }, [loadFirstPage]);
 
   const handleAreaPress = (areaName: string) => {
-    setFilter({ keyword: areaName });
+    setFilter({ keyword: areaName, area:areaName });
     router.push("/search");
   };
 
   const onRefresh = () => {
     setHasMore(true);
+    void reloadAreas();
     loadFirstPage(true);
   };
 
@@ -262,7 +197,7 @@ export default function TenantHomeScreen() {
               Khu vực phổ biến
             </Text>
             <Text className="text-xs text-slate-500 mt-0.5">
-              Các quận phổ biến nhất
+              Khu vực có nhiều phòng đang cho thuê
             </Text>
           </View>
           <Pressable onPress={() => router.push("/search")}>
@@ -277,17 +212,12 @@ export default function TenantHomeScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingRight: 16 }}
         >
+          {areaLoading?<ActivityIndicator/>:areaError?<Text onPress={()=>void reloadAreas()}>Chưa tải được khu vực · Thử lại</Text>:!sortedDistricts.length?<Text>Chưa có khu vực có phòng trống.</Text>:null}
           {sortedDistricts.map((area) => {
-            // Đếm số lượng phòng thực tế khớp với tên quận
-            const count = rooms.filter((r) =>
-              r.diaChi?.toLowerCase().includes(area.keyword.toLowerCase()),
-            ).length;
-            const countText =
-              count > 0 ? `${count} phòng sẵn có` : "Đang cập nhật";
-
+            const countText = area.roomCount + " phòng" + (area.minPrice!=null?" · từ "+(area.minPrice/1000000).toLocaleString("vi-VN")+" tr":"");
             return (
               <PopularAreaCard
-                key={area.id}
+                key={area.keyword}
                 name={area.name}
                 roomCount={countText}
                 imageUrl={area.imageUrl}
@@ -298,9 +228,11 @@ export default function TenantHomeScreen() {
         </ScrollView>
       </View>
 
+      <DiscoveryShelf/>
+      {!user?.chuTro && <RoommateLanding />}
       {/* 6. Tiêu đề section Phòng gần bạn */}
       <View className="mt-6 px-4 mb-3 flex-row items-center justify-between">
-        <Text className="text-lg font-bold text-slate-900">Phòng gần bạn</Text>
+        <Text className="text-lg font-bold text-slate-900">Danh sách phòng</Text>
         <Pressable onPress={() => router.push("/search")}>
           <Text className="text-teal-700 text-xs font-semibold">Xem thêm</Text>
         </Pressable>

@@ -1,14 +1,10 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useAuthStore } from '../store/useAuthStore';
 
 export default function Index() {
-  const { user, isAuthenticated, activeMode, isLoading, checkAuth } = useAuthStore();
-
-  useEffect(() => {
-    checkAuth();
-  }, [checkAuth]);
+  const { user, isAuthenticated, activeMode, isLoading } = useAuthStore();
 
   if (isLoading) {
     return (

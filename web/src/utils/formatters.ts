@@ -9,7 +9,7 @@ export interface ResolvedRoomInfo {
 export const formatVND = (
   amount: number | string | undefined | null,
   showUnit: boolean = true,
-  unit: string = '₫',
+  unit: string = 'đ',
 ): string => {
   if (amount === undefined || amount === null || amount === '') {
     return showUnit ? `0 ${unit}` : '0';
@@ -21,6 +21,15 @@ export const formatVND = (
   }
   const formatted = Math.round(num).toLocaleString('vi-VN');
   return showUnit ? `${formatted} ${unit}` : formatted;
+};
+
+export const formatCurrencyInput = (
+  val: string | number | undefined | null,
+): string => {
+  if (val === undefined || val === null || val === '') return '';
+  const digits = String(val).replace(/\D/g, '');
+  if (!digits) return '';
+  return Number(digits).toLocaleString('vi-VN');
 };
 
 export const formatVNDShort = (
@@ -41,6 +50,22 @@ export const formatVNDShort = (
     return `${formatted} triệu${suffix}`;
   }
   return `${formatVND(num)}${suffix}`;
+};
+
+export const formatElectricityPrice = (giaDien?: number | null): string => {
+  if (giaDien === undefined || giaDien === null || giaDien <= 0) {
+    return 'Thỏa thuận';
+  }
+  return `${formatVND(giaDien, true, 'đ')}/kWh`;
+};
+
+export const formatWaterPrice = (
+  giaNuoc?: { gia?: number | null; theoNguoi?: boolean | null } | null,
+): string => {
+  if (!giaNuoc || giaNuoc.gia === undefined || giaNuoc.gia === null || giaNuoc.gia <= 0) {
+    return 'Thỏa thuận';
+  }
+  return `${formatVND(giaNuoc.gia, true, 'đ')}/${giaNuoc.theoNguoi ? 'người' : 'm³'}`;
 };
 
 export const formatDate = (dateString?: string | null): string => {
@@ -108,9 +133,9 @@ export const formatPhoneNumber = (phone?: string | null): string => {
   return cleaned;
 };
 
-export const extractRoomCode = (noiDung?: string): string | null => {
+const extractRoomCode = (noiDung?: string): string | null => {
   if (!noiDung) return null;
-  const match = noiDung.match(/(PT\d{8,12})/);
+  const match = noiDung.match(/(PT\d{10,12})/);
   return match ? match[1] : null;
 };
 
@@ -120,8 +145,19 @@ export const resolveRoomInfo = (noiDung?: string): ResolvedRoomInfo | null => {
   return {
     code,
     title: `Phòng trọ mã #${code}`,
-    address: 'Đối soát tự động qua sổ cái InnFinder',
+    address: 'Giao dịch InnFinder',
   };
+};
+
+export const sanitizeTransactionNote = (noiDung?: string | null): string => {
+  if (!noiDung) return '';
+  return noiDung
+    .replace(/\s*\[(?:ĐÃ DUYỆT BỞI ADMIN|TỪ CHỐI BỞI ADMIN|ĐÃ TỰ ĐỘNG ĐỐI SOÁT)[^\]]*\]/gi, '')
+    .replace(/\s*\([^)]*(?:Mã lịch|Ref:|ID:)[^)]*\)/gi, '')
+    .replace(/\bTự động đối soát thử nghiệm\b/gi, 'Đối soát')
+    .replace(/\bthử nghiệm\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 };
 
 export const formatTransactionType = (
@@ -134,11 +170,15 @@ export const formatTransactionType = (
       return { label: 'Hoàn trả tiền cọc xem phòng', method: 'Ví InnFinder' };
     case 'CONG_TIEN_COC':
       return { label: 'Nhận cọc sau khi trừ phí hoa hồng sàn', method: 'Ví Chủ trọ' };
+    case 'BOI_THUONG_NO_SHOW':
+      return { label: 'Bồi thường cọc khách vắng mặt', method: 'Chuyển vào Ví Chủ trọ' };
+    case 'BOI_THUONG_HUY_SAT_GIO':
+      return { label: 'Bồi thường cọc hủy sát giờ', method: 'Chuyển vào Ví Chủ trọ' };
     case 'THU_HOA_HONG':
       return { label: 'Phí hoa hồng môi giới sàn', method: 'Hệ thống InnFinder' };
     case 'RUT_TIEN':
     case 'YEU_CAU_RUT_TIEN':
-      return { label: 'Rút tiền về tài khoản ngân hàng', method: 'Chuyển khoản NAPAS' };
+      return { label: 'Rút tiền về tài khoản ngân hàng', method: 'Chuyển khoản ngân hàng' };
     default:
       return { label: loaiGiaoDich || 'Giao dịch hệ thống', method: 'Ví InnFinder' };
   }
@@ -149,35 +189,35 @@ export const getTransactionStatusBadge = (status: TrangThaiGD) => {
     case 'THANH_CONG':
       return {
         label: 'Thành công',
-        bgClass: 'bg-emerald-50',
-        textClass: 'text-emerald-700',
-        borderClass: 'border-emerald-200',
-        dotClass: 'bg-emerald-500',
+        bgClass: 'bg-success-bg',
+        textClass: 'text-success-text',
+        borderClass: 'border-transparent',
+        dotClass: 'bg-success-text',
       };
     case 'CHO_THANH_TOAN':
       return {
         label: 'Chờ thanh toán',
-        bgClass: 'bg-amber-50',
-        textClass: 'text-amber-700',
-        borderClass: 'border-amber-200',
-        dotClass: 'bg-amber-500',
+        bgClass: 'bg-warning-bg',
+        textClass: 'text-warning-text',
+        borderClass: 'border-transparent',
+        dotClass: 'bg-warning-text',
       };
     case 'HOAN_TIEN':
       return {
         label: 'Hoàn tiền',
-        bgClass: 'bg-sky-50',
-        textClass: 'text-sky-700',
-        borderClass: 'border-sky-200',
-        dotClass: 'bg-sky-500',
+        bgClass: 'bg-info-bg',
+        textClass: 'text-info-text',
+        borderClass: 'border-transparent',
+        dotClass: 'bg-info-text',
       };
     case 'THAT_BAI':
     default:
       return {
         label: 'Thất bại',
-        bgClass: 'bg-rose-50',
-        textClass: 'text-rose-600',
-        borderClass: 'border-rose-200',
-        dotClass: 'bg-rose-500',
+        bgClass: 'bg-danger-bg',
+        textClass: 'text-danger-text',
+        borderClass: 'border-transparent',
+        dotClass: 'bg-danger-text',
       };
   }
 };

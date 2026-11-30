@@ -1,14 +1,39 @@
 import { axiosClient } from '@/api/axiosClient';
+import type { PageResponse } from '@/types/api.types';
 import type {
   AppointmentCancelRequest,
   AppointmentCreateRequest,
   AppointmentDecisionRequest,
   AppointmentResponse,
+  BookedSlotsResponse,
+  DepositStatusResponse,
 } from '@/types/booking.types';
 
 export const appointmentService = {
+  getBookedSlots: async (maPhongTro: string, date: string): Promise<BookedSlotsResponse> => {
+    return axiosClient.get<unknown, BookedSlotsResponse>('/api/appointments/booked-slots', {
+      params: { maPhongTro, date },
+    });
+  },
+
   getMyAppointments: async (): Promise<AppointmentResponse[]> => {
     return axiosClient.get<unknown, AppointmentResponse[]>('/api/appointments/my-appointments');
+  },
+
+  getMyAppointmentsPaged: async (page = 0, size = 12): Promise<PageResponse<AppointmentResponse>> => {
+    return axiosClient.get<unknown, PageResponse<AppointmentResponse>>('/api/appointments/my-appointments/paged', {
+      params: { page, size },
+    });
+  },
+
+  getDepositStatus: async (maDatLich: string): Promise<DepositStatusResponse> => {
+    return axiosClient.get<unknown, DepositStatusResponse>(
+      `/api/appointments/${maDatLich}/deposit-status`,
+    );
+  },
+
+  simulateDeposit: async (maDatLich: string): Promise<void> => {
+    await axiosClient.post(`/api/appointments/${maDatLich}/test-deposit`);
   },
 
   createAppointment: async (request: AppointmentCreateRequest): Promise<AppointmentResponse> => {
@@ -37,9 +62,22 @@ export const appointmentService = {
     );
   },
 
-  cancelAppointment: async (maDatLich: string, liDoHuy: string): Promise<string> => {
-    const body: AppointmentCancelRequest = { liDoHuy };
+  cancelAppointment: async (
+    maDatLich: string,
+    liDoHuy: string,
+    bankInfo?: { tenNganHang?: string; soTaiKhoan?: string; tenChuTaiKhoan?: string }
+  ): Promise<string> => {
+    const body: AppointmentCancelRequest = {
+      liDoHuy,
+      tenNganHang: bankInfo?.tenNganHang,
+      soTaiKhoan: bankInfo?.soTaiKhoan,
+      tenChuTaiKhoan: bankInfo?.tenChuTaiKhoan,
+    };
     return axiosClient.patch<unknown, string>(`/api/appointments/${maDatLich}/cancel`, body);
+  },
+
+  reportLandlordNoShow: async (maDatLich: string): Promise<string> => {
+    return axiosClient.post<unknown, string>(`/api/appointments/${maDatLich}/report-landlord-noshow`);
   },
 };
 

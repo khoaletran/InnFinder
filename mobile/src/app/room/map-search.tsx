@@ -1,6 +1,7 @@
+import { useDiscoveryResults } from '../../services/useDiscoveryResults';
 // mobile/src/app/room/map-search.tsx
 import React, { useEffect, useState, useRef, useMemo } from "react";
-import { View, Text, Pressable, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, ActivityIndicator, Alert } from "react-native";
 import MapView, { Marker, Circle, PROVIDER_DEFAULT } from "react-native-maps";
 import * as Location from "expo-location";
 import { Button, Card, Chip } from "heroui-native";
@@ -13,122 +14,23 @@ import { RoomSummaryResponse } from "../../types/room.types";
 import { PriceMapMarker } from "../../components/room/PriceMapMarker";
 import { FilterModal } from "../../components/room/FilterModal";
 
-// 1. Hàm tính khoảng cách giữa 2 tọa độ GPS theo km (Công thức Haversine)
-function getDistanceInKm(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-): number {
-  const R = 6371; // Bán kính trái đất (km)
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
-
-// 2. Hàm thông minh tự động chuẩn hóa tọa độ (Tự sửa nếu kinh độ và vĩ độ bị lưu ngược)
-function getValidCoords(
-  room: RoomSummaryResponse,
-): { lat: number; lng: number } | null {
-  const c1 = parseFloat(room.viDo);
-  const c2 = parseFloat(room.kinhDo);
-  if (isNaN(c1) || isNaN(c2)) return null;
-
-  let lat = c1;
-  let lng = c2;
-
-  // Ở Việt Nam: Vĩ độ (lat) luôn nằm trong khoảng [8, 24], Kinh độ (lng) nằm trong [102, 110]
-  // Nếu viDo > 90 (ví dụ 106.6297) -> rõ ràng viDo đang giữ Kinh độ, cần đảo ngược lại!
-  if (c1 > 90 && c2 <= 90) {
-    lat = c2;
-    lng = c1;
-  } else if (c2 > 90 && c1 <= 90) {
-    lat = c1;
-    lng = c2;
-  }
-
-  // Nếu vẫn ngoài phạm vi Trái Đất [-90, 90] thì bỏ qua
-  if (lat < -90 || lat > 90) return null;
-
-  return { lat, lng };
-}
-
+import {getDistanceInKm,getValidCoords} from '../../utils/roomCoordinates';
 export default function MapSearchScreen() {
   const { filter } = useFilterStore();
-  const [rooms, setRooms] = useState<RoomSummaryResponse[]>([]);
+  const {rooms, isPending: loading, hasNextPage, fetchNextPage, isFetchingNextPage,isError,refetch} = useDiscoveryResults();
   const [selectedRoom, setSelectedRoom] = useState<RoomSummaryResponse | null>(
     null,
   );
-  const [loading, setLoading] = useState<boolean>(true);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState<boolean>(false);
   const [isLocating, setIsLocating] = useState(false);
+  const [nearby,setNearby]=useState(false);
   const mapRef = useRef<MapView>(null);
   const [myLocation, setMyLocation] = useState<{
     latitude: number;
     longitude: number;
   } | null>(null);
 
-  // 1. Tự động xin quyền GPS và lấy tọa độ thật của bạn
-  useEffect(() => {
-    (async () => {
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status === "granted") {
-          const loc = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
-          });
-          if (loc?.coords) {
-            const currentCoords = {
-              latitude: loc.coords.latitude,
-              longitude: loc.coords.longitude,
-            };
-            setMyLocation(currentCoords);
-
-            // Tự động lướt bản đồ tới vị trí GPS thật của bạn
-            mapRef.current?.animateToRegion(
-              {
-                ...currentCoords,
-                latitudeDelta: 0.04,
-                longitudeDelta: 0.04,
-              },
-              1000,
-            );
-          }
-        }
-      } catch (err) {
-        console.warn("Lỗi định vị vị trí:", err);
-      }
-    })();
-  }, []);
-
-  // 2. Tải danh sách phòng từ Backend
-  useEffect(() => {
-    loadMapRooms();
-  }, [filter]);
-
-  const loadMapRooms = async () => {
-    try {
-      setLoading(true);
-      const res = await roomService.searchRooms({ ...filter, size: 50 });
-      const list = res?.content || [];
-      setRooms(list);
-      setSelectedRoom(null);
-    } catch (error) {
-      console.warn("Lỗi tải phòng bản đồ:", error);
-      setRooms([]);
-      setSelectedRoom(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  useEffect(() => setSelectedRoom(null), [filter]);
   // Tọa độ mặc định ban đầu
   const initialRegion = {
     latitude: 10.8231,
@@ -138,46 +40,28 @@ export default function MapSearchScreen() {
   };
 
   // Nút bấm bay về lại vị trí của bạn
-  const handleRecenter = () => {
-    if (isLocating) return;
+  async function handleRecenter(){
+    if(isLocating) return;
     setIsLocating(true);
-    setSelectedRoom(null);
-
-    if (myLocation) {
-      mapRef.current?.animateToRegion(
-        {
-          latitude: myLocation.latitude,
-          longitude: myLocation.longitude,
-          latitudeDelta: 0.03,
-          longitudeDelta: 0.03,
-        },
-        800,
-      );
-    }
-    setTimeout(() => setIsLocating(false), 900);
-  };
-
-  // 3. LỌC CÁC PHÒNG TRONG BÁN KÍNH 5KM (TỰ ĐỘNG CHUẨN HÓA TỌA ĐỘ)
-  // 3. LỌC CHUẨN: CHỈ LẤY PHÒNG TRONG 5KM, KHÔNG CÓ THÌ ĐỂ TRỐNG
-  const filteredRooms = useMemo(() => {
-    if (!myLocation) return [];
-
-    return rooms.filter((room) => {
-      const coords = getValidCoords(room);
-      if (!coords) return false;
-
-      const distance = getDistanceInKm(
-        myLocation.latitude,
-        myLocation.longitude,
-        coords.lat,
-        coords.lng,
-      );
-
-      // Đúng trong vòng 5km mới lấy, ngoài 5km bỏ qua
-      return distance <= 5;
-    });
-  }, [rooms, myLocation]);
-  //return nearby.length > 0 ? nearby : rooms;
+    try {
+      const {status}=await Location.requestForegroundPermissionsAsync();
+      if(status!=='granted'){ Alert.alert('Vị trí', 'Hãy cho phép truy cập vị trí để tìm quanh bạn.'); return; }
+      const {coords}=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.Balanced});
+      const center={latitude:coords.latitude,longitude:coords.longitude};
+      setMyLocation(center);setNearby(true);setSelectedRoom(null);
+      mapRef.current?.animateToRegion({...center,latitudeDelta:0.11,longitudeDelta:0.11},500);
+    } catch {Alert.alert('Vị trí','Chưa lấy được vị trí hiện tại.');}
+    finally {setIsLocating(false);}
+  }
+  const filteredRooms=rooms.filter(room=>{
+    const coords=getValidCoords(room);
+    return coords && (!nearby || !myLocation || getDistanceInKm(coords.lat,coords.lng,myLocation.latitude,myLocation.longitude)<=5);
+  });
+  function fitResults(){
+    const points=rooms.flatMap(room=>{const p=getValidCoords(room);return p?[{latitude:p.lat,longitude:p.lng}]:[]});
+    if(points.length===1) mapRef.current?.animateToRegion({...points[0],latitudeDelta:0.025,longitudeDelta:0.025},300);
+    if(points.length>1) mapRef.current?.fitToCoordinates(points,{edgePadding:{top:120,bottom:95,left:40,right:40},animated:true});
+  }
   return (
     <View className="flex-1 bg-white">
       {loading ? (
@@ -188,13 +72,15 @@ export default function MapSearchScreen() {
         <MapView
           ref={mapRef}
           provider={PROVIDER_DEFAULT}
-          style={{ width: "100%", height: "100%" }}
-          initialRegion={initialRegion}
-          showsUserLocation={true}
+          style={{ flex:1 }}
+          key={JSON.stringify(filter)}
+          onMapReady={()=>{if(!nearby)fitResults()}}
+          initialRegion={{...initialRegion,...myLocation}}
+          showsUserLocation={!!myLocation}
           showsMyLocationButton={false}
         >
           {/* VÒNG TRÒN BÁN KÍNH 5KM QUANH VỊ TRÍ GPS CỦA BẠN */}
-          {myLocation && (
+          {nearby && myLocation && (
             <Circle
               center={myLocation}
               radius={5000} // 5000m = 5km
@@ -244,13 +130,15 @@ export default function MapSearchScreen() {
               {filter.keyword || "Bản đồ phòng trọ"}
             </Text>
             <Text className="text-[10px] text-teal-700 font-bold">
-              Bán kính 5km · {filteredRooms.length} phòng trọ
+              {nearby?'Trong 5 km':'Kết quả tìm kiếm'} · {filteredRooms.length} phòng đã tải
             </Text>
           </View>
+          {nearby && <Text className="p-2 text-teal-700" onPress={()=>{setNearby(false);setSelectedRoom(null);fitResults();}}>Tất cả</Text>}
           <Pressable onPress={() => setIsFilterModalOpen(true)} className="p-1">
             <Ionicons name="options-outline" size={20} color="#1E293B" />
           </Pressable>
         </Card>
+      {(hasNextPage || isError) && <Text style={{backgroundColor:"white",marginTop:4,borderRadius:10,padding:10,textAlign:"center"}} onPress={()=>isError ? void refetch() : !isFetchingNextPage && void fetchNextPage()}>{isError ? "Tải lại kết quả" : "Hiện thêm phòng trên bản đồ"}</Text>}
       </View>
 
       {/* Nút định vị tròn GPS */}

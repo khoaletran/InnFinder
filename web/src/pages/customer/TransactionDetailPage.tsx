@@ -1,18 +1,22 @@
 ﻿import React, { useState } from 'react';
 import { Card } from '@heroui/react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft,
   Check,
   CheckCircle2,
   HelpCircle,
   Home,
   Phone,
   ShieldCheck,
+  Clock,
+  XCircle,
+  AlertTriangle,
 } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import { EmptyState } from '@/components/common/EmptyState';
-import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { LinkBankAccountModal } from '@/components/common/LinkBankAccountModal';
+import { PageContainer } from '@/components/common/PageContainer';
 import { transactionService } from '@/services/transaction.service';
 import {
   formatDateTime,
@@ -20,12 +24,33 @@ import {
   formatVND,
   getTransactionStatusBadge,
   resolveRoomInfo,
+  sanitizeTransactionNote,
 } from '@/utils/formatters';
+
+function extractBankFromContent(content?: string): string | null {
+  if (!content) return null;
+  const match = content.match(/về TK\s+([^[\]]+)/i);
+  return match ? match[1].trim() : null;
+}
+
+function extractRefCodeFromContent(content?: string): string | null {
+  if (!content) return null;
+  const match = content.match(/(?:Mã tham chiếu|Mã SePay|Mã FT):\s*([a-zA-Z0-9_-]+)/i);
+  return match ? match[1].trim() : null;
+}
+
+function extractRejectReason(content?: string): string | null {
+  if (!content) return null;
+  const match = content.match(/Lý do:\s*([^\]]+)/i);
+  return match ? match[1].trim() : null;
+}
 
 export const TransactionDetailPage: React.FC = () => {
   const { transactionId } = useParams<{ transactionId: string }>();
-  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
   const [showSupportModal, setShowSupportModal] = useState(false);
+  const [showRetryModal, setShowRetryModal] = useState(false);
 
   const { data: transactions = [], isLoading } = useQuery({
     queryKey: ['transactions', 'my-history'],
@@ -34,43 +59,74 @@ export const TransactionDetailPage: React.FC = () => {
 
   const tx = transactions.find((t) => t.maGiaoDich === transactionId);
 
+  const retryRefundMutation = useMutation({
+    mutationFn: (data: { tenNganHang: string; soTaiKhoan: string; tenChuTaiKhoan?: string }) => {
+      if (!tx) throw new Error('Không tìm thấy giao dịch');
+      return transactionService.retryRefund(tx.maGiaoDich, data);
+    },
+    onSuccess: () => {
+      toast.success('Đã cập nhật lại thông tin tài khoản nhận tiền thành công!');
+      setShowRetryModal(false);
+      void queryClient.invalidateQueries({ queryKey: ['transactions', 'my-history'] });
+      void queryClient.invalidateQueries({ queryKey: ['users', 'bank-accounts'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Lỗi cập nhật tài khoản');
+    },
+  });
+
   if (isLoading && !tx) {
-    return <LoadingSpinner fullHeight label="Đang tải biên nhận giao dịch..." />;
+    return (
+      <PageContainer width="narrow" className="py-8">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-5 animate-pulse">
+          <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div className="space-y-2">
+              <div className="h-4 w-40 rounded bg-slate-200" />
+              <div className="h-3 w-28 rounded bg-slate-100" />
+            </div>
+            <div className="h-6 w-24 rounded-full bg-slate-200" />
+          </div>
+          <div className="h-10 w-44 rounded-lg bg-slate-200" />
+          <div className="space-y-3 pt-2">
+            <div className="h-4 w-full rounded bg-slate-100" />
+            <div className="h-4 w-5/6 rounded bg-slate-100" />
+            <div className="h-4 w-2/3 rounded bg-slate-100" />
+          </div>
+        </div>
+      </PageContainer>
+    );
   }
 
   if (!tx) {
     return (
-      <EmptyState
-        title="Không tìm thấy giao dịch"
-        description="Mã giao dịch không tồn tại hoặc không thuộc tài khoản hiện tại."
-        action={
-          <Link
-            to="/transactions"
-            className="px-5 py-2.5 bg-teal-600 text-white rounded-full text-xs font-bold"
-          >
-            Quay lại lịch sử giao dịch
-          </Link>
-        }
-      />
+      <PageContainer width="wide" className="py-8">
+        <EmptyState
+          title="Không tìm thấy giao dịch"
+          description="Mã giao dịch không tồn tại hoặc không thuộc tài khoản hiện tại."
+          action={
+            <Link
+              to="/transactions"
+              className="px-5 py-2.5 bg-teal-600 text-white rounded-full text-xs font-bold"
+            >
+              Quay lại lịch sử giao dịch
+            </Link>
+          }
+        />
+      </PageContainer>
     );
   }
 
   const badge = getTransactionStatusBadge(tx.trangThai);
   const typeInfo = formatTransactionType(tx.loaiGiaoDich);
   const roomInfo = resolveRoomInfo(tx.noiDung);
+  const bankInfo = extractBankFromContent(tx.noiDung);
+  const refCode = extractRefCodeFromContent(tx.noiDung);
+  const rejectReason = extractRejectReason(tx.noiDung);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <PageContainer width="wide" className="space-y-6 animate-in fade-in duration-200">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <button
-            type="button"
-            onClick={() => navigate('/transactions')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 mb-2 transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Quay lại sổ cái giao dịch</span>
-          </button>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
             Chi tiết biên nhận giao dịch
           </h1>
@@ -88,17 +144,111 @@ export const TransactionDetailPage: React.FC = () => {
         </Link>
       </div>
 
-      <div className="p-4 bg-emerald-50/80 border border-emerald-200 rounded-2xl flex items-center gap-3">
-        <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
-          <CheckCircle2 className="w-5 h-5" />
+      {/* ĐỀ XUẤT 2: Thẻ thông báo trực quan theo từng trạng thái */}
+      {tx.loaiGiaoDich === 'HOAN_COC' && tx.trangThai === 'CHO_THANH_TOAN' && !bankInfo && (
+        <div className="p-4 bg-amber-50/90 border border-amber-200 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div className="text-xs">
+              <h4 className="font-bold text-amber-950 text-sm">
+                Chưa có tài khoản ngân hàng nhận tiền hoàn cọc
+              </h4>
+              <p className="text-amber-800 mt-0.5 leading-relaxed text-[11px]">
+                Lệnh hoàn cọc đã được tạo nhưng tài khoản của bạn chưa liên kết ngân hàng. Vui lòng cập nhật số tài khoản nhận tiền để Ban Quản Trị tiến hành chuyển khoản.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowRetryModal(true)}
+            className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-xs shrink-0 cursor-pointer transition-colors"
+          >
+            Cập nhật STK nhận tiền
+          </button>
         </div>
-        <div>
-          <h4 className="text-xs font-bold text-emerald-900">Trạng thái: {badge.label}</h4>
-          <p className="text-[11px] text-emerald-700 mt-0.5">
-            Khoản biến động dòng tiền được ghi nhận vào sổ cái lúc {formatDateTime(tx.ngayGiaoDich)}.
-          </p>
+      )}
+
+      {tx.loaiGiaoDich === 'HOAN_COC' && tx.trangThai === 'CHO_THANH_TOAN' && bankInfo && (
+        <div className="p-4 bg-warning-bg border border-warning-border rounded-2xl flex items-start sm:items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-amber-100 text-warning-text flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+            <Clock className="w-5 h-5 animate-pulse" />
+          </div>
+          <div className="text-xs">
+            <h4 className="font-bold text-warning-text text-sm">
+              Đang chờ hoàn cọc về tài khoản ngân hàng (Pending)
+            </h4>
+            <p className="text-amber-800 mt-0.5 leading-relaxed text-[11px]">
+              Hệ thống đã tiếp nhận yêu cầu hoàn tiền cọc của bạn. Ban quản trị InnFinder sẽ đối soát và thực hiện chuyển tiền về tài khoản{' '}
+              {bankInfo ? <strong className="font-semibold text-amber-950">{bankInfo}</strong> : 'của bạn'}{' '}
+              trong vòng <strong>24h làm việc</strong> (không tính cuối tuần).
+            </p>
+          </div>
         </div>
-      </div>
+      )}
+
+      {tx.loaiGiaoDich === 'HOAN_COC' && tx.trangThai === 'THANH_CONG' && (
+        <div className="p-4 bg-success-bg border border-success-border rounded-2xl flex items-start sm:items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-green-100 text-success-text flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+          <div className="text-xs">
+            <h4 className="font-bold text-success-text text-sm">
+              Đã hoàn tất chuyển tiền hoàn cọc thành công!
+            </h4>
+            <p className="text-green-800 mt-0.5 leading-relaxed text-[11px]">
+              Khoản tiền <strong>{formatVND(tx.soTien)}</strong> đã được chuyển khoản tới tài khoản của bạn.
+              {refCode && (
+                <span className="block mt-1 font-mono text-success-text">
+                  Mã tham chiếu ngân hàng: <strong>{refCode}</strong>
+                </span>
+              )}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* ĐỀ XUẤT 4: Trường hợp từ chối / sai thông tin STK */}
+      {tx.loaiGiaoDich === 'HOAN_COC' && tx.trangThai === 'THAT_BAI' && (
+        <div className="p-4 bg-danger-bg border border-danger-border rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-full bg-red-100 text-danger-text flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div className="text-xs">
+              <h4 className="font-bold text-danger-text text-sm">
+                Yêu cầu hoàn cọc chưa thành công
+              </h4>
+              <p className="text-rose-700 mt-0.5 text-[11px] leading-relaxed">
+                {rejectReason ? `Lý do: ${rejectReason}. ` : 'Thông tin tài khoản nhận tiền chưa chính xác. '}
+                Vui lòng kiểm tra và cập nhật lại số tài khoản để tiếp tục nhận hoàn tiền.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowRetryModal(true)}
+            className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs shrink-0 cursor-pointer transition-colors"
+          >
+            Cập nhật lại STK
+          </button>
+        </div>
+      )}
+
+      {tx.loaiGiaoDich !== 'HOAN_COC' && (
+        <div className="p-4 bg-emerald-50/80 border border-emerald-200 rounded-2xl flex items-center gap-3">
+          <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+          <div>
+            <h4 className="text-xs font-bold text-emerald-900">Trạng thái: {badge.label}</h4>
+            <p className="text-[11px] text-emerald-700 mt-0.5">
+              Khoản biến động dòng tiền được ghi nhận vào sổ cái lúc {formatDateTime(tx.ngayGiaoDich)}.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
@@ -128,7 +278,7 @@ export const TransactionDetailPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pb-5 border-b border-slate-100 text-xs">
               <div>
-                <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <span className="block text-xs font-semibold text-text-muted">
                   Mã giao dịch
                 </span>
                 <span className="font-mono font-bold text-slate-800 text-sm mt-1 block">
@@ -136,7 +286,7 @@ export const TransactionDetailPage: React.FC = () => {
                 </span>
               </div>
               <div>
-                <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <span className="block text-xs font-semibold text-text-muted">
                   Thời gian
                 </span>
                 <span className="font-semibold text-slate-700 mt-1 block">
@@ -144,7 +294,7 @@ export const TransactionDetailPage: React.FC = () => {
                 </span>
               </div>
               <div>
-                <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <span className="block text-xs font-semibold text-text-muted">
                   Kênh xử lý
                 </span>
                 <span className="font-semibold text-slate-700 mt-1 block">{typeInfo.method}</span>
@@ -159,13 +309,13 @@ export const TransactionDetailPage: React.FC = () => {
                 <h4 className="text-sm font-bold text-slate-900 truncate">
                   {roomInfo ? roomInfo.title : typeInfo.label}
                 </h4>
-                <p className="text-xs text-slate-600 mt-0.5">{tx.noiDung}</p>
+                <p className="text-xs text-slate-600 mt-0.5">{sanitizeTransactionNote(tx.noiDung)}</p>
                 {roomInfo && (
                   <Link
                     to={`/room/${roomInfo.code}`}
                     className="text-[11px] text-teal-600 font-semibold hover:underline mt-1 inline-block"
                   >
-                    Xem thông tin phòng #{roomInfo.code}
+                    Xem thông tin phòng
                   </Link>
                 )}
               </div>
@@ -177,9 +327,21 @@ export const TransactionDetailPage: React.FC = () => {
                 <span className="font-semibold text-slate-800">{formatVND(tx.soTien)}</span>
               </div>
               <div className="flex justify-between items-center text-slate-600">
-                <span>Phí xử lý khách hàng:</span>
+                <span>Phí dịch vụ sàn:</span>
                 <span className="font-semibold text-emerald-600">0 ₫</span>
               </div>
+              {bankInfo && (
+                <div className="flex justify-between items-center text-slate-600">
+                  <span>Tài khoản nhận hoàn tiền:</span>
+                  <span className="font-mono font-semibold text-slate-800">{bankInfo}</span>
+                </div>
+              )}
+              {refCode && (
+                <div className="flex justify-between items-center text-slate-600">
+                  <span>Mã tham chiếu ngân hàng:</span>
+                  <span className="font-mono font-bold text-emerald-700">{refCode}</span>
+                </div>
+              )}
               <div className="pt-3 border-t border-slate-100 flex justify-between items-baseline">
                 <span className="text-sm font-bold text-slate-900">Tổng giá trị:</span>
                 <span className="text-xl font-extrabold text-teal-600">
@@ -193,30 +355,112 @@ export const TransactionDetailPage: React.FC = () => {
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
                 <span>Bảo chứng bởi InnFinder Escrow Engine</span>
               </span>
-              <span>Sổ cái dòng tiền GiaoDich</span>
+              <span>Sổ cái giao dịch</span>
             </div>
           </Card>
         </div>
 
         <div className="space-y-6">
-          <Card className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs">
-            <h3 className="text-sm font-bold text-slate-900 mb-4 pb-2 border-b border-slate-100">
-              Tiến trình đối soát
-            </h3>
+          {/* ĐỀ XUẤT 2: Thanh tiến trình 3 bước hoàn cọc */}
+          {tx.loaiGiaoDich === 'HOAN_COC' ? (
+            <Card className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs">
+              <h3 className="text-sm font-bold text-slate-900 mb-4 pb-2 border-b border-slate-100">
+                Tiến trình hoàn tiền (SLA 24h)
+              </h3>
 
-            <div className="space-y-4">
-              {['Khởi tạo lệnh giao dịch', 'Hệ thống xác thực bảo mật', `Trạng thái: ${badge.label}`].map(
-                (step, idx) => (
-                  <div key={idx} className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
-                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                    </div>
-                    <span className="text-xs font-semibold text-slate-800">{step}</span>
+              <div className="space-y-4">
+                {/* Bước 1 */}
+                <div className="flex items-start gap-3">
+                  <div className="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 mt-0.5">
+                    <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                   </div>
-                ),
-              )}
-            </div>
-          </Card>
+                  <div>
+                    <span className="text-xs font-bold text-slate-900 block">
+                      1. Tiếp nhận hủy lịch &amp; Yêu cầu hoàn cọc
+                    </span>
+                    <span className="text-[11px] text-slate-500">Đã xác thực điều kiện hoàn tiền 100%</span>
+                  </div>
+                </div>
+
+                {/* Bước 2 */}
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                      tx.trangThai === 'THANH_CONG'
+                        ? 'bg-emerald-500 text-white'
+                        : tx.trangThai === 'THAT_BAI'
+                          ? 'bg-rose-500 text-white'
+                          : 'bg-amber-500 text-white animate-pulse'
+                    }`}
+                  >
+                    {tx.trangThai === 'THANH_CONG' ? (
+                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                    ) : tx.trangThai === 'THAT_BAI' ? (
+                      <XCircle className="w-3.5 h-3.5" />
+                    ) : (
+                      <Clock className="w-3.5 h-3.5" />
+                    )}
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-slate-900 block">
+                      2. Admin đối soát &amp; Chuyển khoản ngân hàng
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      {tx.trangThai === 'THANH_CONG'
+                        ? 'Đã chuyển tiền thành công qua ngân hàng'
+                        : tx.trangThai === 'THAT_BAI'
+                          ? 'Bị từ chối do sai thông tin STK'
+                          : 'Đang xử lý (Cam kết trong 24h làm việc)'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Bước 3 */}
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                      tx.trangThai === 'THANH_CONG'
+                        ? 'bg-emerald-500 text-white'
+                        : 'bg-slate-200 text-slate-400'
+                    }`}
+                  >
+                    <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                  </div>
+                  <div>
+                    <span
+                      className={`text-xs font-bold block ${
+                        tx.trangThai === 'THANH_CONG' ? 'text-slate-900' : 'text-slate-400'
+                      }`}
+                    >
+                      3. Tiền về tài khoản ngân hàng
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      {tx.trangThai === 'THANH_CONG' ? 'Hoàn tất giao dịch' : 'Chờ ngân hàng ghi có'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          ) : (
+            <Card className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs">
+              <h3 className="text-sm font-bold text-slate-900 mb-4 pb-2 border-b border-slate-100">
+                Tiến trình đối soát
+              </h3>
+
+              <div className="space-y-4">
+                {['Khởi tạo lệnh giao dịch', 'Hệ thống xác thực bảo mật', `Trạng thái: ${badge.label}`].map(
+                  (step, idx) => (
+                    <div key={idx} className="flex items-center gap-3">
+                      <div className="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                        <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                      </div>
+                      <span className="text-xs font-semibold text-slate-800">{step}</span>
+                    </div>
+                  ),
+                )}
+              </div>
+            </Card>
+          )}
 
           <Card className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs text-center space-y-3">
             <div className="w-12 h-12 rounded-full bg-teal-50 text-teal-600 flex items-center justify-center mx-auto">
@@ -225,7 +469,7 @@ export const TransactionDetailPage: React.FC = () => {
             <h4 className="text-sm font-bold text-slate-900">Cần hỗ trợ đối soát?</h4>
             <p className="text-xs text-slate-500 leading-relaxed">
               Cung cấp mã <strong className="text-slate-800">{tx.maGiaoDich}</strong> khi liên hệ
-              CSKH hoặc gửi khiếu nại trực tuyến.
+              CSKH qua hotline để được xử lý nhanh nhất.
             </p>
             <button
               type="button"
@@ -238,35 +482,49 @@ export const TransactionDetailPage: React.FC = () => {
         </div>
       </div>
 
+      {/* MODAL CẬP NHẬT LẠI STK (Dùng chung LinkBankAccountModal tích hợp Napas) */}
+      <LinkBankAccountModal
+        isOpen={showRetryModal}
+        onClose={() => setShowRetryModal(false)}
+        isSubmitting={retryRefundMutation.isPending}
+        title="Cập nhật tài khoản nhận hoàn cọc"
+        subtitle="Nhập số tài khoản và bấm Kiểm tra để xác thực Napas tự động"
+        submitLabel="Xác nhận cập nhật STK"
+        defaultBankName="MBBank"
+        onSubmit={async (payload) => {
+          await retryRefundMutation.mutateAsync(payload);
+        }}
+      />
+
       {showSupportModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
           <div className="relative w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl border border-slate-100 text-center">
             <div className="w-14 h-14 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mx-auto mb-3 text-teal-600">
-              <Phone className="w-7 h-7 stroke-[2.2]" />
+              <Phone className="w-7 h-7" />
             </div>
-            <h3 className="text-lg font-bold text-slate-900 mb-1">Tổng đài CSKH InnFinder</h3>
-            <p className="text-xs text-slate-500 mb-4">Mã giao dịch: #{tx.maGiaoDich}</p>
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 mb-5 text-left space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-400">Hotline:</span>
-                <span className="font-bold text-teal-600">1900 6868</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Email:</span>
-                <span className="font-semibold text-slate-700">hotro@innfinder.vn</span>
-              </div>
+            <h3 className="text-lg font-bold text-slate-900 mb-1">Hotline CSKH InnFinder</h3>
+            <p className="text-xs text-slate-500 mb-4">
+              Hỗ trợ giải quyết thắc mắc đối soát giao dịch và hoàn tiền 24/7.
+            </p>
+            <div className="p-3 bg-slate-50 rounded-2xl mb-5">
+              <span className="text-lg font-black text-teal-700 font-mono tracking-wider">
+                1900 6868
+              </span>
+              <span className="text-[10px] text-slate-400 block mt-0.5">
+                (Cước phí 1.000 ₫/phút)
+              </span>
             </div>
             <button
               type="button"
               onClick={() => setShowSupportModal(false)}
-              className="w-full py-2.5 px-4 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer"
+              className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl cursor-pointer transition-colors"
             >
               Đóng
             </button>
           </div>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 };
 

@@ -9,6 +9,9 @@ export const REGEX_PATTERNS = {
   BANK_NAME: /^[\p{L}\s]+$/u,
   ROOM_CODE: /^PT\d{12}$/,
   USER_CODE: /^ND\d{8}\d{4}$/,
+  BOOKING_CODE: /^DL\d{8}\d{3,4}$/,
+  TRANSACTION_CODE: /^GD\d{8}\d{3,4}$/,
+  LANDLORD_REQUEST_CODE: /^YC\d{8}\d{4,6}$/,
   ROOM_TYPE_CODE: /^LPT\d{3}$/,
   AMENITY_CODE: /^TI\d{4}$/,
   COC_CODE: /^COC\d{3,}$/,
@@ -31,7 +34,7 @@ export const registerSchema = z
       .string()
       .min(2, 'Họ và tên ít nhất 2 ký tự')
       .max(100, 'Họ và tên tối đa 100 ký tự'),
-    email: z.string().regex(REGEX_PATTERNS.EMAIL, 'Email không đúng định dạng chuẩn RFC 5322'),
+    email: z.string().regex(REGEX_PATTERNS.EMAIL, 'Email không đúng định dạng'),
     sdt: z
       .string()
       .regex(
@@ -40,6 +43,9 @@ export const registerSchema = z
       ),
     matKhau: z.string().min(8, 'Mật khẩu phải có tối thiểu 8 ký tự'),
     xacNhanMatKhau: z.string().min(1, 'Vui lòng xác nhận mật khẩu'),
+    dongYDieuKhoan: z.boolean().refine((val) => val === true, {
+      message: 'Vui lòng đọc và đồng ý với Điều khoản sử dụng & Chính sách bảo mật',
+    }),
     chuTro: z.boolean().default(false),
     cccd: z.string().optional(),
     anhCccdTruoc: z.string().optional(),
@@ -115,6 +121,9 @@ export const upgradeLandlordSchema = z.object({
     .string()
     .regex(REGEX_PATTERNS.BANK_ACCOUNT, 'Số tài khoản ngân hàng phải từ 6 đến 20 chữ số'),
   tenChuTaiKhoan: z.string().min(2, 'Vui lòng nhập họ tên chủ tài khoản khớp CCCD'),
+  dongYChinhSachChuTro: z.boolean().refine((val) => val === true, {
+    message: 'Vui lòng đọc toàn bộ và đồng ý với Chính sách Uy tín & Xử phạt Chủ trọ',
+  }),
 });
 
 export const changePasswordSchema = z
@@ -133,18 +142,6 @@ export const complaintSchema = z.object({
   vanDe: z.string().min(15, 'Nội dung phản ánh phải có ít nhất 15 ký tự mô tả chi tiết'),
   hinhAnh: z.string().optional(),
   mucDoUuTien: z.number().min(1).max(3).default(2),
-});
-
-export const scheduleBookingSchema = z.object({
-  maPhongTro: z.string().min(1, 'Thiếu mã phòng trọ cần đặt lịch'),
-  ngayHen: z.string().refine((val) => {
-    const dt = new Date(val);
-    return !isNaN(dt.getTime()) && dt.getTime() >= Date.now() - 60_000;
-  }, 'Thời gian hẹn xem phòng phải từ thời điểm hiện tại trở đi'),
-  sdtLienHe: z
-    .string()
-    .regex(REGEX_PATTERNS.PHONE, 'Số điện thoại liên hệ không hợp lệ (03/05/07/08/09 hoặc +84)'),
-  ghiChu: z.string().max(500, 'Ghi chú tối đa 500 ký tự').optional(),
 });
 
 export const reviewSchema = z.object({
@@ -170,10 +167,83 @@ export const withdrawSchema = (maxBalance: number) =>
 
 export const categoryDepositFeeSchema = z
   .object({
-    soTienCoc: z.number().int().positive('Mức cọc xem phòng phải lớn hơn 0'),
-    phiThu: z.number().int().min(0, 'Phí hoa hồng sàn phải >= 0'),
+    soTienCoc: z
+      .number()
+      .int('Mức cọc phải là số nguyên')
+      .min(50000, 'Mức cọc giữ chân tối thiểu là 50.000 đ')
+      .max(2000000, 'Mức cọc giữ chân tối đa là 2.000.000 đ')
+      .refine((v) => v % 1000 === 0, 'Mức cọc phải là bội số của 1.000 đ'),
+    phiThu: z
+      .number()
+      .int('Phí hoa hồng phải là số nguyên')
+      .min(0, 'Phí hoa hồng sàn phải >= 0')
+      .max(600000, 'Phí hoa hồng sàn tối đa là 600.000 đ')
+      .refine((v) => v % 1000 === 0, 'Phí hoa hồng phải là bội số của 1.000 đ'),
+    lyDo: z
+      .string()
+      .trim()
+      .min(5, 'Lý do thay đổi biểu phí tối thiểu 5 ký tự')
+      .max(500, 'Lý do thay đổi biểu phí tối đa 500 ký tự'),
+    matKhauAdmin: z.string().min(1, 'Vui lòng nhập mật khẩu Quản trị viên để xác nhận'),
   })
   .refine((d) => d.phiThu < d.soTienCoc, {
-    message: 'Phí hoa hồng hệ thống (phiThu) bắt buộc nhỏ hơn mức cọc giữ chân (soTienCoc)',
+    message: 'Phí hoa hồng phải nhỏ hơn tiền cọc giữ chân',
+    path: ['phiThu'],
+  })
+  .refine((d) => d.phiThu * 100 <= d.soTienCoc * 30, {
+    message: 'Phí hoa hồng sàn không được vượt quá 30% tiền cọc giữ chân',
     path: ['phiThu'],
   });
+
+export const createAdminSchema = z
+  .object({
+    tenDangNhap: z
+      .string()
+      .min(3, 'Tên đăng nhập phải có ít nhất 3 ký tự')
+      .max(50, 'Tên đăng nhập tối đa 50 ký tự')
+      .regex(/^[a-zA-Z0-9_]+$/, 'Tên đăng nhập chỉ chứa chữ cái, chữ số và dấu gạch dưới'),
+    hoVaTen: z
+      .string()
+      .min(2, 'Họ và tên ít nhất 2 ký tự')
+      .max(100, 'Họ và tên tối đa 100 ký tự'),
+    email: z.string().regex(REGEX_PATTERNS.EMAIL, 'Email không đúng định dạng'),
+    sdt: z
+      .string()
+      .regex(
+        REGEX_PATTERNS.PHONE,
+        'Số điện thoại Việt Nam không hợp lệ (03/05/07/08/09 + 8 số hoặc +84 + 9 số)',
+      ),
+    matKhau: z.string().min(8, 'Mật khẩu phải có tối thiểu 8 ký tự'),
+    xacNhanMatKhau: z.string().min(1, 'Vui lòng xác nhận mật khẩu'),
+    matKhauAdminHienTai: z
+      .string()
+      .min(1, 'Vui lòng nhập mật khẩu Quản trị viên hiện tại để xác thực'),
+  })
+  .refine((data) => data.matKhau === data.xacNhanMatKhau, {
+    message: 'Mật khẩu xác nhận không trùng khớp',
+    path: ['xacNhanMatKhau'],
+  });
+
+export const roommateFormSchema = z.object({
+  khuVuc: z.string().trim().min(1, 'Vui lòng nhập khu vực').max(100),
+  soNguoiCanTim: z.number().int().min(1, 'Cần ít nhất 1 người').max(20),
+  chiPhiMoiNguoi: z.number().int().min(0, 'Chi phí không hợp lệ').max(100000000),
+  ngayVaoO: z.iso.date('Vui lòng chọn ngày có thể vào ở'),
+  moTa: z.string().trim().min(1, 'Vui lòng nhập mô tả').max(1500),
+  gioiTinhUuTien: z.enum(['NAM', 'NU', 'KHONG_YEU_CAU']).default('KHONG_YEU_CAU'),
+  tieuChi: z.array(z.string().trim().min(1).max(40)).max(8).default([]),
+  giaDien: z.number().int().min(0, 'Giá điện không hợp lệ').max(1000000).optional(),
+  giaNuoc: z.number().int().min(0, 'Giá nước không hợp lệ').max(1000000).optional(),
+  giaNuocTheoNguoi: z.boolean().optional(),
+});
+
+export const roommateApplySchema = z.object({
+  sdtLienHe: z.string().trim().regex(/^0\d{9}$/, 'Số điện thoại phải gồm 10 số, bắt đầu bằng 0'),
+  gioiTinh: z.enum(['NAM', 'NU', 'KHAC']),
+  ngheNghiep: z.string().trim().min(1, 'Vui lòng nhập nghề nghiệp hoặc trường học').max(80),
+  loiNhan: z.string().trim().min(1, 'Vui lòng giới thiệu ngắn về bản thân').max(500),
+});
+
+export const roommateCommentSchema = z.string().trim().min(1, 'Vui lòng nhập bình luận').max(1000);
+export type RoommateInput = z.infer<typeof roommateFormSchema>;
+export type RoommateApplyInput = z.infer<typeof roommateApplySchema>;

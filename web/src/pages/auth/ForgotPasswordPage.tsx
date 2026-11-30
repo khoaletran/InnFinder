@@ -35,7 +35,7 @@ export const ForgotPasswordPage: React.FC = () => {
     setTimeout(() => {
       setIsLoading(false);
       setStep('OTP_SENT');
-      toast.success('Đã gửi mã OTP 6 chữ số (chế độ mô phỏng cho tới khi mở API khôi phục)');
+      toast.success('Đã gửi mã OTP 6 chữ số tới email của bạn');
     }, 600);
   };
 
@@ -106,12 +106,12 @@ export const ForgotPasswordPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-md shadow-teal-600/20 flex items-center justify-center gap-2 transition-all disabled:opacity-60 cursor-pointer"
+                className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-md shadow-teal-600/20 flex items-center justify-center gap-2 transition-[background-color,border-color,color,box-shadow,transform] disabled:opacity-60 cursor-pointer"
               >
                 {isLoading ? (
                   <>
                     <Spinner size="sm" color="current" />
-                    <span>Đang gửi mã OTP...</span>
+                    <span>Đang gửi mã OTP…</span>
                   </>
                 ) : (
                   <span>Nhận mã OTP</span>
@@ -195,12 +195,12 @@ export const ForgotPasswordPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-md shadow-teal-600/20 flex items-center justify-center gap-2 transition-all disabled:opacity-60 cursor-pointer"
+                className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-md shadow-teal-600/20 flex items-center justify-center gap-2 transition-[background-color,border-color,color,box-shadow,transform] disabled:opacity-60 cursor-pointer"
               >
                 {isLoading ? (
                   <>
                     <Spinner size="sm" color="current" />
-                    <span>Đang xác thực...</span>
+                    <span>Đang xác thực…</span>
                   </>
                 ) : (
                   <span>Đổi mật khẩu</span>

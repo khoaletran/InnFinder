@@ -1,3 +1,7 @@
+import {useQuery} from '@tanstack/react-query';
+import { CommutePanel } from '../../components/room/CommutePanel';
+import { getValidCoords } from '../../utils/roomCoordinates';
+import { DiscoveryShelf } from '../../components/room/DiscoveryShelf';
 // mobile/src/app/room/[id].tsx
 import React, { useEffect, useState, useRef } from "react";
 import {
@@ -22,15 +26,20 @@ import { useLocalSearchParams, router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { roomService } from "../../services/room.service";
 import { landlordService } from "../../services/landlord.service";
+import { tour360Service } from "../../services/tour360.service";
 import { RoomDetailResponse } from "../../types/room.types";
+import { Tour360Response } from "../../types/tour360.types";
 import { useFilterStore } from "../../store/useFilterStore";
 import { useAuthStore } from "../../store/useAuthStore";
 import { AmenityGrid } from "../../components/room/AmenityGrid";
+import { Tour360Modal } from "../../components/room/Tour360Modal";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 export default function RoomDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const reviews=useQuery({queryKey:['room-reviews',id],enabled:!!id,queryFn:()=>roomService.getRoomReviews(id)});
+  const [showAllReviews,setShowAllReviews]=useState(false);
   const [room, setRoom] = useState<RoomDetailResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
@@ -38,6 +47,8 @@ export default function RoomDetailScreen() {
   // States cho modal xem ảnh toàn màn hình
   const [viewerVisible, setViewerVisible] = useState<boolean>(false);
   const [viewerIndex, setViewerIndex] = useState<number>(0);
+  const [roomTour360, setRoomTour360] = useState<Tour360Response | null>(null);
+  const [tour360Open, setTour360Open] = useState<boolean>(false);
   const bannerRef = useRef<FlatList>(null);
   const viewerRef = useRef<FlatList>(null);
 
@@ -207,6 +218,7 @@ export default function RoomDetailScreen() {
   useEffect(() => {
     if (id) {
       loadDetail(id);
+      tour360Service.getRoomTour(id).then(setRoomTour360).catch(() => {});
     }
   }, [id]);
 
@@ -229,6 +241,7 @@ export default function RoomDetailScreen() {
       maPhongTro: room.maPhongTro,
       diaChi: room.diaChi,
       giaThue: room.giaThue,
+      giaDien: room.giaDien, giaNuoc: room.giaNuoc,
       dienTich: room.dienTich,
       soNguoi: room.soNguoi,
       maLpt: room.loaiPhong?.maLpt || "",
@@ -243,22 +256,9 @@ export default function RoomDetailScreen() {
       thoiGianDang: room.thoiGianDang,
       trangThai: room.trangThai,
     };
-    // 1. Cập nhật State + Lưu vào AsyncStorage (dù chưa đăng nhập vẫn lưu thành công)
-    const nextState = await toggleFavorite(summaryRoom, isAuthenticated);
-    // 2. CHỈ KHI ĐÃ ĐĂNG NHẬP MỚI ĐỒNG BỘ THÊM XUỐNG DB BACKEND
-    if (isAuthenticated) {
-      try {
-        if (nextState) {
-          await roomService.addFavorite(room.maPhongTro);
-        } else {
-          await roomService.removeFavorite(room.maPhongTro);
-        }
-      } catch (err) {
-        console.warn("Lỗi sync yêu thích lên backend:", err);
-      }
-    }
+    try { await toggleFavorite(summaryRoom, isAuthenticated); }
+    catch { Alert.alert("Yêu thích","Chưa lưu được thay đổi."); }
   };
-
   const handleCall = () => {
     if (room?.chuTro?.sdt) Linking.openURL(`tel:${room.chuTro.sdt}`);
   };
@@ -364,16 +364,29 @@ export default function RoomDetailScreen() {
             </View>
           </View>
 
-          {/* Badge đếm số ảnh - Bấm vào sẽ mở xem full ảnh */}
-          <Pressable
-            onPress={() => openViewer(activeImageIndex)}
-            className="absolute bottom-3 right-3 bg-black/60 px-3 py-1.5 rounded-full flex-row items-center gap-1.5 active:bg-black/80"
-          >
-            <Ionicons name="images-outline" size={14} color="#ffffff" />
-            <Text className="text-white text-xs font-semibold">
-              {activeImageIndex + 1}/{images.length}
-            </Text>
-          </Pressable>
+          {/* Badge đếm số ảnh & nút Tham quan 360° */}
+          <View className="absolute bottom-3 right-3 flex-row items-center gap-2">
+            {roomTour360 && roomTour360.nodes.length > 0 && (
+              <Pressable
+                onPress={() => setTour360Open(true)}
+                className="bg-teal-700/95 px-3 py-1.5 rounded-full flex-row items-center gap-1.5 active:bg-teal-800"
+              >
+                <Ionicons name="compass-outline" size={14} color="#ffffff" />
+                <Text className="text-white text-xs font-bold">
+                  Tham quan 360°{roomTour360.nodeCount > 1 ? ` (${roomTour360.nodeCount})` : ""}
+                </Text>
+              </Pressable>
+            )}
+            <Pressable
+              onPress={() => openViewer(activeImageIndex)}
+              className="bg-black/60 px-3 py-1.5 rounded-full flex-row items-center gap-1.5 active:bg-black/80"
+            >
+              <Ionicons name="images-outline" size={14} color="#ffffff" />
+              <Text className="text-white text-xs font-semibold">
+                {activeImageIndex + 1}/{images.length}
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* 2. Tiêu đề, Giá & Đặt cọc */}
@@ -390,7 +403,7 @@ export default function RoomDetailScreen() {
               {(room.giaThue / 1_000_000).toFixed(1)} triệu/tháng
             </Text>
             <Text className="text-slate-500 text-xs">
-              Đặt cọc: {(room.coc / 1_000_000).toFixed(1)} triệu
+              Cọc hợp đồng: {(room.coc / 1_000_000).toFixed(1)} triệu
             </Text>
           </View>
 
@@ -418,6 +431,26 @@ export default function RoomDetailScreen() {
               </Text>
             </Card>
           </View>
+
+          {/* Chi phí điện nước */}
+          <View className="flex-row justify-between mt-2.5 gap-2.5">
+            <Card className="flex-1 bg-slate-50 p-3 rounded-xl border border-slate-100 items-center justify-center">
+              <Text className="text-xs text-slate-500">Giá điện</Text>
+              <Text className="text-sm font-bold text-slate-800 mt-0.5">
+                {room.giaDien && room.giaDien > 0
+                  ? `${room.giaDien.toLocaleString("vi-VN")} đ/kWh`
+                  : "Thỏa thuận"}
+              </Text>
+            </Card>
+            <Card className="flex-1 bg-slate-50 p-3 rounded-xl border border-slate-100 items-center justify-center">
+              <Text className="text-xs text-slate-500">Giá nước</Text>
+              <Text className="text-sm font-bold text-slate-800 mt-0.5">
+                {room.giaNuoc && room.giaNuoc.gia > 0
+                  ? `${room.giaNuoc.gia.toLocaleString("vi-VN")} đ/${room.giaNuoc.theoNguoi ? "người" : "m³"}`
+                  : "Thỏa thuận"}
+              </Text>
+            </Card>
+          </View>
         </View>
 
         {/* 3. Tiện ích */}
@@ -440,7 +473,7 @@ export default function RoomDetailScreen() {
 
         {/* 5. Thông tin Chủ trọ dùng Avatar HeroUI */}
         {room.chuTro && (
-          <View className="p-5 flex-row items-center justify-between border-b border-slate-100 pb-28">
+          <View className="p-5 flex-row items-center justify-between border-b border-slate-100">
             <View className="flex-row items-center gap-3">
               <Avatar size="md" color="accent">
                 <Avatar.Fallback>
@@ -456,12 +489,22 @@ export default function RoomDetailScreen() {
                   {room.chuTro.hoTen || "Chủ trọ"}
                 </Text>
                 <Text className="text-xs text-teal-700 font-semibold mt-0.5">
-                  Điểm uy tín: {room.chuTro.diemUyTin ?? 100}/100
+                  {room.chuTro.diemUyTin == null ? "Chưa có điểm uy tín" : (room.chuTro.diemUyTin >= 90 ? "Uy tín cao · " : "Điểm uy tín · ")+room.chuTro.diemUyTin+"/100"}
                 </Text>
               </View>
             </View>
           </View>
         )}
+        {getValidCoords(room) && <CommutePanel origin={getValidCoords(room)!}/>}
+        <View className="mx-4 my-3 gap-2">
+          <Text className="font-bold text-lg">Đánh giá từ khách đã xem {reviews.data ? '('+reviews.data.length+')':''}</Text>
+          {reviews.isPending?<ActivityIndicator/>:reviews.isError?<Text onPress={()=>void reviews.refetch()}>Chưa tải được đánh giá · Thử lại</Text>:!reviews.data.length?<Text>Chưa có đánh giá cho phòng này.</Text>:reviews.data.slice(0,showAllReviews?undefined:3).map(review=><View key={review.maDanhGia} className="border-b border-slate-200 py-2">
+            <Text className="font-semibold">{review.tenDangNhap || 'Khách thuê'} · {review.diem}/5</Text>
+            <Text>{review.noiDung}</Text>
+          </View>)}
+          {(reviews.data?.length??0)>3 && <Text className="py-2 text-teal-700" onPress={()=>setShowAllReviews(v=>!v)}>{showAllReviews?'Thu gọn':'Xem tất cả đánh giá'}</Text>}
+        </View>
+        <View className="pb-28"><DiscoveryShelf roomId={room.maPhongTro}/></View>
       </ScrollView>
 
       {/* 6. Fixed Bottom Action Bar */}
@@ -685,6 +728,13 @@ export default function RoomDetailScreen() {
           </Animated.View>
         </View>
       </Modal>
+
+      <Tour360Modal
+        visible={tour360Open}
+        tourId={roomTour360?.maTour ?? null}
+        title={room.loaiPhong?.tenLoaiPhongTro ? `${room.loaiPhong.tenLoaiPhongTro} · ${room.diaChi}` : room.diaChi}
+        onClose={() => setTour360Open(false)}
+      />
     </View>
   );
 }

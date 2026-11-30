@@ -1,3 +1,4 @@
+import { useDiscoveryResults } from '../services/useDiscoveryResults';
 // mobile/src/app/search.tsx
 import React, { useEffect, useState } from "react";
 import {
@@ -21,10 +22,8 @@ import { FilterModal } from "../components/room/FilterModal";
 export default function SearchScreen() {
   const { filter, setFilter, resetFilter, getActiveFilterCount } =
     useFilterStore();
-  const [rooms, setRooms] = useState<RoomSummaryResponse[]>([]);
+  const {rooms, totalElements, isPending: loading, isError, refetch, hasNextPage, fetchNextPage, isFetchingNextPage} = useDiscoveryResults();
   const [categories, setCategories] = useState<CategoryResponse[]>([]);
-  const [totalElements, setTotalElements] = useState<number>(0);
-  const [loading, setLoading] = useState<boolean>(true);
   const [keywordInput, setKeywordInput] = useState<string>(
     filter.keyword || "",
   );
@@ -33,7 +32,7 @@ export default function SearchScreen() {
 
   // Load danh mục loại phòng để lấy tên hiển thị lên Chip
   useEffect(() => {
-    roomService.getRoomTypes().then((res) => setCategories(res || []));
+    roomService.getRoomTypes().then((res) => setCategories(res || [])).catch(()=>{});
   }, []);
 
   // Đồng bộ ô input khi filter.keyword thay đổi từ bên ngoài
@@ -41,77 +40,8 @@ export default function SearchScreen() {
     setKeywordInput(filter.keyword || "");
   }, [filter.keyword]);
 
-  // Debounce 450ms: Tự động cập nhật filter.keyword sau khi ngừng gõ
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const trimmed = keywordInput.trim();
-      if (trimmed !== (filter.keyword || "")) {
-        setFilter({ keyword: trimmed });
-      }
-    }, 450);
-    return () => clearTimeout(timer);
-  }, [keywordInput]);
-
-  useEffect(() => {
-    fetchRooms();
-  }, [filter]);
-
-  // Tìm kiếm phòng: nếu có từ khóa thì tìm theo ngôn ngữ tự nhiên (AI Semantic Search), ngược lại lọc đa tiêu chí
-  const fetchRooms = async () => {
-    try {
-      setLoading(true);
-      const prompt = filter.keyword?.trim();
-      if (prompt && prompt.length > 0) {
-        // 1. Tìm kiếm theo ngôn ngữ tự nhiên (Vector Embeddings)
-        let results = await roomService.aiSearchRooms(prompt);
-        if (!results) results = [];
-
-        // 2. Kết hợp lọc thêm các tiêu chí phụ nếu người dùng chọn trong FilterModal
-        let filtered = results;
-        if (filter.minGia !== undefined && filter.minGia >= 0) {
-          filtered = filtered.filter((r) => r.giaThue >= (filter.minGia ?? 0));
-        }
-        if (filter.maxGia !== undefined && filter.maxGia > 0) {
-          filtered = filtered.filter(
-            (r) => r.giaThue <= (filter.maxGia ?? Infinity),
-          );
-        }
-        if (filter.minDienTich !== undefined && filter.minDienTich >= 0) {
-          filtered = filtered.filter(
-            (r) => r.dienTich >= (filter.minDienTich ?? 0),
-          );
-        }
-        if (filter.maxDienTich !== undefined && filter.maxDienTich > 0) {
-          filtered = filtered.filter(
-            (r) => r.dienTich <= (filter.maxDienTich ?? Infinity),
-          );
-        }
-        if (filter.soNguoi !== undefined && filter.soNguoi > 0) {
-          filtered = filtered.filter((r) => r.soNguoi >= (filter.soNguoi ?? 0));
-        }
-        if (filter.maLpt && filter.maLpt.trim() !== "") {
-          filtered = filtered.filter((r) => r.maLpt === filter.maLpt);
-        }
-
-        setRooms(filtered);
-        setTotalElements(filtered.length);
-      } else {
-        // Tìm kiếm đa tiêu chí thông thường khi chưa nhập từ khóa
-        const res = await roomService.searchRooms(filter);
-        setRooms(res?.content || []);
-        setTotalElements(res?.totalElements || 0);
-      }
-    } catch (error) {
-      console.warn("Lỗi tìm kiếm phòng:", error);
-      setRooms([]);
-      setTotalElements(0);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleTabChange = (val: string) => {
-    setViewMode(val);
+    setViewMode("list");
     if (val === "map") {
       router.push("/room/map-search");
     }
@@ -142,17 +72,18 @@ export default function SearchScreen() {
         <View className="flex-1 flex-row items-center rounded-full px-3 py-1.5 bg-slate-100 border border-transparent">
           <Pressable
             onPress={() => {
-              setFilter({ keyword: keywordInput.trim() });
+              setFilter({ area: undefined, keyword: keywordInput.trim() });
             }}
           >
             <Ionicons name="search" size={17} color="#0D9488" />
           </Pressable>
 
           <TextInput
+            maxLength={1500}
             value={keywordInput}
             onChangeText={setKeywordInput}
             onSubmitEditing={() => {
-              setFilter({ keyword: keywordInput.trim() });
+              setFilter({ area: undefined, keyword: keywordInput.trim() });
             }}
             placeholder="Tìm theo ngôn ngữ tự nhiên (VD: phòng có gác xép...)"
             placeholderTextColor="#94A3B8"
@@ -164,7 +95,7 @@ export default function SearchScreen() {
             <Pressable
               onPress={() => {
                 setKeywordInput("");
-                setFilter({ keyword: "" });
+                setFilter({ area: undefined, keyword: "" });
               }}
               className="p-1"
             >
@@ -208,7 +139,7 @@ export default function SearchScreen() {
               className="bg-teal-700"
               onPress={() => {
                 setKeywordInput("");
-                setFilter({ keyword: "" });
+                setFilter({ area: undefined, keyword: "" });
               }}
             >
               <Chip.Label className="text-xs font-semibold text-white">
@@ -381,19 +312,22 @@ export default function SearchScreen() {
       ) : (
         <FlatList
           data={rooms}
+          onEndReached={() => { if(hasNextPage && !isFetchingNextPage) void fetchNextPage(); }}
+          ListFooterComponent={isFetchingNextPage ? <ActivityIndicator/> : undefined}
           keyExtractor={(item) => item.maPhongTro}
           renderItem={({ item }) => <RoomCard room={item} variant="vertical" />}
           contentContainerStyle={{ padding: 16 }}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View className="items-center justify-center py-20 px-6">
+              {isError && <Text onPress={() => void refetch()}>Thử lại</Text>}
               <Ionicons
                 name="search-outline"
                 size={48}
                 color="#94A3B8"
               />
               <Text className="text-slate-700 font-bold mt-3 text-center text-sm">
-                Không tìm thấy phòng trọ nào phù hợp với yêu cầu của bạn.
+                {isError ? "Không tải được phòng." : "Không tìm thấy phòng phù hợp."}
               </Text>
               <Text className="text-slate-400 text-xs text-center mt-1 max-w-xs">
                 Hãy thử tìm bằng các cụm từ như: "phòng có gác lửng", "gần trường đại học", "cho nuôi mèo", "giá rẻ"...

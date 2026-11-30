@@ -53,7 +53,7 @@ const CancelAppointmentModalContent: React.FC<{
             className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <XCircle className="w-4 h-4" />
-            {loading ? 'Đang hủy...' : 'Xác nhận hủy lịch'}
+            {loading ? 'Đang hủy…' : 'Xác nhận hủy lịch'}
           </button>
         </>
       }
@@ -79,14 +79,21 @@ const CancelAppointmentModalContent: React.FC<{
               setReason(e.target.value);
               if (error) setError('');
             }}
-            placeholder="Ví dụ: Phòng vừa có khách cọc trước, chủ bận đột xuất vào khung giờ này..."
+            placeholder="Ví dụ: Phòng vừa có khách cọc trước, chủ bận đột xuất vào khung giờ này…"
             className="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/20 text-slate-800 placeholder-slate-400"
           />
           {error && <p className="text-[11px] text-red-500 mt-1 font-medium">{error}</p>}
         </div>
 
-        <div className="bg-amber-50 p-2.5 rounded-xl border border-amber-200 text-[11px] text-amber-800">
-          Tiền cọc giữ chân của khách (nếu đã nộp) sẽ được hệ thống hoàn trả 100% về ví của khách hàng.
+        <div className="bg-amber-50 p-2.5 rounded-xl border border-amber-200 text-[11px] text-amber-800 space-y-1">
+          <p>
+            Tiền cọc giữ chân của khách (nếu đã nộp) sẽ được hệ thống hoàn trả 100% về cho khách hàng.
+          </p>
+          {appointment.trangThai === 'XAC_NHAN' && (
+            <p className="font-bold text-rose-700">
+              Lưu ý: Hủy lịch sau khi đã xác nhận sẽ bị trừ 5 điểm uy tín của Chủ trọ.
+            </p>
+          )}
         </div>
       </form>
     </Modal>

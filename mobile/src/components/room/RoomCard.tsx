@@ -1,6 +1,6 @@
 // mobile/src/components/room/RoomCard.tsx
 import React from "react";
-import { View, Text, Pressable } from "react-native";
+import { View, Text, Pressable, Alert } from "react-native";
 import { Card } from "heroui-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
@@ -12,12 +12,14 @@ import { useAuthStore } from "../../store/useAuthStore";
 
 interface RoomCardProps {
   room: RoomSummaryResponse;
+  onOpen?: () => void;
   variant?: "vertical" | "horizontal";
   isHighlighted?: boolean;
 }
 
 export const RoomCard: React.FC<RoomCardProps> = ({
   room,
+  onOpen,
   variant = "vertical",
   isHighlighted = false,
 }) => {
@@ -36,27 +38,19 @@ export const RoomCard: React.FC<RoomCardProps> = ({
 
   const handleFavoritePress = async (e: any) => {
     e?.stopPropagation?.();
-    const nextState = await toggleFavorite(room, isAuthenticated);
-
-    // Nếu ĐÃ ĐĂNG NHẬP thì đồng bộ thêm lên Backend
-    if (isAuthenticated) {
-      try {
-        if (nextState) {
-          await roomService.addFavorite(room.maPhongTro);
-        } else {
-          await roomService.removeFavorite(room.maPhongTro);
-        }
-      } catch (err) {
-        console.warn("Lỗi sync yêu thích lên backend:", err);
-      }
-    }
+    try { await toggleFavorite(room, isAuthenticated); }
+    catch { Alert.alert("Yêu thích", "Chưa lưu được thay đổi. Hãy thử lại."); }
   };
+  function openRoom() {
+    onOpen?.();
+    router.push({pathname:'/room/[id]',params:{id:room.maPhongTro}});
+  }
 
   // 1. Thẻ ngang (Horizontal) cho màn Yêu thích
   if (variant === "horizontal") {
     return (
       <Pressable
-        onPress={() => router.push(`/room/${room.maPhongTro}` as any)}
+        onPress={openRoom}
         className="mb-3 active:opacity-90"
       >
         <Card className="p-3 rounded-2xl bg-white border border-slate-200 shadow-xs">
@@ -108,7 +102,7 @@ export const RoomCard: React.FC<RoomCardProps> = ({
   // 2. Thẻ dọc (Vertical) cho Trang chủ & Tìm kiếm
   return (
     <Pressable
-      onPress={() => router.push(`/room/${room.maPhongTro}` as any)}
+      onPress={openRoom}
       className="mb-4 active:opacity-95"
     >
       <Card className="rounded-2xl bg-white border border-slate-200 shadow-xs overflow-hidden">

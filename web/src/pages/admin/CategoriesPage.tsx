@@ -1,63 +1,20 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, Chip, Spinner } from '@heroui/react';
-import { Coins, Edit3, Layers, Sparkles } from 'lucide-react';
+import { Card, Spinner } from '@heroui/react';
+import { AlertTriangle, Coins, Edit3, History, Layers, Lock, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { adminService } from '@/services/admin.service';
 import { roomService } from '@/services/room.service';
 import { Modal } from '@/components/common/Modal';
-import { formatVND } from '@/utils/formatters';
-import { categoryDepositFeeSchema, REGEX_PATTERNS } from '@/utils/validators';
+import {
+  AdminErrorState,
+  AdminTableSkeleton,
+} from '@/components/common/AdminStates';
+import { CurrencyInput } from '@/components/common/CurrencyInput';
+import { formatDateTime, formatVND } from '@/utils/formatters';
+import { categoryDepositFeeSchema } from '@/utils/validators';
 import type { RoomTypeDepositFee } from '@/types/admin.types';
 import type { AmenityResponse, CategoryResponse } from '@/types/room.types';
-
-// Mã chuẩn bắt buộc khớp ^LPT\d{3}$ và ^TI\d{4}$ theo AGENTS.md §3.5 & §3.10
-const FALLBACK_DEPOSIT_FEES: RoomTypeDepositFee[] = [
-  {
-    maLoaiPhong: 'LPT001',
-    tenLoaiPhong: 'Phòng trọ truyền thống',
-    soTienCoc: 200000,
-    phiThu: 20000,
-    moTa: 'Phòng đơn hoặc dãy trọ sinh viên, công nhân',
-  },
-  {
-    maLoaiPhong: 'LPT002',
-    tenLoaiPhong: 'Chung cư mini',
-    soTienCoc: 300000,
-    phiThu: 30000,
-    moTa: 'Căn hộ khép kín, có thang máy, bảo vệ 24/7',
-  },
-  {
-    maLoaiPhong: 'LPT003',
-    tenLoaiPhong: 'Căn hộ dịch vụ',
-    soTienCoc: 500000,
-    phiThu: 50000,
-    moTa: 'Full nội thất cao cấp, dịch vụ dọn phòng định kỳ',
-  },
-  {
-    maLoaiPhong: 'LPT004',
-    tenLoaiPhong: 'Nhà nguyên căn',
-    soTienCoc: 500000,
-    phiThu: 50000,
-    moTa: 'Nhà riêng nhiều tầng, phù hợp nhóm bạn hoặc gia đình',
-  },
-  {
-    maLoaiPhong: 'LPT005',
-    tenLoaiPhong: 'Ở ghép / Ký túc xá Sleepbox',
-    soTienCoc: 100000,
-    phiThu: 10000,
-    moTa: 'Giường tầng hoặc box riêng tư tối ưu chi phí',
-  },
-];
-
-const FALLBACK_AMENITIES: AmenityResponse[] = [
-  { maTienIch: 'TI0001', tenTienIch: 'Điều hòa nhiệt độ', moTa: 'Máy lạnh tiết kiệm điện Inverter' },
-  { maTienIch: 'TI0002', tenTienIch: 'Bình nóng lạnh', moTa: 'Nước nóng năng lượng mặt trời hoặc bình điện' },
-  { maTienIch: 'TI0003', tenTienIch: 'Máy giặt', moTa: 'Máy giặt riêng hoặc khu giặt sấy chung' },
-  { maTienIch: 'TI0004', tenTienIch: 'Tủ lạnh', moTa: 'Tủ lạnh trang bị sẵn trong phòng' },
-  { maTienIch: 'TI0005', tenTienIch: 'Wifi tốc độ cao', moTa: 'Internet cáp quang phủ sóng từng tầng' },
-  { maTienIch: 'TI0006', tenTienIch: 'Khóa vân tay 24/7', moTa: 'Ra vào tự do bằng vân tay an ninh' },
-];
 
 type ActiveTab = 'DEPOSIT_FEES' | 'ROOM_TYPES' | 'AMENITIES';
 
@@ -69,6 +26,8 @@ export const CategoriesPage: React.FC = () => {
   const [editingFeeItem, setEditingFeeItem] = useState<RoomTypeDepositFee | null>(null);
   const [editCoc, setEditCoc] = useState<number>(0);
   const [editPhi, setEditPhi] = useState<number>(0);
+  const [editLyDo, setEditLyDo] = useState<string>('');
+  const [editMatKhauAdmin, setEditMatKhauAdmin] = useState<string>('');
   const [feeError, setFeeError] = useState<string>('');
 
   // Modal chỉnh sửa Loại phòng trọ
@@ -83,17 +42,43 @@ export const CategoriesPage: React.FC = () => {
   const [amenityName, setAmenityName] = useState('');
   const [amenityDesc, setAmenityDesc] = useState('');
 
-  const { data: apiDepositFees = [], isLoading: isLoadingFees } = useQuery({
+  const {
+    data: apiDepositFees = [],
+    isLoading: isLoadingFees,
+    isError: isErrorFees,
+    error: errorFees,
+    refetch: refetchFees,
+  } = useQuery({
     queryKey: ['admin', 'deposit-fees'],
     queryFn: () => adminService.getRoomTypeDepositFees(),
   });
 
-  const { data: apiRoomTypes = [], isLoading: isLoadingRoomTypes } = useQuery({
+  const {
+    data: depositFeeHistory = [],
+    isLoading: isLoadingFeeHistory,
+  } = useQuery({
+    queryKey: ['admin', 'deposit-fee-history'],
+    queryFn: () => adminService.getDepositFeeHistory(),
+  });
+
+  const {
+    data: apiRoomTypes = [],
+    isLoading: isLoadingRoomTypes,
+    isError: isErrorRoomTypes,
+    error: errorRoomTypes,
+    refetch: refetchRoomTypes,
+  } = useQuery({
     queryKey: ['categories', 'room-types'],
     queryFn: () => roomService.getRoomTypes(),
   });
 
-  const { data: apiAmenities = [], isLoading: isLoadingAmenities } = useQuery({
+  const {
+    data: apiAmenities = [],
+    isLoading: isLoadingAmenities,
+    isError: isErrorAmenities,
+    error: errorAmenities,
+    refetch: refetchAmenities,
+  } = useQuery({
     queryKey: ['categories', 'amenities'],
     queryFn: () => roomService.getAmenities(),
   });
@@ -103,20 +88,29 @@ export const CategoriesPage: React.FC = () => {
       maLpt,
       soTienCoc,
       phiThu,
+      lyDo,
+      matKhauAdmin,
     }: {
       maLpt: string;
       soTienCoc: number;
       phiThu: number;
-    }) => adminService.updateDepositFee(maLpt, { soTienCoc, phiThu }),
+      lyDo: string;
+      matKhauAdmin: string;
+    }) => adminService.updateDepositFee(maLpt, { soTienCoc, phiThu, lyDo, matKhauAdmin }),
     onSuccess: (_res, vars) => {
       toast.success(`Cập nhật biểu phí cọc & hoa hồng cho mã ${vars.maLpt} thành công!`);
       setEditingFeeItem(null);
+      setEditLyDo('');
+      setEditMatKhauAdmin('');
       setFeeError('');
       void queryClient.invalidateQueries({ queryKey: ['admin', 'deposit-fees'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'deposit-fee-history'] });
       void queryClient.invalidateQueries({ queryKey: ['categories', 'room-types'] });
     },
     onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Lỗi cập nhật biểu phí');
+      const msg = err instanceof Error ? err.message : 'Lỗi cập nhật biểu phí';
+      setFeeError(msg);
+      toast.error(msg);
     },
   });
 
@@ -147,33 +141,20 @@ export const CategoriesPage: React.FC = () => {
     },
   });
 
-  const fees: RoomTypeDepositFee[] =
-    apiDepositFees.length > 0 ? apiDepositFees : FALLBACK_DEPOSIT_FEES;
-
-  const normalizedRoomTypes: Array<{ code: string; ten: string; moTa: string }> =
-    apiRoomTypes.length > 0
-      ? apiRoomTypes.map((rt: CategoryResponse, idx: number) => {
-          const rawCode = rt.maLpt || rt.maLoaiPhong || '';
-          const fallbackCode = `LPT${String(idx + 1).padStart(3, '0')}`;
-          return {
-            code: REGEX_PATTERNS.ROOM_TYPE_CODE.test(rawCode) ? rawCode : rawCode || fallbackCode,
-            ten: rt.tenLoaiPhongTro || rt.tenLoaiPhong || `Loại phòng ${idx + 1}`,
-            moTa: rt.moTa || '',
-          };
-        })
-      : FALLBACK_DEPOSIT_FEES.map((f) => ({
-          code: f.maLoaiPhong,
-          ten: f.tenLoaiPhong,
-          moTa: f.moTa || '',
-        }));
-
-  const amenities: AmenityResponse[] =
-    apiAmenities.length > 0 ? apiAmenities : FALLBACK_AMENITIES;
+  const normalizedRoomTypes: Array<{ code: string; ten: string; moTa: string }> = apiRoomTypes.map(
+    (rt: CategoryResponse, idx: number) => ({
+      code: rt.maLpt || rt.maLoaiPhong || `LPT${String(idx + 1).padStart(3, '0')}`,
+      ten: rt.tenLoaiPhongTro || rt.tenLoaiPhong || `Loại phòng ${idx + 1}`,
+      moTa: rt.moTa || '',
+    }),
+  );
 
   const handleStartEditFee = (item: RoomTypeDepositFee) => {
     setEditingFeeItem(item);
     setEditCoc(item.soTienCoc);
     setEditPhi(item.phiThu);
+    setEditLyDo('');
+    setEditMatKhauAdmin('');
     setFeeError('');
   };
 
@@ -181,9 +162,18 @@ export const CategoriesPage: React.FC = () => {
     e.preventDefault();
     if (!editingFeeItem) return;
 
+    if (editCoc === editingFeeItem.soTienCoc && editPhi === editingFeeItem.phiThu) {
+      const msg = 'Biểu phí mới không có thay đổi nào so với cấu hình hiện tại';
+      setFeeError(msg);
+      toast.error(msg);
+      return;
+    }
+
     const parsed = categoryDepositFeeSchema.safeParse({
       soTienCoc: Number(editCoc),
       phiThu: Number(editPhi),
+      lyDo: editLyDo,
+      matKhauAdmin: editMatKhauAdmin,
     });
 
     if (!parsed.success) {
@@ -197,6 +187,8 @@ export const CategoriesPage: React.FC = () => {
       maLpt: editingFeeItem.maLoaiPhong,
       soTienCoc: parsed.data.soTienCoc,
       phiThu: parsed.data.phiThu,
+      lyDo: parsed.data.lyDo,
+      matKhauAdmin: parsed.data.matKhauAdmin,
     });
   };
 
@@ -229,247 +221,326 @@ export const CategoriesPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Title & Tabs */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-            Quản lý Danh mục & Biểu phí Sàn
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Cấu hình Cọc giữ chân (`Coc`), Phí hoa hồng (`PhiThu`), Loại phòng (`^LPT\d{3}$`) và Tiện ích (`^TI\d{4}$`)
-          </p>
-        </div>
-
-        <div className="flex flex-wrap rounded-xl bg-slate-200/80 p-1 text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setActiveTab('DEPOSIT_FEES')}
-            className={`px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === 'DEPOSIT_FEES'
-                ? 'bg-white text-blue-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Coins className="w-3.5 h-3.5" />
-            Biểu phí Cọc & Hoa hồng
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('ROOM_TYPES')}
-            className={`px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === 'ROOM_TYPES'
-                ? 'bg-white text-blue-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            Loại phòng ({normalizedRoomTypes.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('AMENITIES')}
-            className={`px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === 'AMENITIES'
-                ? 'bg-white text-blue-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            Tiện ích ({amenities.length})
-          </button>
-        </div>
+    <div className="w-full space-y-6">
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap rounded-lg bg-surface-muted p-1 gap-1 text-xs">
+            <button
+              type="button"
+              onClick={() => setActiveTab('DEPOSIT_FEES')}
+              className={`px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer ${
+                activeTab === 'DEPOSIT_FEES'
+                  ? 'bg-surface text-tone-teal-strong font-semibold shadow-[var(--shadow-tab-active)]'
+                  : 'text-text-muted hover:text-text font-medium'
+              }`}
+            >
+              <Coins className="w-3.5 h-3.5" />
+              Biểu phí Cọc & Hoa hồng
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('ROOM_TYPES')}
+              className={`px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer ${
+                activeTab === 'ROOM_TYPES'
+                  ? 'bg-surface text-tone-teal-strong font-semibold shadow-[var(--shadow-tab-active)]'
+                  : 'text-text-muted hover:text-text font-medium'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              Loại phòng ({normalizedRoomTypes.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('AMENITIES')}
+              className={`px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer ${
+                activeTab === 'AMENITIES'
+                  ? 'bg-surface text-tone-teal-strong font-semibold shadow-[var(--shadow-tab-active)]'
+                  : 'text-text-muted hover:text-text font-medium'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Tiện ích ({apiAmenities.length})
+            </button>
+          </div>
       </div>
 
-      {/* Policy Info Card */}
-      <Card className="p-4 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 shadow-none">
-        <Card.Content className="p-0 text-xs text-blue-900 space-y-1">
-          <div className="flex items-center gap-2 font-bold text-blue-950">
-            <Coins className="w-4 h-4 text-blue-600" />
-            Quy chế tài chính cốt lõi (Bất khả xâm phạm theo AGENTS.md):
-          </div>
-          <p className="leading-relaxed">
-            1. <strong>Tiền cọc giữ chân xem phòng (`soTienCoc &gt; 0`)</strong>: Khách nộp cho sàn tạm giữ khi đặt lịch hẹn. Khi gặp thực tế, Chủ trọ ứng tiền mặt/CK trả 100% cho khách.
-          </p>
-          <p className="leading-relaxed">
-            2. <strong>Hoa hồng sàn (`0 &lt;= phiThu &lt; soTienCoc`)</strong>: Sàn chỉ thu khi cả hai bên cùng xác nhận thuê thành công (`HOAN_THANH`). Phần còn lại (`soTienCoc - phiThu`) cộng vào ví Chủ trọ.
-          </p>
-        </Card.Content>
-      </Card>
-
-      {activeTab === 'DEPOSIT_FEES' && (
-        <Card className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden p-0">
-          <Card.Content className="p-0 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                <tr>
-                  <th className="py-3 px-4">Mã & Loại phòng trọ</th>
-                  <th className="py-3 px-4">Mô tả đặc trưng</th>
-                  <th className="py-3 px-4">Cọc giữ chân (`soTienCoc`)</th>
-                  <th className="py-3 px-4">Hoa hồng sàn (`phiThu`)</th>
-                  <th className="py-3 px-4">Chủ trọ thực nhận</th>
-                  <th className="py-3 px-4 text-right">Điều chỉnh</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {isLoadingFees ? (
+      {activeTab === 'DEPOSIT_FEES' &&
+        (isErrorFees ? (
+          <AdminErrorState
+            title="Không thể tải biểu phí cọc giữ chân"
+            message={errorFees instanceof Error ? errorFees.message : undefined}
+            onRetry={() => void refetchFees()}
+          />
+        ) : (
+          <div className="space-y-6">
+          <Card className="bg-surface rounded-xl border border-border overflow-hidden p-0">
+            <Card.Content className="p-0 overflow-x-auto">
+              <table aria-label="Danh mục và biểu phí" className="w-full text-left text-xs">
+                <thead className="bg-tone-slate-soft border-b border-border text-[11px] font-medium text-text-muted uppercase tracking-wider">
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400">
-                      <Spinner size="md" className="mx-auto mb-2" />
-                      <div className="mt-2">Đang tải biểu phí cọc giữ chân...</div>
-                    </td>
+                    <th scope="col" className="py-3 px-4">Mã & Loại phòng trọ</th>
+                    <th scope="col" className="py-3 px-4">Mô tả đặc trưng</th>
+                    <th scope="col" className="py-3 px-4 text-right">Cọc giữ chân</th>
+                    <th scope="col" className="py-3 px-4 text-right">Hoa hồng sàn</th>
+                    <th scope="col" className="py-3 px-4 text-right">Chủ trọ thực nhận</th>
+                    <th scope="col" className="py-3 px-4 text-right">Điều chỉnh</th>
                   </tr>
-                ) : (
-                  fees.map((f) => (
-                    <tr key={f.maLoaiPhong} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="py-3 px-4">
-                        <span className="font-bold text-slate-900 block">{f.tenLoaiPhong}</span>
-                        <Chip size="sm" variant="soft" color="accent" className="font-mono mt-1">
-                          {f.maLoaiPhong}
-                        </Chip>
-                      </td>
-                      <td className="py-3 px-4 text-slate-600 max-w-xs">{f.moTa || '--'}</td>
-                      <td className="py-3 px-4 font-black text-slate-900 text-sm">
-                        {formatVND(f.soTienCoc)}
-                      </td>
-                      <td className="py-3 px-4 font-black text-blue-600 text-sm">
-                        {formatVND(f.phiThu)}
-                      </td>
-                      <td className="py-3 px-4 font-bold text-emerald-600">
-                        {formatVND(Math.max(f.soTienCoc - f.phiThu, 0))}
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleStartEditFee(f)}
-                          className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 ml-auto cursor-pointer"
-                        >
-                          <Edit3 className="w-3.5 h-3.5 text-slate-500" />
-                          Cập nhật phí
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </Card.Content>
-        </Card>
-      )}
-
-      {activeTab === 'ROOM_TYPES' && (
-        <Card className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden p-0">
-          <Card.Content className="p-0 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                <tr>
-                  <th className="py-3 px-4">Mã loại phòng (`^LPT\d{3}$`)</th>
-                  <th className="py-3 px-4">Tên loại phòng trọ</th>
-                  <th className="py-3 px-4">Mô tả chi tiết</th>
-                  <th className="py-3 px-4 text-right">Chỉnh sửa</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {isLoadingRoomTypes ? (
-                  <tr>
-                    <td colSpan={4} className="py-12 text-center text-slate-400">
-                      <Spinner size="md" className="mx-auto mb-2" />
-                      <div className="mt-2">Đang tải danh mục loại phòng...</div>
-                    </td>
-                  </tr>
-                ) : (
-                  normalizedRoomTypes.map((rt) => (
-                    <tr key={rt.code} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="py-3 px-4">
-                        <Chip size="sm" variant="soft" color="accent" className="font-mono font-bold">
-                          {rt.code}
-                        </Chip>
-                      </td>
-                      <td className="py-3 px-4 font-bold text-slate-900">{rt.ten}</td>
-                      <td className="py-3 px-4 text-slate-600">{rt.moTa || '--'}</td>
-                      <td className="py-3 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEditingRoomType({ code: rt.code, ten: rt.ten, moTa: rt.moTa })
-                          }
-                          className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 ml-auto cursor-pointer"
-                        >
-                          <Edit3 className="w-3.5 h-3.5 text-slate-500" />
-                          Sửa tên / mô tả
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </Card.Content>
-        </Card>
-      )}
-
-      {activeTab === 'AMENITIES' && (
-        <Card className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden p-0">
-          <Card.Content className="p-0 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                <tr>
-                  <th className="py-3 px-4">Mã tiện ích (`^TI\d{4}$`)</th>
-                  <th className="py-3 px-4">Tên tiện ích</th>
-                  <th className="py-3 px-4">Mô tả tiện ích</th>
-                  <th className="py-3 px-4 text-right">Chỉnh sửa</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {isLoadingAmenities ? (
-                  <tr>
-                    <td colSpan={4} className="py-12 text-center text-slate-400">
-                      <Spinner size="md" className="mx-auto mb-2" />
-                      <div className="mt-2">Đang tải danh mục tiện ích...</div>
-                    </td>
-                  </tr>
-                ) : (
-                  amenities.map((am, idx) => {
-                    const displayCode = REGEX_PATTERNS.AMENITY_CODE.test(am.maTienIch)
-                      ? am.maTienIch
-                      : am.maTienIch || `TI${String(idx + 1).padStart(4, '0')}`;
-                    return (
-                      <tr key={displayCode} className="hover:bg-slate-50/60 transition-colors">
+                </thead>
+                <tbody className="divide-y divide-border/70">
+                  {isLoadingFees ? (
+                    <AdminTableSkeleton rows={5} cols={6} />
+                  ) : apiDepositFees.length > 0 ? (
+                    apiDepositFees.map((f) => (
+                      <tr key={f.maLoaiPhong} className="hover:bg-tone-teal-soft/50 transition-colors">
                         <td className="py-3 px-4">
-                          <Chip
-                            size="sm"
-                            variant="soft"
-                            color="success"
-                            className="font-mono font-bold"
-                          >
-                            {displayCode}
-                          </Chip>
+                          <span className="font-medium text-text block">{f.tenLoaiPhong}</span>
+                          <span className="inline-block font-mono text-[11px] text-text-muted bg-surface-muted px-2 py-0.5 rounded-md mt-1">
+                            {f.maLoaiPhong}
+                          </span>
                         </td>
-                        <td className="py-3 px-4 font-bold text-slate-900">{am.tenTienIch}</td>
-                        <td className="py-3 px-4 text-slate-600">{am.moTa || '--'}</td>
+                        <td className="py-3 px-4 text-text-secondary max-w-xs">{f.moTa || '--'}</td>
+                        <td className="py-3 px-4 text-right font-semibold text-tone-amber-strong text-[13px] tabular-nums">
+                          {formatVND(f.soTienCoc)}
+                        </td>
+                        <td
+                          className={`py-3 px-4 text-right font-semibold text-[13px] tabular-nums ${
+                            f.phiThu > 0 ? 'text-tone-teal-base' : 'text-text-muted'
+                          }`}
+                        >
+                          <span>{formatVND(f.phiThu)}</span>
+                          <span className="ml-1.5 inline-block text-[10px] font-medium px-1.5 py-0.5 rounded bg-surface-muted text-text-secondary">
+                            {f.soTienCoc > 0
+                              ? `${(f.tyLePhiPercent ?? (f.phiThu * 100) / f.soTienCoc).toFixed(1)}%`
+                              : '0.0%'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right font-semibold text-tone-blue-base text-[13px] tabular-nums">
+                          {formatVND(Math.max(f.soTienCoc - f.phiThu, 0))}
+                        </td>
                         <td className="py-3 px-4 text-right">
                           <button
                             type="button"
-                            onClick={() => {
-                              setEditingAmenity({ ...am, maTienIch: displayCode });
-                              setAmenityName(am.tenTienIch);
-                              setAmenityDesc(am.moTa || '');
-                            }}
-                            className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 ml-auto cursor-pointer"
+                            onClick={() => handleStartEditFee(f)}
+                            className="px-2.5 py-1.5 rounded-lg border border-transparent hover:border-border hover:bg-surface-muted text-text-secondary text-xs font-medium inline-flex items-center gap-1.5 ml-auto cursor-pointer transition-colors"
                           >
-                            <Edit3 className="w-3.5 h-3.5 text-slate-500" />
-                            Sửa tiện ích
+                            <Edit3 className="w-3.5 h-3.5 text-text-muted" />
+                            Cập nhật phí
                           </button>
                         </td>
                       </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </Card.Content>
-        </Card>
-      )}
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={6} className="py-12 text-center text-text-muted">
+                        Chưa có cấu hình biểu phí cọc giữ chân nào.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </Card.Content>
+          </Card>
+
+          <Card className="bg-surface rounded-xl border border-border overflow-hidden p-0">
+            <Card.Header className="px-4 py-3 border-b border-border flex flex-row items-center justify-between">
+              <div className="flex items-center gap-2">
+                <History className="w-4 h-4 text-accent" />
+                <div>
+                  <Card.Title className="text-sm font-semibold text-text">
+                    Lịch sử thay đổi biểu phí
+                  </Card.Title>
+                  <Card.Description className="text-[11px] text-text-muted">
+                    Ghi nhận toàn bộ điều chỉnh tiền cọc và hoa hồng sàn kèm lý do &amp; người thực hiện
+                  </Card.Description>
+                </div>
+              </div>
+              <span className="text-[11px] font-medium text-text-muted tabular-nums">
+                {depositFeeHistory.length} bản ghi gần nhất
+              </span>
+            </Card.Header>
+            <Card.Content className="p-0 overflow-x-auto">
+              <table aria-label="Lịch sử thay đổi biểu phí" className="w-full text-left text-xs">
+                <thead className="bg-tone-slate-soft border-b border-border text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                  <tr>
+                    <th scope="col" className="py-2.5 px-4">Thời gian</th>
+                    <th scope="col" className="py-2.5 px-4">Loại phòng</th>
+                    <th scope="col" className="py-2.5 px-4 text-right">Cọc (Cũ ➔ Mới)</th>
+                    <th scope="col" className="py-2.5 px-4 text-right">Hoa hồng (Cũ ➔ Mới)</th>
+                    <th scope="col" className="py-2.5 px-4">Lý do điều chỉnh</th>
+                    <th scope="col" className="py-2.5 px-4">Người sửa</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70">
+                  {isLoadingFeeHistory ? (
+                    <AdminTableSkeleton rows={3} cols={6} />
+                  ) : depositFeeHistory.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-text-muted">
+                        Chưa có lịch sử điều chỉnh biểu phí nào được ghi nhận.
+                      </td>
+                    </tr>
+                  ) : (
+                    depositFeeHistory.map((h) => (
+                      <tr key={h.id} className="hover:bg-surface-subtle/60">
+                        <td className="py-2.5 px-4 text-text-secondary whitespace-nowrap">
+                          {formatDateTime(h.thoiGian)}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <span className="font-medium text-text">{h.tenLoaiPhong}</span>
+                          <span className="ml-1.5 font-mono text-[10px] text-text-muted bg-surface-muted px-1.5 py-0.5 rounded">
+                            {h.maLpt}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4 text-right tabular-nums whitespace-nowrap">
+                          <span className="text-text-muted">{formatVND(h.cocCu)}</span>
+                          <span className="mx-1 text-text-muted">➔</span>
+                          <span className="font-semibold text-tone-amber-strong">
+                            {formatVND(h.cocMoi)}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4 text-right tabular-nums whitespace-nowrap">
+                          <span className="text-text-muted">{formatVND(h.phiCu)}</span>
+                          <span className="mx-1 text-text-muted">➔</span>
+                          <span className="font-semibold text-tone-teal-base">
+                            {formatVND(h.phiMoi)}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4 text-text-secondary max-w-xs">{h.lyDo}</td>
+                        <td className="py-2.5 px-4 text-text font-medium whitespace-nowrap">
+                          {h.nguoiSua}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </Card.Content>
+          </Card>
+          </div>
+        ))}
+
+      {activeTab === 'ROOM_TYPES' &&
+        (isErrorRoomTypes ? (
+          <AdminErrorState
+            title="Không thể tải danh mục loại phòng"
+            message={errorRoomTypes instanceof Error ? errorRoomTypes.message : undefined}
+            onRetry={() => void refetchRoomTypes()}
+          />
+        ) : (
+          <Card className="bg-surface rounded-xl border border-border overflow-hidden p-0">
+            <Card.Content className="p-0 overflow-x-auto">
+              <table aria-label="Danh mục và biểu phí" className="w-full text-left text-xs">
+                <thead className="bg-tone-slate-soft border-b border-border text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                  <tr>
+                    <th scope="col" className="py-3 px-4">Mã loại phòng</th>
+                    <th scope="col" className="py-3 px-4">Tên loại phòng trọ</th>
+                    <th scope="col" className="py-3 px-4">Mô tả chi tiết</th>
+                    <th scope="col" className="py-3 px-4 text-right">Chỉnh sửa</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70">
+                  {isLoadingRoomTypes ? (
+                    <AdminTableSkeleton rows={5} cols={4} />
+                  ) : normalizedRoomTypes.length > 0 ? (
+                    normalizedRoomTypes.map((rt) => (
+                      <tr key={rt.code} className="hover:bg-tone-teal-soft/50 transition-colors">
+                        <td className="py-3 px-4">
+                          <span className="inline-block font-mono text-[11px] font-medium text-text-secondary bg-surface-muted px-2 py-0.5 rounded-md">
+                            {rt.code}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 font-medium text-text">{rt.ten}</td>
+                        <td className="py-3 px-4 text-text-secondary">{rt.moTa || '--'}</td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingRoomType({ code: rt.code, ten: rt.ten, moTa: rt.moTa })
+                            }
+                            className="px-2.5 py-1.5 rounded-lg border border-transparent hover:border-border hover:bg-surface-muted text-text-secondary text-xs font-medium inline-flex items-center gap-1.5 ml-auto cursor-pointer transition-colors"
+                          >
+                            <Edit3 className="w-3.5 h-3.5 text-text-muted" />
+                            Sửa tên / mô tả
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={4} className="py-12 text-center text-text-muted">
+                        Chưa có danh mục loại phòng nào.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </Card.Content>
+          </Card>
+        ))}
+
+      {activeTab === 'AMENITIES' &&
+        (isErrorAmenities ? (
+          <AdminErrorState
+            title="Không thể tải danh mục tiện ích"
+            message={errorAmenities instanceof Error ? errorAmenities.message : undefined}
+            onRetry={() => void refetchAmenities()}
+          />
+        ) : (
+          <Card className="bg-surface rounded-xl border border-border overflow-hidden p-0">
+            <Card.Content className="p-0 overflow-x-auto">
+              <table aria-label="Danh mục và biểu phí" className="w-full text-left text-xs">
+                <thead className="bg-tone-slate-soft border-b border-border text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                  <tr>
+                    <th scope="col" className="py-3 px-4">Mã tiện ích</th>
+                    <th scope="col" className="py-3 px-4">Tên tiện ích</th>
+                    <th scope="col" className="py-3 px-4">Mô tả tiện ích</th>
+                    <th scope="col" className="py-3 px-4 text-right">Chỉnh sửa</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70">
+                  {isLoadingAmenities ? (
+                    <AdminTableSkeleton rows={6} cols={4} />
+                  ) : apiAmenities.length > 0 ? (
+                    apiAmenities.map((am, idx) => {
+                      const displayCode = am.maTienIch || `TI${String(idx + 1).padStart(4, '0')}`;
+                      return (
+                        <tr key={displayCode} className="hover:bg-tone-teal-soft/50 transition-colors">
+                          <td className="py-3 px-4">
+                            <span className="inline-block font-mono text-[11px] font-medium text-text-secondary bg-surface-muted px-2 py-0.5 rounded-md">
+                              {displayCode}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 font-medium text-text">{am.tenTienIch}</td>
+                          <td className="py-3 px-4 text-text-secondary">{am.moTa || '--'}</td>
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingAmenity({ ...am, maTienIch: displayCode });
+                                setAmenityName(am.tenTienIch);
+                                setAmenityDesc(am.moTa || '');
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg border border-transparent hover:border-border hover:bg-surface-muted text-text-secondary text-xs font-medium inline-flex items-center gap-1.5 ml-auto cursor-pointer transition-colors"
+                            >
+                              <Edit3 className="w-3.5 h-3.5 text-text-muted" />
+                              Sửa tiện ích
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={4} className="py-12 text-center text-text-muted">
+                        Chưa có danh mục tiện ích nào.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </Card.Content>
+          </Card>
+        ))}
 
       {/* MODAL CẬP NHẬT BIỂU PHÍ CỌC & HOA HỒNG */}
       <Modal
@@ -480,77 +551,167 @@ export const CategoriesPage: React.FC = () => {
             ? `Cập nhật biểu phí: ${editingFeeItem.tenLoaiPhong}`
             : 'Cập nhật biểu phí'
         }
-        subtitle={editingFeeItem ? `Mã cấu hình: ${editingFeeItem.maLoaiPhong}` : undefined}
-        maxWidth="sm"
+        subtitle={editingFeeItem ? `Mã loại phòng: ${editingFeeItem.maLoaiPhong}` : undefined}
+        maxWidth="md"
       >
-        {editingFeeItem && (
-          <form onSubmit={handleSaveFee} className="space-y-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Mức tiền cọc giữ chân xem phòng (`soTienCoc` &gt; 0 VNĐ)
-              </label>
-              <input
-                type="number"
-                step={10000}
-                min={10000}
-                value={editCoc}
-                onChange={(e) => {
-                  setEditCoc(Number(e.target.value));
-                  setFeeError('');
-                }}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500 font-bold"
-              />
-            </div>
+        {editingFeeItem && (() => {
+          const isUnchanged =
+            editCoc === editingFeeItem.soTienCoc && editPhi === editingFeeItem.phiThu;
+          const oldPercent =
+            editingFeeItem.soTienCoc > 0
+              ? ((editingFeeItem.phiThu * 100) / editingFeeItem.soTienCoc).toFixed(1)
+              : '0.0';
+          const newPercent =
+            editCoc > 0 ? ((editPhi * 100) / editCoc).toFixed(1) : '0.0';
+          const cocDeltaRatio =
+            editingFeeItem.soTienCoc > 0
+              ? Math.abs(editCoc - editingFeeItem.soTienCoc) / editingFeeItem.soTienCoc
+              : 0;
+          const phiDeltaRatio =
+            editingFeeItem.phiThu > 0
+              ? Math.abs(editPhi - editingFeeItem.phiThu) / editingFeeItem.phiThu
+              : editPhi > 0
+                ? 1
+                : 0;
+          const isLargeChange = cocDeltaRatio > 0.2 || phiDeltaRatio > 0.2;
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Mức phí hoa hồng trích thu sàn (`0 &lt;= phiThu &lt; soTienCoc`)
-              </label>
-              <input
-                type="number"
-                step={5000}
-                min={0}
-                value={editPhi}
-                onChange={(e) => {
-                  setEditPhi(Number(e.target.value));
-                  setFeeError('');
-                }}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500 font-bold text-blue-600"
-              />
-            </div>
+          return (
+            <form onSubmit={handleSaveFee} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">
+                    Mức tiền cọc giữ chân (50.000 – 2.000.000 đ)
+                  </label>
+                  <div className="relative">
+                    <CurrencyInput
+                      value={editCoc}
+                      onValueChange={(digits) => {
+                        setEditCoc(digits ? Number(digits) : 0);
+                        setFeeError('');
+                      }}
+                      placeholder="VD: 200.000"
+                      className="w-full px-3 py-2 pr-8 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent font-semibold tabular-nums"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
+                      ₫
+                    </span>
+                  </div>
+                </div>
 
-            {feeError && (
-              <p className="text-[11px] font-medium text-red-600 bg-red-50 border border-red-200 rounded-xl p-2.5">
-                {feeError}
-              </p>
-            )}
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">
+                    Hoa hồng sàn (tối đa 30% cọc, bội số 1.000 đ)
+                  </label>
+                  <div className="relative">
+                    <CurrencyInput
+                      value={editPhi}
+                      onValueChange={(digits) => {
+                        setEditPhi(digits ? Number(digits) : 0);
+                        setFeeError('');
+                      }}
+                      placeholder="VD: 20.000"
+                      className="w-full px-3 py-2 pr-8 rounded-lg border border-border bg-surface text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent font-semibold text-accent tabular-nums"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
+                      ₫
+                    </span>
+                  </div>
+                </div>
+              </div>
 
-            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex justify-between">
-              <span>Chủ trọ thực nhận khi thuê thành công:</span>
-              <strong className="text-emerald-600">
-                {formatVND(Math.max(editCoc - editPhi, 0))}
-              </strong>
-            </div>
+              <div className="p-3 rounded-lg bg-surface-subtle border border-border text-[11px] space-y-1.5">
+                <div className="flex justify-between text-text-secondary">
+                  <span>Tiền cọc giữ chân:</span>
+                  <span className="tabular-nums">
+                    {formatVND(editingFeeItem.soTienCoc)} ➔{' '}
+                    <strong className="text-text">{formatVND(editCoc)}</strong>
+                  </span>
+                </div>
+                <div className="flex justify-between text-text-secondary">
+                  <span>Hoa hồng sàn (% cọc):</span>
+                  <span className="tabular-nums">
+                    {formatVND(editingFeeItem.phiThu)} ({oldPercent}%) ➔{' '}
+                    <strong className="text-accent">
+                      {formatVND(editPhi)} ({newPercent}%)
+                    </strong>
+                  </span>
+                </div>
+                <div className="flex justify-between text-text-secondary border-t border-border/70 pt-1.5">
+                  <span>Chủ trọ thực nhận khi thuê thành công:</span>
+                  <strong className="font-semibold text-success-text tabular-nums">
+                    {formatVND(Math.max(editCoc - editPhi, 0))}
+                  </strong>
+                </div>
+              </div>
 
-            <div className="flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setEditingFeeItem(null)}
-                className="w-1/2 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                disabled={updateDepositFeeMutation.isPending}
-                className="w-1/2 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                {updateDepositFeeMutation.isPending && <Spinner size="sm" color="current" />}
-                Lưu cấu hình
-              </button>
-            </div>
-          </form>
-        )}
+              {isLargeChange && (
+                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <span>
+                    Biến động biểu phí vượt quá <strong>20%</strong> so với mức hiện tại. Vui lòng kiểm tra kỹ trước khi xác nhận.
+                  </span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-text-secondary mb-1">
+                  Lý do thay đổi biểu phí (bắt buộc, 5–500 ký tự)
+                </label>
+                <textarea
+                  rows={2}
+                  value={editLyDo}
+                  onChange={(e) => {
+                    setEditLyDo(e.target.value);
+                    setFeeError('');
+                  }}
+                  placeholder="Ví dụ: Điều chỉnh cân đối tỷ lệ hoa hồng quý IV theo mặt bằng khu vực…"
+                  className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
+                />
+              </div>
+
+              <div>
+                <label className="flex items-center gap-1.5 text-xs font-medium text-text-secondary mb-1">
+                  <Lock className="w-3.5 h-3.5 text-text-muted" />
+                  Mật khẩu Quản trị viên xác nhận
+                </label>
+                <input
+                  type="password"
+                  value={editMatKhauAdmin}
+                  onChange={(e) => {
+                    setEditMatKhauAdmin(e.target.value);
+                    setFeeError('');
+                  }}
+                  placeholder="Nhập mật khẩu tài khoản Admin hiện tại"
+                  className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
+                />
+              </div>
+
+              {feeError && (
+                <p className="text-[11px] font-medium text-danger-text bg-danger-bg border border-danger-border rounded-lg p-2.5">
+                  {feeError}
+                </p>
+              )}
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingFeeItem(null)}
+                  className="w-1/2 py-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-xs font-medium text-text-secondary cursor-pointer transition-colors"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={updateDepositFeeMutation.isPending || isUnchanged}
+                  className="w-1/2 py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-50 text-white text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  {updateDepositFeeMutation.isPending && <Spinner size="sm" color="current" />}
+                  Xác nhận lưu biểu phí
+                </button>
+              </div>
+            </form>
+          );
+        })()}
       </Modal>
 
       {/* MODAL CHỈNH SỬA LOẠI PHÒNG TRỌ */}
@@ -564,7 +725,7 @@ export const CategoriesPage: React.FC = () => {
         {editingRoomType && (
           <form onSubmit={handleSaveRoomType} className="space-y-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-text-secondary mb-1">
                 Tên loại phòng trọ
               </label>
               <input
@@ -573,19 +734,19 @@ export const CategoriesPage: React.FC = () => {
                 onChange={(e) =>
                   setEditingRoomType((prev) => (prev ? { ...prev, ten: e.target.value } : null))
                 }
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500"
+                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Mô tả</label>
+              <label className="block text-xs font-medium text-text-secondary mb-1">Mô tả</label>
               <textarea
                 rows={3}
                 value={editingRoomType.moTa}
                 onChange={(e) =>
                   setEditingRoomType((prev) => (prev ? { ...prev, moTa: e.target.value } : null))
                 }
-                className="w-full p-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500"
+                className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
               />
             </div>
 
@@ -593,14 +754,14 @@ export const CategoriesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setEditingRoomType(null)}
-                className="w-1/2 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer"
+                className="w-1/2 py-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-xs font-medium text-text-secondary cursor-pointer transition-colors"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={updateRoomTypeMutation.isPending}
-                className="w-1/2 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-1/2 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 {updateRoomTypeMutation.isPending && <Spinner size="sm" color="current" />}
                 Lưu thay đổi
@@ -621,24 +782,24 @@ export const CategoriesPage: React.FC = () => {
         {editingAmenity && (
           <form onSubmit={handleSaveAmenity} className="space-y-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-text-secondary mb-1">
                 Tên tiện ích
               </label>
               <input
                 type="text"
                 value={amenityName}
                 onChange={(e) => setAmenityName(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500"
+                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Mô tả</label>
+              <label className="block text-xs font-medium text-text-secondary mb-1">Mô tả</label>
               <textarea
                 rows={3}
                 value={amenityDesc}
                 onChange={(e) => setAmenityDesc(e.target.value)}
-                className="w-full p-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500"
+                className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
               />
             </div>
 
@@ -646,14 +807,14 @@ export const CategoriesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setEditingAmenity(null)}
-                className="w-1/2 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer"
+                className="w-1/2 py-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-xs font-medium text-text-secondary cursor-pointer transition-colors"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={updateAmenityMutation.isPending}
-                className="w-1/2 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-1/2 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 {updateAmenityMutation.isPending && <Spinner size="sm" color="current" />}
                 Lưu tiện ích

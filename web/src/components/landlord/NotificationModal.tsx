@@ -12,7 +12,7 @@ import {
   ChevronRight,
   Inbox,
 } from 'lucide-react';
-import { useNotificationStore } from '@/store/useNotificationStore';
+import { useLandlordNotifications } from './useLandlordNotifications';
 import type { NotificationItem } from '@/types/auth-user.types';
 import { toast } from 'sonner';
 
@@ -23,7 +23,7 @@ interface NotificationPopoverProps {
 
 export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
-  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotificationStore();
+  const { notifications, unreadCount, markAsRead, markAllAsRead, isLoading, error, refetch } = useLandlordNotifications();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
 
   if (!isOpen) return null;
@@ -36,13 +36,13 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ isOpen
   const getNotificationIcon = (type: NotificationItem['type']) => {
     switch (type) {
       case 'APPOINTMENT':
-        return <CalendarCheck className="w-4 h-4 text-cyan-600" />;
+        return <CalendarCheck className="w-4 h-4 text-teal-600" />;
       case 'TRANSACTION':
         return <Wallet className="w-4 h-4 text-emerald-600" />;
       case 'COMPLAINT':
         return <ShieldAlert className="w-4 h-4 text-rose-600" />;
       case 'POST':
-        return <Home className="w-4 h-4 text-indigo-600" />;
+        return <Home className="w-4 h-4 text-teal-600" />;
       default:
         return <Bell className="w-4 h-4 text-amber-600" />;
     }
@@ -110,7 +110,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ isOpen
         {/* Header */}
         <div className="p-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/60 shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-cyan-50 text-cyan-700 flex items-center justify-center shadow-xs">
+            <div className="w-10 h-10 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center shadow-xs">
               <Bell className="w-5 h-5" />
             </div>
             <div>
@@ -141,7 +141,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ isOpen
             <button
               type="button"
               onClick={() => setFilter('all')}
-              className={`px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
+              className={`px-3 py-1 rounded-lg font-medium transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer ${
                 filter === 'all'
                   ? 'bg-white text-slate-900 shadow-2xs font-semibold'
                   : 'text-slate-500 hover:text-slate-800'
@@ -152,7 +152,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ isOpen
             <button
               type="button"
               onClick={() => setFilter('unread')}
-              className={`px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
+              className={`px-3 py-1 rounded-lg font-medium transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer ${
                 filter === 'unread'
                   ? 'bg-white text-slate-900 shadow-2xs font-semibold'
                   : 'text-slate-500 hover:text-slate-800'
@@ -166,7 +166,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ isOpen
             <button
               type="button"
               onClick={handleMarkAll}
-              className="inline-flex items-center gap-1.5 text-xs text-cyan-600 hover:text-cyan-700 font-semibold cursor-pointer hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs text-teal-600 hover:text-teal-700 font-semibold cursor-pointer hover:underline"
             >
               <CheckCheck className="w-3.5 h-3.5" />
               Đánh dấu tất cả đã đọc
@@ -174,6 +174,8 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ isOpen
           )}
         </div>
 
+        {error && <div role="alert" className="p-4 text-xs text-red-600">Không tải được thông báo. <button onClick={() => void refetch()} className="underline">Thử lại</button></div>}
+        {isLoading && <p className="p-4 text-xs text-slate-500">Đang tải thông báo…</p>}
         {/* Notification List */}
         <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
           {filteredList.length === 0 ? (
@@ -194,12 +196,12 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ isOpen
                 key={item.id}
                 onClick={() => handleItemClick(item)}
                 className={`p-4 flex items-start gap-3.5 transition-colors cursor-pointer hover:bg-slate-50/80 ${
-                  !item.read ? 'bg-cyan-50/30' : 'bg-white'
+                  !item.read ? 'bg-teal-50/30' : 'bg-white'
                 }`}
               >
                 <div
                   className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                    !item.read ? 'bg-white shadow-xs border border-cyan-100' : 'bg-slate-100'
+                    !item.read ? 'bg-white shadow-xs border border-teal-100' : 'bg-slate-100'
                   }`}
                 >
                   {getNotificationIcon(item.type)}
@@ -225,7 +227,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ isOpen
                 </div>
 
                 {!item.read ? (
-                  <span className="w-2 h-2 rounded-full bg-cyan-600 shrink-0 self-center" />
+                  <span className="w-2 h-2 rounded-full bg-teal-600 shrink-0 self-center" />
                 ) : (
                   <ChevronRight className="w-4 h-4 text-slate-300 shrink-0 self-center" />
                 )}

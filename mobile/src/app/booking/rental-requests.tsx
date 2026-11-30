@@ -60,18 +60,10 @@ const formatDate = (isoDate: string): string => {
 export default function RentalRequestsScreen() {
   const { appointments, isLoading, fetchAppointments } = useBookingStore();
 
-  // Tự động tải lại khi màn hình được Focus và thiết lập Smart Polling mỗi 8 giây
+  // Tự động tải lại khi màn hình được Focus
   useFocusEffect(
     useCallback(() => {
       fetchAppointments(false);
-
-      const interval = setInterval(() => {
-        fetchAppointments(true);
-      }, 3000);
-
-      return () => {
-        clearInterval(interval);
-      };
     }, [fetchAppointments])
   );
 
@@ -128,7 +120,11 @@ export default function RentalRequestsScreen() {
           </View>
 
           {/* Hàng 4: Thanh tiến trình Stepper */}
-          <RentalProgressBar status={item.trangThai} />
+          <RentalProgressBar
+            status={item.trangThai}
+            daNopCoc={Boolean(item.daNopCoc)}
+            daNhanLaiCoc={Boolean(item.daNhanLaiCoc)}
+          />
         </Card>
       </TouchableOpacity>
     );

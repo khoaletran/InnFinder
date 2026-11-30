@@ -16,6 +16,7 @@ import { Chip } from "heroui-native";
 
 import { RentalTimeline } from "../../components/booking/RentalTimeline";
 import { CancelReasonModal } from "../../components/booking/CancelReasonModal";
+import { RoommateBookingButton } from "../../components/roommate/RoommateUI";
 import { useBookingStore } from "../../store/useBookingStore";
 import { landlordService } from "../../services/landlord.service";
 
@@ -54,20 +55,10 @@ export default function RentalDetailScreen() {
   const [isSimulating, setIsSimulating] = useState(false);
   const [isConfirmingRental, setIsConfirmingRental] = useState(false);
 
-  // Tự động tải lại khi vào màn hình và thiết lập Smart Polling mỗi 8 giây
+  // Tự động tải lại khi vào màn hình (Focus)
   useFocusEffect(
     useCallback(() => {
-      // 1. Tải mới dữ liệu khi vào màn hình
       fetchAppointments(false);
-
-      // 2. Polling ngầm mỗi 3 giây để cập nhật trạng thái nếu chủ trọ phê duyệt hoặc có biến động
-      const interval = setInterval(() => {
-        fetchAppointments(true);
-      }, 8000);
-
-      return () => {
-        clearInterval(interval);
-      };
     }, [fetchAppointments])
   );
 
@@ -490,7 +481,9 @@ export default function RentalDetailScreen() {
           </>
         ) : item.trangThai === "HOAN_THANH" ? (
           /* Nếu đã hoàn tất: Nút Đánh giá phòng hoặc Xem đánh giá */
-          <>
+          <View className="flex-1 gap-2">
+            <RoommateBookingButton id={item.maDatLich} />
+            <View className="flex-row gap-2">
             <TouchableOpacity
               onPress={handleCallLandlord}
               className="flex-1 py-3 rounded-xl border border-slate-300 bg-white items-center justify-center"
@@ -518,7 +511,8 @@ export default function RentalDetailScreen() {
                 {isReviewed ? "Xem đánh giá" : "Đánh giá phòng"}
               </Text>
             </TouchableOpacity>
-          </>
+            </View>
+          </View>
         ) : (
           /* Trạng thái CHO_XAC_NHAN hoặc HUY */
           <>

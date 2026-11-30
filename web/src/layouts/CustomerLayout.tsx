@@ -5,22 +5,34 @@ import {
   Building2,
   Calendar,
   ChevronDown,
+  ClipboardList,
   Heart,
+  Home,
   LogIn,
   LogOut,
+  MessageCircle,
   PlusCircle,
   Receipt,
   Search,
   Shield,
   User,
+  UserPlus,
+  Users,
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { AppBreadcrumb } from '@/components/common/AppBreadcrumb';
 import { BottomTabBar } from '@/components/common/BottomTabBar';
+import { RoomChatbot } from '@/components/chat/RoomChatbot';
 import { Footer } from '@/components/common/Footer';
 import { InnFinderLogo } from '@/components/common/InnFinderLogo';
+import { RouteLoadingOverlay } from '@/components/common/RouteLoadingOverlay';
 import { NotificationModal } from '@/components/notification/NotificationModal';
+import { ChatDrawer } from '@/components/chat/ChatDrawer';
+import { ChatInboxModal } from '@/components/chat/ChatInboxModal';
+import type { ChatConversationSummary } from '@/services/directChat.service';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useDirectChatStore } from '@/store/useDirectChatStore';
 import { useFavoriteStore } from '@/store/useFavoriteStore';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import { useRoomFilterStore } from '@/store/useRoomFilterStore';
@@ -30,12 +42,14 @@ export const CustomerLayout: React.FC = () => {
   const navigate = useNavigate();
   const { isAuthenticated, user, isAdmin, isChuTro, logout } = useAuthStore();
   const unreadCount = useNotificationStore((s) => s.unreadCount);
+  const unreadChatCount = Object.keys(useDirectChatStore((s) => s.unreadByChannel)).length;
   const fetchNotifications = useNotificationStore((s) => s.fetchNotifications);
   const favoriteIds = useFavoriteStore((s) => s.favoriteIds);
-  const setKeyword = useRoomFilterStore((s) => s.setKeyword);
+  const lastSearchMode = useRoomFilterStore((s) => s.lastSearchMode);
 
-  const [navSearch, setNavSearch] = useState('');
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
+  const [isChatInboxOpen, setIsChatInboxOpen] = useState(false);
+  const [activeHeaderChat, setActiveHeaderChat] = useState<ChatConversationSummary | null>(null);
   const [isAvatarMenuOpen, setIsAvatarMenuOpen] = useState(false);
   const avatarMenuRef = useRef<HTMLDivElement>(null);
 
@@ -47,33 +61,40 @@ export const CustomerLayout: React.FC = () => {
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (avatarMenuRef.current && !avatarMenuRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (avatarMenuRef.current && !avatarMenuRef.current.contains(target)) {
+        setIsAvatarMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
         setIsAvatarMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const handleLogout = () => {
     setIsAvatarMenuOpen(false);
+    useDirectChatStore.getState().reset();
     logout();
     toast.success('Đã đăng xuất khỏi tài khoản');
     navigate('/');
   };
 
-  const handleQuickSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = navSearch.trim();
-    setKeyword(trimmed);
-    navigate(trimmed ? `/search?keyword=${encodeURIComponent(trimmed)}` : '/search');
-  };
-
   const isHomePage = location.pathname === '/';
   const isSearchPage = location.pathname.startsWith('/search');
+  const isMapSearchPage = location.pathname.startsWith('/search/map');
   const isDiscoveryRoute =
-    isHomePage || isSearchPage || location.pathname.startsWith('/room/');
-  const showHeaderSearch = !isHomePage && !isSearchPage;
+    isHomePage ||
+    isSearchPage ||
+    location.pathname.startsWith('/room/') ||
+    location.pathname === '/roommates';
 
   const initials = (user?.hoVaTen || user?.tenDangNhap || 'KH')
     .split(' ')
@@ -82,46 +103,41 @@ export const CustomerLayout: React.FC = () => {
     .slice(0, 2)
     .toUpperCase();
 
-  const mainNavLinks = [
-    { label: 'Tìm phòng', path: '/search', icon: Search },
-    { label: 'Yêu thích', path: '/favorites', icon: Heart },
-    { label: 'Lịch xem phòng', path: '/appointments', icon: Calendar },
-  ];
+  const searchPath = lastSearchMode === 'map' ? '/search/map' : '/search';
+
+  const mainNavLinks = isAdmin
+    ? [
+        { label: 'Trang chủ', path: '/', icon: Home, end: true },
+        { label: 'Tìm phòng', path: searchPath, icon: Search },
+        { label: 'Tìm người ở ghép', path: '/roommates', icon: Users },
+        { label: 'Yêu thích', path: '/favorites', icon: Heart },
+      ]
+    : [
+        { label: 'Trang chủ', path: '/', icon: Home, end: true },
+        { label: 'Tìm phòng', path: searchPath, icon: Search },
+        ...(!isChuTro ? [{ label: 'Tìm người ở ghép', path: '/roommates', icon: Users }] : []),
+        { label: 'Yêu thích', path: '/favorites', icon: Heart },
+        { label: 'Lịch xem phòng', path: '/appointments', icon: Calendar },
+      ];
 
   return (
     <div
-      className={`bg-slate-50 flex flex-col ${
-        isSearchPage ? 'h-screen overflow-hidden' : 'min-h-screen'
+      className={`bg-bg flex flex-col ${
+        isMapSearchPage ? 'h-screen overflow-hidden' : 'min-h-screen'
       }`}
     >
       {/* TOP NAVBAR CỐ ĐỊNH */}
-      <header className="h-16 shrink-0 bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40">
-        <div className="max-w-[1200px] w-full h-full mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
-          {/* Trái: Logo + Ô tìm kiếm gọn (ẩn ở Trang chủ & Tìm phòng) */}
-          <div className="flex items-center gap-4 min-w-0">
+      <header className="h-16 shrink-0 backdrop-blur-md border-b border-border bg-surface/95 sticky top-0 z-40">
+        <div className="max-w-[1440px] w-full h-full mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 xl:gap-3">
+          {/* Trái: Logo */}
+          <div className="flex items-center shrink-0">
             <Link to="/" className="shrink-0 flex items-center">
               <InnFinderLogo variant="horizontal" size="sm" />
             </Link>
-
-            {showHeaderSearch && (
-              <form
-                onSubmit={handleQuickSearch}
-                className="hidden md:flex items-center w-64 lg:w-72 relative"
-              >
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
-                <input
-                  type="text"
-                  value={navSearch}
-                  onChange={(e) => setNavSearch(e.target.value)}
-                  placeholder="Tìm khu vực, tên đường..."
-                  className="w-full h-10 pl-10 pr-4 rounded-full bg-slate-100 hover:bg-slate-200/60 focus:bg-white border border-slate-200 focus:border-teal-600 text-sm text-slate-900 placeholder:text-slate-500 outline-none transition-colors"
-                />
-              </form>
-            )}
           </div>
 
-          {/* Giữa: 3 mục điều hướng chính */}
-          <nav aria-label="Điều hướng chính" className="hidden lg:flex items-center gap-2">
+          {/* Giữa: Điều hướng chính */}
+          <nav aria-label="Điều hướng chính" className="hidden lg:flex items-center gap-1 shrink-0">
             {mainNavLinks.map((item) => {
               const Icon = item.icon;
               const isFav = item.path === '/favorites';
@@ -129,22 +145,26 @@ export const CustomerLayout: React.FC = () => {
                 <NavLink
                   key={item.path}
                   to={item.path}
+                  end={item.end}
                   className={({ isActive }) =>
-                    `inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-colors whitespace-nowrap ${
+                    `inline-flex items-center gap-1.5 px-2.5 xl:px-3.5 py-2 rounded-full text-[13px] xl:text-sm font-semibold transition-colors duration-[var(--dur-fast)] whitespace-nowrap ${
                       isActive
-                        ? 'bg-teal-50 text-teal-800'
-                        : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
+                        ? 'bg-accent-soft text-accent'
+                        : 'text-text-secondary hover:text-text hover:bg-surface-muted'
                     }`
                   }
                 >
                   <Icon
                     className={`w-4 h-4 ${
-                      isFav && favoriteIds.length > 0 ? 'fill-red-500 text-red-500' : ''
+                      isFav && favoriteIds.length > 0 ? 'fill-danger-text text-danger-text' : ''
                     }`}
                   />
                   <span>{item.label}</span>
                   {isFav && favoriteIds.length > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-slate-900 text-white text-xs font-bold leading-none">
+                    <span
+                      key={favoriteIds.length}
+                      className="animate-heart-pop px-1.5 py-0.5 rounded-full bg-text text-white text-xs font-bold leading-none tabular-nums"
+                    >
                       {favoriteIds.length}
                     </span>
                   )}
@@ -153,10 +173,36 @@ export const CustomerLayout: React.FC = () => {
             })}
           </nav>
 
-          {/* Phải: Thông báo + Avatar dropdown (hoặc Đăng nhập) */}
+          {/* Phải: CTA theo vai trò + Thông báo + Avatar dropdown (hoặc Đăng nhập/Đăng ký) */}
           <div className="flex items-center gap-2 shrink-0">
             {isAuthenticated ? (
               <>
+                {isAdmin ? (
+                  <Link
+                    to="/admin/dashboard"
+                    className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                  >
+                    <Shield className="w-3.5 h-3.5 text-teal-400" />
+                    <span>Trang Quản trị</span>
+                  </Link>
+                ) : isChuTro ? (
+                  <div className="hidden sm:flex items-center gap-2">
+                    <Link
+                      to="/landlord/dashboard"
+                      className="hidden 2xl:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-surface hover:bg-surface-subtle border border-border text-text-secondary text-xs font-semibold transition-colors whitespace-nowrap"
+                    >
+                      <Building2 className="w-3.5 h-3.5 text-accent" />
+                      <span>Cổng Chủ trọ</span>
+                    </Link>
+                    <Link
+                      to="/landlord/rooms/create"
+                      className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
+                    >
+                      <PlusCircle className="w-3.5 h-3.5" />
+                      <span>Đăng phòng</span>
+                    </Link>
+                  </div>
+                ) : null}
                 <div className="relative">
                   <button
                     type="button"
@@ -181,6 +227,37 @@ export const CustomerLayout: React.FC = () => {
                   />
                 </div>
 
+                {/* Icon Chat giữa Thông báo và Avatar */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsNotificationModalOpen(false);
+                      setIsChatInboxOpen((prev) => !prev);
+                    }}
+                    className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                      isChatInboxOpen
+                        ? 'bg-teal-50 text-teal-700'
+                        : 'text-slate-600 hover:text-teal-700 hover:bg-slate-100'
+                    }`}
+                    title="Tin nhắn"
+                    aria-label="Xem tin nhắn mới nhất"
+                  >
+                    <MessageCircle className="w-5 h-5" />
+                    {unreadChatCount > 0 && (
+                      <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center leading-none">
+                        {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <ChatInboxModal
+                    isOpen={isChatInboxOpen}
+                    onClose={() => setIsChatInboxOpen(false)}
+                    onSelectConversation={(conv) => setActiveHeaderChat(conv)}
+                  />
+                </div>
+
                 <div className="relative" ref={avatarMenuRef}>
                   <button
                     type="button"
@@ -193,6 +270,8 @@ export const CustomerLayout: React.FC = () => {
                         <img
                           src={user.hinhDaiDien || user.avatarUrl}
                           alt={user.hoVaTen || user.tenDangNhap}
+                          width={32}
+                          height={32}
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -212,79 +291,106 @@ export const CustomerLayout: React.FC = () => {
                           {user?.hoVaTen || user?.tenDangNhap}
                         </p>
                         <p className="text-xs text-slate-600 truncate">
-                          {user?.email || (isChuTro ? 'Chủ trọ đã xác thực' : 'Khách thuê')}
+                          {user?.email ||
+                            (isAdmin
+                              ? 'Quản trị viên'
+                              : isChuTro
+                                ? 'Chủ trọ đã xác thực'
+                                : 'Khách thuê')}
                         </p>
                       </div>
 
-                      <div className="py-1">
-                        <Link
-                          to="/transactions"
-                          onClick={() => setIsAvatarMenuOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900"
-                        >
-                          <Receipt className="w-4 h-4 text-slate-500" />
-                          <span>Lịch sử giao dịch</span>
-                        </Link>
-                        <Link
-                          to="/profile"
-                          onClick={() => setIsAvatarMenuOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900"
-                        >
-                          <User className="w-4 h-4 text-slate-500" />
-                          <span>Hồ sơ</span>
-                        </Link>
-                        <Link
-                          to="/complaints"
-                          onClick={() => setIsAvatarMenuOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900"
-                        >
-                          <AlertTriangle className="w-4 h-4 text-slate-500" />
-                          <span>Khiếu nại &amp; Hỗ trợ</span>
-                        </Link>
-                      </div>
-
-                      <div className="border-t border-slate-100 py-1">
-                        {isChuTro ? (
-                          <>
-                            <Link
-                              to="/landlord/dashboard"
-                              onClick={() => setIsAvatarMenuOpen(false)}
-                              className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
-                            >
-                              <Building2 className="w-4 h-4" />
-                              <span>Cổng Chủ trọ</span>
-                            </Link>
-                            <Link
-                              to="/landlord/rooms/create"
-                              onClick={() => setIsAvatarMenuOpen(false)}
-                              className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
-                            >
-                              <PlusCircle className="w-4 h-4" />
-                              <span>Đăng phòng mới</span>
-                            </Link>
-                          </>
-                        ) : (
+                      {isAdmin ? (
+                        <div className="py-1">
                           <Link
-                            to="/profile?tab=upgrade"
-                            onClick={() => setIsAvatarMenuOpen(false)}
-                            className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
-                          >
-                            <Building2 className="w-4 h-4" />
-                            <span>Đăng ký làm Chủ trọ</span>
-                          </Link>
-                        )}
-
-                        {isAdmin && (
-                          <Link
-                            to="/admin/dashboard"
+                            to="/admin/profile"
                             onClick={() => setIsAvatarMenuOpen(false)}
                             className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-100"
                           >
-                            <Shield className="w-4 h-4 text-teal-600" />
-                            <span>Admin Console</span>
+                            <User className="w-4 h-4 text-teal-600" />
+                            <span>Hồ sơ Quản trị</span>
                           </Link>
-                        )}
-                      </div>
+                          <Link
+                            to="/admin/dashboard"
+                            onClick={() => setIsAvatarMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
+                          >
+                            <Shield className="w-4 h-4" />
+                            <span>Trang Quản trị</span>
+                          </Link>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="py-1">
+                            <Link
+                              to="/transactions"
+                              onClick={() => setIsAvatarMenuOpen(false)}
+                              className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                            >
+                              <Receipt className="w-4 h-4 text-slate-500" />
+                              <span>Lịch sử giao dịch</span>
+                            </Link>
+                            {!isChuTro && (
+                              <Link
+                                to="/roommates/my-applications"
+                                onClick={() => setIsAvatarMenuOpen(false)}
+                                className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                              >
+                                <ClipboardList className="w-4 h-4 text-slate-500" />
+                                <span>Đơn ở ghép của tôi</span>
+                              </Link>
+                            )}
+                            <Link
+                              to="/profile"
+                              onClick={() => setIsAvatarMenuOpen(false)}
+                              className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                            >
+                              <User className="w-4 h-4 text-slate-500" />
+                              <span>Hồ sơ</span>
+                            </Link>
+                            <Link
+                              to="/complaints"
+                              onClick={() => setIsAvatarMenuOpen(false)}
+                              className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                            >
+                              <AlertTriangle className="w-4 h-4 text-slate-500" />
+                              <span>Khiếu nại &amp; Hỗ trợ</span>
+                            </Link>
+                          </div>
+
+                          <div className="border-t border-slate-100 py-1">
+                            {isChuTro ? (
+                              <>
+                                <Link
+                                  to="/landlord/dashboard"
+                                  onClick={() => setIsAvatarMenuOpen(false)}
+                                  className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
+                                >
+                                  <Building2 className="w-4 h-4" />
+                                  <span>Cổng Chủ trọ</span>
+                                </Link>
+                                <Link
+                                  to="/landlord/rooms/create"
+                                  onClick={() => setIsAvatarMenuOpen(false)}
+                                  className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
+                                >
+                                  <PlusCircle className="w-4 h-4" />
+                                  <span>Đăng phòng mới</span>
+                                </Link>
+                              </>
+                            ) : (
+                              <Link
+                                to="/profile?tab=upgrade"
+                                onClick={() => setIsAvatarMenuOpen(false)}
+                                className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
+                              >
+                                <Building2 className="w-4 h-4" />
+                                <span>Đăng ký làm Chủ trọ</span>
+                              </Link>
+                            )}
+                          </div>
+                        </>
+                      )}
 
                       <div className="border-t border-slate-100 pt-1">
                         <button
@@ -301,22 +407,36 @@ export const CustomerLayout: React.FC = () => {
                 </div>
               </>
             ) : (
-              <Link
-                to="/login"
-                className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-xs transition-colors whitespace-nowrap"
-              >
-                <LogIn className="w-4 h-4" />
-                <span>Đăng nhập</span>
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/register"
+                  state={{ authBackground: location }}
+                  className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>Đăng ký</span>
+                </Link>
+                <Link
+                  to="/login"
+                  state={{ authBackground: location }}
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Đăng nhập</span>
+                </Link>
+              </div>
             )}
           </div>
         </div>
       </header>
 
+      {/* THANH ĐỊA CHỈ (BREADCRUMB) CHO MỌI TRANG CON */}
+      {!isHomePage && !location.pathname.startsWith('/room/') && <AppBreadcrumb />}
+
       {/* NỘI DUNG MÀN HÌNH (padding đáy cho bottom tab bar mobile) */}
       <main
-        className={`flex-1 flex flex-col ${
-          isSearchPage
+        className={`relative flex-1 flex flex-col ${
+          isMapSearchPage
             ? 'min-h-0 overflow-hidden pb-16 lg:pb-0'
             : !isDiscoveryRoute
               ? 'py-6 sm:py-8 pb-24 lg:pb-10'
@@ -324,13 +444,25 @@ export const CustomerLayout: React.FC = () => {
         }`}
       >
         <Outlet />
+        <RouteLoadingOverlay />
       </main>
 
-      {/* Footer hiển thị ở Trang chủ & Chi tiết phòng (không chèn ở Search split view) */}
-      {isDiscoveryRoute && !isSearchPage && <Footer />}
+      {/* Footer hiển thị ở Trang chủ, Tìm kiếm danh sách & Chi tiết phòng (không chèn ở Map split view) */}
+      {isDiscoveryRoute && !isMapSearchPage && <Footer />}
 
       {/* Mobile Bottom Tab Bar (4 mục) */}
       <BottomTabBar />
+      {(location.pathname === '/' || location.pathname === '/search' ||
+        location.pathname === '/search/map' ||
+        /^\/room\/[^/]+\/?$/.test(location.pathname) || location.pathname === '/favorites') && <RoomChatbot />}
+
+      <ChatDrawer
+        open={Boolean(activeHeaderChat)}
+        channelType={activeHeaderChat?.contextType || 'BOOKING'}
+        contextId={activeHeaderChat?.contextId || ''}
+        onClose={() => setActiveHeaderChat(null)}
+        fallbackTitle={activeHeaderChat?.title}
+      />
     </div>
   );
 };

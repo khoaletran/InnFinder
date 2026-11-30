@@ -1,33 +1,45 @@
-import React, { useEffect, useState } from 'react';
+import { LandlordQueryError } from '@/components/landlord/LandlordQueryError';
+import React, { useMemo, useState } from 'react';
 import { Card, Chip } from '@heroui/react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteScrollSentinel } from '@/hooks/useInfiniteScrollSentinel';
 import {
+  Building2,
   CheckCircle2,
   Clock,
-  Edit,
-  Filter,
+  Eye,
+  EyeOff,
   Loader2,
   MapPin,
   Plus,
   RefreshCw,
   Search,
+  ShieldCheck,
   Trash2,
   XCircle,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { Modal } from '@/components/common/Modal';
 import { DeleteRoomModal } from '@/components/landlord/DeleteRoomModal';
+import { RoomDetailModal } from '@/components/landlord/RoomDetailModal';
 import { landlordService } from '@/services/landlord.service';
 import { useLandlordStore, type LandlordRoomFilter } from '@/store/useLandlordStore';
 import type { LandlordRoomItem, TrangThaiPhongTro } from '@/types/landlord.types';
 import { formatVND } from '@/utils/formatters';
 
-const FILTER_TABS: { id: LandlordRoomFilter; label: string }[] = [
-  { id: 'ALL', label: 'Tất cả' },
-  { id: 'DA_DUYET', label: 'Đã duyệt' },
-  { id: 'CHO_DUYET', label: 'Chờ duyệt' },
-  { id: 'HOAN_THANH', label: 'Đã cho thuê' },
-  { id: 'HUY', label: 'Đã hủy' },
+interface RoomStatusTabConfig {
+  id: LandlordRoomFilter;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const ROOM_STATUS_TABS: RoomStatusTabConfig[] = [
+  { id: 'ALL', label: 'Tất cả', icon: Building2 },
+  { id: 'DA_DUYET', label: 'Đã duyệt', icon: CheckCircle2 },
+  { id: 'CHO_DUYET', label: 'Chờ duyệt', icon: Clock },
+  { id: 'HOAN_THANH', label: 'Đã cho thuê', icon: ShieldCheck },
+  { id: 'HUY', label: 'Đã hủy', icon: XCircle },
 ];
 
 const renderApprovalBadge = (status: TrangThaiPhongTro) => {
@@ -76,25 +88,41 @@ export const RoomsPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const {
-    filterStatus,
-    setFilterStatus,
-    searchQuery,
-    setSearchQuery,
-    setRooms,
-  } = useLandlordStore();
+  const filterStatus = useLandlordStore((s) => s.filterStatus);
+  const setFilterStatus = useLandlordStore((s) => s.setFilterStatus);
+  const searchQuery = useLandlordStore((s) => s.searchQuery);
+  const setSearchQuery = useLandlordStore((s) => s.setSearchQuery);
 
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState<LandlordRoomItem | null>(null);
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
+  const [selectedDetailRoom, setSelectedDetailRoom] = useState<LandlordRoomItem | null>(null);
+  const [pendingAction, setPendingAction] = useState<{
+    type: 'RENT_STATUS' | 'VISIBILITY';
+    room: LandlordRoomItem;
+  } | null>(null);
 
-  const { data: rooms = [], isLoading } = useQuery({
-    queryKey: ['landlord', 'rooms'],
-    queryFn: landlordService.getMyRooms,
+  const {
+    data: roomsData,
+    isLoading,
+    error: loadError,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ['landlord', 'rooms-paged'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => landlordService.getMyRoomsPaged(pageParam, 12),
+    getNextPageParam: (lastPage) => (lastPage.last ? undefined : lastPage.number + 1),
+    refetchInterval: 15000,
   });
 
-  useEffect(() => {
-    setRooms(rooms);
-  }, [rooms, setRooms]);
+  const rooms = useMemo(
+    () => roomsData?.pages.flatMap((p) => p.content || []) ?? [],
+    [roomsData],
+  );
+  const totalRooms = roomsData?.pages[0]?.totalElements ?? rooms.length;
 
   const toggleStatusMutation = useMutation({
     mutationFn: ({
@@ -105,12 +133,13 @@ export const RoomsPage: React.FC = () => {
       trangThai: TrangThaiPhongTro;
     }) => landlordService.toggleRoomStatus(maPhongTro, trangThai),
     onSuccess: (nextStatus) => {
-      void queryClient.invalidateQueries({ queryKey: ['landlord', 'rooms'] });
+      void queryClient.invalidateQueries({ queryKey: ['landlord'] });
       void queryClient.invalidateQueries({ queryKey: ['landlord', 'dashboard-stats'] });
+      setPendingAction(null);
       toast.success(
         nextStatus === 'HOAN_THANH'
-          ? 'Đã chuyển phòng sang trạng thái Đã cho thuê (HOAN_THANH)'
-          : 'Đã mở lại phòng sang trạng thái Đang hiển thị (DA_DUYET)',
+          ? 'Đã chuyển phòng sang trạng thái Đã cho thuê'
+          : 'Đã mở lại phòng sang trạng thái Đang hiển thị',
       );
     },
     onError: () => {
@@ -118,10 +147,20 @@ export const RoomsPage: React.FC = () => {
     },
   });
 
+  const visibilityMutation = useMutation({
+    mutationFn: (room: LandlordRoomItem) => landlordService.setRoomVisibility(room.maPhongTro, !room.tamAn),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['landlord'] });
+      setPendingAction(null);
+      toast.success('Đã cập nhật ẩn/hiện tin phòng');
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : 'Không đổi được hiển thị'),
+  });
+
   const deleteRoomMutation = useMutation({
     mutationFn: (maPhongTro: string) => landlordService.deleteRoom(maPhongTro),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['landlord', 'rooms'] });
+      void queryClient.invalidateQueries({ queryKey: ['landlord'] });
       void queryClient.invalidateQueries({ queryKey: ['landlord', 'dashboard-stats'] });
       setDeleteModalOpen(false);
       setSelectedRoom(null);
@@ -137,10 +176,23 @@ export const RoomsPage: React.FC = () => {
       toast.warning('Chỉ có thể chuyển trạng thái cho thuê khi phòng đã được Admin duyệt');
       return;
     }
-    toggleStatusMutation.mutate({
-      maPhongTro: room.maPhongTro,
-      trangThai: room.trangThai,
-    });
+    setPendingAction({ type: 'RENT_STATUS', room });
+  };
+
+  const handleToggleVisibility = (room: LandlordRoomItem) => {
+    setPendingAction({ type: 'VISIBILITY', room });
+  };
+
+  const handleConfirmPendingAction = () => {
+    if (!pendingAction) return;
+    if (pendingAction.type === 'RENT_STATUS') {
+      toggleStatusMutation.mutate({
+        maPhongTro: pendingAction.room.maPhongTro,
+        trangThai: pendingAction.room.trangThai,
+      });
+    } else {
+      visibilityMutation.mutate(pendingAction.room);
+    }
   };
 
   const handleDeleteClick = (room: LandlordRoomItem) => {
@@ -153,6 +205,28 @@ export const RoomsPage: React.FC = () => {
     deleteRoomMutation.mutate(selectedRoom.maPhongTro);
   };
 
+  const handleViewDetail = (room: LandlordRoomItem) => {
+    setSelectedDetailRoom(room);
+    setDetailModalOpen(true);
+  };
+
+  // Đếm số lượng phòng theo từng trạng thái cho thanh tab Shopee
+  const statusCounts = useMemo(() => {
+    const counts: Record<LandlordRoomFilter, number> = {
+      ALL: rooms.length,
+      DA_DUYET: 0,
+      CHO_DUYET: 0,
+      HOAN_THANH: 0,
+      HUY: 0,
+    };
+    for (const r of rooms) {
+      if (r.trangThai && r.trangThai in counts) {
+        counts[r.trangThai as LandlordRoomFilter]++;
+      }
+    }
+    return counts;
+  }, [rooms]);
+
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredRooms = rooms.filter((r) => {
     const matchStatus = filterStatus === 'ALL' || r.trangThai === filterStatus;
@@ -164,85 +238,100 @@ export const RoomsPage: React.FC = () => {
     return matchStatus && matchSearch;
   });
 
+  const { sentinelRef, triggerIndex } = useInfiniteScrollSentinel<HTMLTableRowElement>({
+    hasNextPage: Boolean(hasNextPage),
+    isFetchingNextPage,
+    fetchNextPage,
+    itemCount: filteredRooms.length,
+  });
+
+  if (loadError) return <LandlordQueryError error={loadError} onRetry={() => void refetch()} />;
+
   return (
     <div className="space-y-6">
-      <Card className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-        <Card.Header className="p-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <Card.Title className="text-lg font-bold text-slate-900">
-              Danh Sách Phòng Trọ
-            </Card.Title>
-            <Card.Description className="text-xs text-slate-500">
-              Quản lý các bài đăng cho thuê, theo dõi kiểm duyệt và tình trạng cho thuê
-            </Card.Description>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate('/landlord/rooms/create')}
-            className="px-4 py-2.5 bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Thêm phòng mới</span>
-          </button>
-        </Card.Header>
-      </Card>
+      <Card className="bg-surface rounded-xl border border-border overflow-x-clip p-0">
+        <Card.Header className="p-0 border-b border-border sticky top-16 z-30 bg-white/95 backdrop-blur-md rounded-t-xl">
+          {/* Hàng 1: Ô tìm kiếm + Nút đặt lại + Thêm phòng mới */}
+          <div className="p-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+              <div className="relative flex-1 min-w-[200px] max-w-md">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm theo mã PT, tên phòng, địa chỉ…"
+                  className="w-full pl-9 pr-4 py-2 text-xs rounded-lg bg-surface-subtle border border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-surface focus:border-accent text-slate-800 placeholder-slate-400"
+                />
+              </div>
 
-      <Card className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-        <Card.Content className="p-0 flex flex-col md:flex-row items-center justify-between gap-3">
-          <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm theo mã PT, tên phòng, địa chỉ..."
-              className="w-full pl-9 pr-4 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 text-slate-800 placeholder-slate-400"
-            />
+              {(searchQuery || filterStatus !== 'ALL') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setFilterStatus('ALL');
+                  }}
+                  className="px-3 py-2 rounded-lg border border-border bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 cursor-pointer whitespace-nowrap"
+                >
+                  Đặt lại
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => navigate('/landlord/rooms/create')}
+              className="px-3.5 py-2 bg-accent hover:bg-accent-hover text-white font-semibold text-xs rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Thêm phòng mới</span>
+            </button>
           </div>
 
-          <div className="flex items-center gap-2 w-full md:w-auto">
-            <Filter className="w-4 h-4 text-slate-400 hidden sm:block shrink-0" />
-            <div className="flex items-center gap-1.5 overflow-x-auto w-full">
-              {FILTER_TABS.map((tab) => {
-                const count =
-                  tab.id === 'ALL'
-                    ? rooms.length
-                    : rooms.filter((r) => r.trangThai === tab.id).length;
-                return (
-                  <button
-                    type="button"
-                    key={tab.id}
-                    onClick={() => setFilterStatus(tab.id)}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                      filterStatus === tab.id
-                        ? 'bg-cyan-600 text-white shadow-xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200/60'
+          {/* Hàng 2: Thanh trạng thái gạch chân chia đều */}
+          <div className="flex items-center border-t border-slate-100 overflow-x-auto bg-white">
+            {ROOM_STATUS_TABS.map((tab) => {
+              const isActive = filterStatus === tab.id;
+              const count = statusCounts[tab.id] ?? 0;
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilterStatus(tab.id)}
+                  className={`flex-1 min-w-[120px] flex items-center justify-center gap-2 py-3 px-4 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'border-teal-700 text-teal-800'
+                      : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50/70'
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      isActive ? 'text-teal-700' : 'text-slate-400'
+                    }`}
+                  />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold leading-none ${
+                      isActive
+                        ? 'bg-teal-50 text-teal-800'
+                        : 'bg-slate-100 text-slate-600'
                     }`}
                   >
-                    <span>{tab.label}</span>
-                    <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                        filterStatus === tab.id
-                          ? 'bg-white/20 text-white'
-                          : 'bg-white text-slate-500'
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        </Card.Content>
-      </Card>
+        </Card.Header>
 
-      <Card className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs p-0">
         <Card.Content className="p-0 overflow-x-auto">
           {isLoading ? (
             <div className="py-16 flex flex-col items-center justify-center text-slate-400">
-              <Loader2 className="w-6 h-6 animate-spin text-cyan-600 mb-2" />
-              <span className="text-xs">Đang tải danh sách phòng trọ...</span>
+              <Loader2 className="w-6 h-6 animate-spin text-teal-600 mb-2" />
+              <span className="text-xs">Đang tải danh sách phòng trọ…</span>
             </div>
           ) : (
             <table className="w-full text-left border-collapse">
@@ -265,28 +354,36 @@ export const RoomsPage: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  filteredRooms.map((room) => {
+                  filteredRooms.map((room, idx) => {
                     const canToggleRent =
                       room.trangThai === 'DA_DUYET' || room.trangThai === 'HOAN_THANH';
                     const isRented = room.trangThai === 'HOAN_THANH';
 
                     return (
-                      <tr key={room.id} className="hover:bg-slate-50/60 transition-colors">
+                      <tr
+                        key={room.id}
+                        ref={idx === triggerIndex ? sentinelRef : undefined}
+                        className="hover:bg-slate-50/60 transition-colors"
+                      >
                         <td className="py-3 px-4">
-                          <div className="flex items-center gap-3">
+                          <div
+                            onClick={() => handleViewDetail(room)}
+                            className="flex items-center gap-3 cursor-pointer group"
+                            title="Bấm để xem chi tiết phòng trọ"
+                          >
                             <img
                               src={
                                 room.hinhAnhUrl ||
                                 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=200'
                               }
                               alt={room.tenPhong}
-                              className="w-14 h-14 rounded-xl object-cover shrink-0 ring-1 ring-slate-100 bg-slate-100"
+                              className="w-14 h-14 rounded-xl object-cover shrink-0 ring-1 ring-slate-100 bg-slate-100 group-hover:ring-teal-500/40 transition-[background-color,border-color,color,box-shadow,transform]"
                             />
                             <div className="min-w-0">
                               <span className="text-[10px] font-mono font-bold text-slate-400 block">
                                 #{room.maPhongTro}
                               </span>
-                              <h4 className="font-bold text-slate-800 line-clamp-1">
+                              <h4 className="font-bold text-slate-800 line-clamp-1 group-hover:text-teal-700 transition-colors">
                                 {room.tenPhong}
                               </h4>
                               <p className="text-[11px] text-slate-400 line-clamp-1 flex items-center gap-1 mt-0.5">
@@ -305,60 +402,87 @@ export const RoomsPage: React.FC = () => {
                           </span>
                         </td>
 
-                        <td className="py-3 px-4 font-black text-cyan-700 text-sm">
+                        <td className="py-3 px-4 font-black text-teal-700 text-sm whitespace-nowrap">
                           {formatVND(room.giaThue)}
                         </td>
 
-                        <td className="py-3 px-4 text-slate-600 font-semibold">
+                        <td className="py-3 px-4 text-slate-600 font-semibold whitespace-nowrap">
                           {formatVND(room.cocPhong ?? room.giaThue)}
                         </td>
 
-                        <td className="py-3 px-4">{renderApprovalBadge(room.trangThai)}</td>
+                        <td className="py-3 px-4 whitespace-nowrap">{renderApprovalBadge(room.trangThai)}</td>
 
                         <td className="py-3 px-4">
-                          <button
-                            type="button"
-                            disabled={!canToggleRent || toggleStatusMutation.isPending}
-                            onClick={() => handleToggleStatus(room)}
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
-                              !canToggleRent
-                                ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                                : isRented
-                                  ? 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer'
-                                  : 'bg-cyan-50 text-cyan-700 hover:bg-cyan-100 cursor-pointer'
-                            }`}
-                            title={
-                              canToggleRent
-                                ? 'Bấm để chuyển đổi giữa Còn trống (DA_DUYET) và Đã cho thuê (HOAN_THANH)'
-                                : 'Cần được Admin duyệt trước khi mở cho thuê'
-                            }
-                          >
-                            <RefreshCw className="w-3 h-3" />
-                            <span>
-                              {isRented
-                                ? 'Đã cho thuê'
-                                : room.trangThai === 'DA_DUYET'
-                                  ? 'Còn trống'
-                                  : 'Không khả dụng'}
-                            </span>
-                          </button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {canToggleRent ? (
+                              <button
+                                type="button"
+                                disabled={toggleStatusMutation.isPending}
+                                onClick={() => handleToggleStatus(room)}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors whitespace-nowrap shadow-2xs disabled:opacity-60 ${
+                                  isRented
+                                    ? 'bg-teal-50 border-teal-200 text-teal-800 hover:bg-teal-100 cursor-pointer'
+                                    : 'bg-teal-50 border-teal-200 text-teal-800 hover:bg-teal-100 cursor-pointer'
+                                }`}
+                                title="Bấm để chuyển đổi giữa Còn trống và Đã cho thuê"
+                              >
+                                <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                                <span>{isRented ? 'Đã cho thuê' : 'Còn trống'}</span>
+                              </button>
+                            ) : (
+                              <span
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-500 text-[11px] font-semibold whitespace-nowrap"
+                                title="Cần được Admin duyệt trước khi mở cho thuê"
+                              >
+                                Không khả dụng
+                              </span>
+                            )}
+
+                            {room.trangThai === 'DA_DUYET' && (
+                              <button
+                                type="button"
+                                disabled={visibilityMutation.isPending}
+                                onClick={() => handleToggleVisibility(room)}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors whitespace-nowrap shadow-2xs cursor-pointer disabled:opacity-60 ${
+                                  room.tamAn
+                                    ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100'
+                                    : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
+                                }`}
+                                title={
+                                  room.tamAn
+                                    ? 'Tin đang tạm ẩn khỏi tìm kiếm — bấm để hiện lại'
+                                    : 'Bấm để tạm ẩn tin khỏi tìm kiếm'
+                                }
+                              >
+                                {room.tamAn ? (
+                                  <Eye className="w-3.5 h-3.5 shrink-0" />
+                                ) : (
+                                  <EyeOff className="w-3.5 h-3.5 shrink-0" />
+                                )}
+                                <span>{room.tamAn ? 'Hiện lại tin' : 'Tạm ẩn tin'}</span>
+                              </button>
+                            )}
+                          </div>
                         </td>
 
-                        <td className="py-3 px-4 text-right">
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
-                              onClick={() => navigate(`/landlord/rooms/edit/${room.maPhongTro}`)}
-                              className="p-1.5 text-slate-400 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors cursor-pointer"
-                              title="Chỉnh sửa phòng"
+                              onClick={() => handleViewDetail(room)}
+                              aria-label="Xem chi tiết và chỉnh sửa phòng"
+                              className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-700 hover:border-teal-200 transition-colors cursor-pointer"
+                              title="Xem chi tiết & chỉnh sửa phòng"
                             >
-                              <Edit className="w-4 h-4" />
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Chi tiết</span>
                             </button>
                             {room.trangThai !== 'HUY' && (
                               <button
                                 type="button"
                                 onClick={() => handleDeleteClick(room)}
-                                className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                                aria-label="Gỡ bài đăng phòng trọ"
+                                className="inline-flex items-center justify-center size-8 rounded-lg border border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100 hover:text-rose-700 transition-colors cursor-pointer"
                                 title="Gỡ bài đăng phòng trọ"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -376,6 +500,24 @@ export const RoomsPage: React.FC = () => {
         </Card.Content>
       </Card>
 
+      {filteredRooms.length > 0 && (
+        <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex items-center justify-between text-xs text-slate-700">
+          <span className="font-medium">
+            Đang hiển thị {filteredRooms.length} / {totalRooms} phòng trọ (mới nhất trước)
+          </span>
+          {hasNextPage && (
+            <button
+              type="button"
+              onClick={() => void fetchNextPage()}
+              disabled={isFetchingNextPage}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
+            >
+              {isFetchingNextPage ? 'Đang tải thêm…' : 'Tải thêm…'}
+            </button>
+          )}
+        </div>
+      )}
+
       <DeleteRoomModal
         isOpen={deleteModalOpen}
         onClose={() => setDeleteModalOpen(false)}
@@ -383,6 +525,93 @@ export const RoomsPage: React.FC = () => {
         roomName={selectedRoom?.tenPhong || ''}
         loading={deleteRoomMutation.isPending}
       />
+
+      <RoomDetailModal
+        isOpen={detailModalOpen}
+        onClose={() => setDetailModalOpen(false)}
+        room={selectedDetailRoom}
+        onEdit={(maPhongTro) => navigate(`/landlord/rooms/edit/${maPhongTro}`)}
+      />
+
+      {(() => {
+        const isPendingMutating = toggleStatusMutation.isPending || visibilityMutation.isPending;
+        const isRentStatus = pendingAction?.type === 'RENT_STATUS';
+        const isMarkingRented = isRentStatus && pendingAction?.room.trangThai === 'DA_DUYET';
+        const isHidingRoom = !isRentStatus && !pendingAction?.room.tamAn;
+
+        const modalTitle = isRentStatus
+          ? isMarkingRented
+            ? 'Xác nhận đánh dấu Đã cho thuê'
+            : 'Xác nhận mở lại phòng Còn trống'
+          : isHidingRoom
+            ? 'Xác nhận tạm ẩn tin phòng'
+            : 'Xác nhận hiện lại tin phòng';
+
+        const modalDescription = isRentStatus
+          ? isMarkingRented
+            ? 'Phòng sẽ chuyển sang trạng thái Đã cho thuê và tạm ẩn khỏi kết quả tìm kiếm công khai.'
+            : 'Phòng sẽ chuyển về trạng thái Còn trống (Đã duyệt) và hiển thị lại trên tìm kiếm công khai.'
+          : isHidingRoom
+            ? 'Tin phòng sẽ tạm thời ẩn khỏi kết quả tìm kiếm của khách thuê. Bạn có thể bật lại bất cứ lúc nào.'
+            : 'Tin phòng sẽ hiển thị công khai trở lại trên trang tìm kiếm.';
+
+        const confirmLabel = isPendingMutating
+          ? 'Đang xử lý…'
+          : isRentStatus
+            ? isMarkingRented
+              ? 'Xác nhận đã cho thuê'
+              : 'Xác nhận mở lại'
+            : isHidingRoom
+              ? 'Xác nhận tạm ẩn'
+              : 'Xác nhận hiện lại';
+
+        const confirmClass = isRentStatus
+          ? isMarkingRented
+            ? 'bg-teal-600 hover:bg-teal-700'
+            : 'bg-teal-600 hover:bg-teal-700'
+          : isHidingRoom
+            ? 'bg-amber-600 hover:bg-amber-700'
+            : 'bg-teal-600 hover:bg-teal-700';
+
+        return (
+          <Modal
+            isOpen={!!pendingAction}
+            onClose={() => {
+              if (!isPendingMutating) setPendingAction(null);
+            }}
+            title={modalTitle}
+            maxWidth="sm"
+            footer={
+              <>
+                <button
+                  type="button"
+                  onClick={() => setPendingAction(null)}
+                  disabled={isPendingMutating}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200/60 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmPendingAction}
+                  disabled={isPendingMutating}
+                  className={`px-4 py-2 text-xs font-bold text-white rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${confirmClass}`}
+                >
+                  {isPendingMutating && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{confirmLabel}</span>
+                </button>
+              </>
+            }
+          >
+            <div className="space-y-2 text-xs text-slate-600">
+              <p className="text-sm font-semibold text-slate-800">
+                Phòng: <span className="text-teal-700">&ldquo;{pendingAction?.room.tenPhong}&rdquo;</span>
+              </p>
+              <p className="leading-relaxed">{modalDescription}</p>
+            </div>
+          </Modal>
+        );
+      })()}
     </div>
   );
 };

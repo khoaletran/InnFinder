@@ -80,4 +80,15 @@ export const authUserService = {
       params: { type },
     });
   },
+
+  getMyComplaintsPaged: (
+    type: 'RECEIVED' | 'SENT' = 'SENT',
+    page = 0,
+    size = 10,
+  ): Promise<import('@/types/api.types').PageResponse<ComplaintResponseDTO>> => {
+    return axiosClient.get<unknown, import('@/types/api.types').PageResponse<ComplaintResponseDTO>>(
+      '/api/complaints/my-complaints/paged',
+      { params: { type, page, size } },
+    );
+  },
 };

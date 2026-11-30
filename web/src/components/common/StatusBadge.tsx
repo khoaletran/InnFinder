@@ -1,8 +1,10 @@
 import React from 'react';
 import type { TrangThaiDatLich } from '@/types/booking.types';
+import type { TrangThaiPhongTro } from '@/types/room.types';
 import type { TrangThaiGD } from '@/types/transaction.types';
 
 export type BadgeTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+export type StatusBadgeDomain = 'appointment' | 'transaction' | 'room';
 
 interface StatusSpec {
   label: string;
@@ -14,24 +16,24 @@ const TONE_CLASSES: Record<
   { container: string; dot: string }
 > = {
   success: {
-    container: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    dot: 'bg-emerald-600',
+    container: 'bg-success-bg text-success-text',
+    dot: 'bg-success-text',
   },
   warning: {
-    container: 'bg-amber-50 text-amber-800 border-amber-200',
-    dot: 'bg-amber-500',
+    container: 'bg-warning-bg text-warning-text',
+    dot: 'bg-warning-text',
   },
   danger: {
-    container: 'bg-red-50 text-red-800 border-red-200',
-    dot: 'bg-red-600',
+    container: 'bg-danger-bg text-danger-text',
+    dot: 'bg-danger-text',
   },
   info: {
-    container: 'bg-blue-50 text-blue-800 border-blue-200',
-    dot: 'bg-blue-600',
+    container: 'bg-info-bg text-info-text',
+    dot: 'bg-info-text',
   },
   neutral: {
-    container: 'bg-slate-100 text-slate-700 border-slate-200',
-    dot: 'bg-slate-500',
+    container: 'bg-surface-muted text-text-secondary',
+    dot: 'bg-text-muted',
   },
 };
 
@@ -45,12 +47,21 @@ const APPOINTMENT_STATUS_MAP: Record<TrangThaiDatLich, StatusSpec> = {
 const TRANSACTION_STATUS_MAP: Record<TrangThaiGD, StatusSpec> = {
   CHO_THANH_TOAN: { label: 'Chờ thanh toán', tone: 'warning' },
   THANH_CONG: { label: 'Thành công', tone: 'success' },
-  HOAN_TIEN: { label: 'Hoàn tiền', tone: 'info' },
+  HOAN_TIEN: { label: 'Đã hoàn tiền', tone: 'info' },
   THAT_BAI: { label: 'Thất bại', tone: 'danger' },
+};
+
+const ROOM_STATUS_MAP: Record<TrangThaiPhongTro, StatusSpec> = {
+  CHO_DUYET: { label: 'Chờ duyệt', tone: 'warning' },
+  DA_DUYET: { label: 'Đã duyệt', tone: 'success' },
+  HOAN_THANH: { label: 'Đã cho thuê', tone: 'info' },
+  HUY: { label: 'Đã hủy', tone: 'danger' },
 };
 
 interface StatusBadgeProps {
   status?: string;
+  domain?: StatusBadgeDomain;
+  type?: string;
   label?: string;
   tone?: BadgeTone;
   pulse?: boolean;
@@ -59,26 +70,48 @@ interface StatusBadgeProps {
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({
   status,
+  domain,
+  type,
   label,
   tone,
-  pulse = false,
   className = '',
 }) => {
-  const mapped =
-    (status && APPOINTMENT_STATUS_MAP[status as TrangThaiDatLich]) ||
-    (status && TRANSACTION_STATUS_MAP[status as TrangThaiGD]);
+  let mapped: StatusSpec | undefined;
+  if (status) {
+    if (domain === 'room') {
+      mapped = ROOM_STATUS_MAP[status as TrangThaiPhongTro];
+    } else if (domain === 'transaction') {
+      mapped = TRANSACTION_STATUS_MAP[status as TrangThaiGD];
+    } else if (domain === 'appointment') {
+      mapped = APPOINTMENT_STATUS_MAP[status as TrangThaiDatLich];
+    } else {
+      mapped =
+        APPOINTMENT_STATUS_MAP[status as TrangThaiDatLich] ||
+        TRANSACTION_STATUS_MAP[status as TrangThaiGD] ||
+        ROOM_STATUS_MAP[status as TrangThaiPhongTro];
+    }
+  }
 
-  const resolvedLabel = label || mapped?.label || status || 'Không rõ';
-  const resolvedTone: BadgeTone = tone || mapped?.tone || 'neutral';
+  // Đặc tả nghiệp vụ: Nếu là giao dịch HOAN_COC đang ở trạng thái CHO_THANH_TOAN,
+  // hiển thị nhãn thân thiện "Đang hoàn cọc" thay vì "Chờ thanh toán"
+  let resolvedLabel = label || mapped?.label || status || 'Không rõ';
+  let resolvedTone: BadgeTone = tone || mapped?.tone || 'neutral';
+
+  if (status === 'CHO_THANH_TOAN' && type === 'HOAN_COC') {
+    resolvedLabel = 'Đang hoàn cọc';
+    resolvedTone = 'warning';
+  } else if (status === 'CHO_THANH_TOAN' && (type === 'RUT_TIEN' || type === 'YEU_CAU_RUT_TIEN')) {
+    resolvedLabel = 'Chờ duyệt rút tiền';
+    resolvedTone = 'warning';
+  }
+
   const styles = TONE_CLASSES[resolvedTone];
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap ${styles.container} ${className}`.trim()}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[var(--radius-badge)] text-xs font-medium whitespace-nowrap ${styles.container} ${className}`.trim()}
     >
-      <span
-        className={`w-1.5 h-1.5 rounded-full shrink-0 ${styles.dot} ${pulse ? 'animate-pulse' : ''}`}
-      />
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${styles.dot}`} />
       <span>{resolvedLabel}</span>
     </span>
   );

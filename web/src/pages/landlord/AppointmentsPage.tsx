@@ -1,23 +1,27 @@
+import { LandlordQueryError } from '@/components/landlord/LandlordQueryError';
 import React, { useMemo, useState } from 'react';
 import { Card, Chip } from '@heroui/react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteScrollSentinel } from '@/hooks/useInfiniteScrollSentinel';
 import {
-  AlertCircle,
   Calendar as CalendarIcon,
+  AlertCircle,
   CheckCircle2,
   Clock,
   Eye,
-  Filter,
   Handshake,
   Loader2,
+  MessageCircle,
   Phone,
   Search,
+  ShieldCheck,
   X,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DeclineReasonModal } from '@/components/booking/DeclineReasonModal';
 import { Modal } from '@/components/common/Modal';
+import { ChatDrawer } from '@/components/chat/ChatDrawer';
 import { AppointmentDetailModal } from '@/components/landlord/AppointmentDetailModal';
 import { ApproveAppointmentModal } from '@/components/landlord/ApproveAppointmentModal';
 import { CancelAppointmentModal } from '@/components/landlord/CancelAppointmentModal';
@@ -27,6 +31,20 @@ import type { LandlordAppointmentItem } from '@/types/landlord.types';
 import { formatPhoneNumber, formatVND } from '@/utils/formatters';
 
 type StatusFilter = 'ALL' | TrangThaiDatLich;
+
+interface StatusTabConfig {
+  key: StatusFilter;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const STATUS_TABS: StatusTabConfig[] = [
+  { key: 'ALL', label: 'Tất cả', icon: CalendarIcon },
+  { key: 'CHO_XAC_NHAN', label: 'Chờ xác nhận', icon: Clock },
+  { key: 'XAC_NHAN', label: 'Đã xác nhận', icon: CheckCircle2 },
+  { key: 'HOAN_THANH', label: 'Hoàn tất', icon: ShieldCheck },
+  { key: 'HUY', label: 'Đã hủy', icon: XCircle },
+];
 
 const toLocalIsoDate = (offsetDays: number): string => {
   const d = new Date();
@@ -47,23 +65,44 @@ export const AppointmentsPage: React.FC = () => {
   const [selectedApprove, setSelectedApprove] = useState<LandlordAppointmentItem | null>(null);
   const [selectedCancel, setSelectedCancel] = useState<LandlordAppointmentItem | null>(null);
   const [selectedDetail, setSelectedDetail] = useState<LandlordAppointmentItem | null>(null);
+  const [chatTarget, setChatTarget] = useState<LandlordAppointmentItem | null>(null);
   const [decisionAgreeTarget, setDecisionAgreeTarget] = useState<LandlordAppointmentItem | null>(
     null,
   );
   const [decisionDeclineTarget, setDecisionDeclineTarget] =
+    useState<LandlordAppointmentItem | null>(null);
+  const [selectedNoShowTarget, setSelectedNoShowTarget] =
     useState<LandlordAppointmentItem | null>(null);
 
   const today = useMemo(() => toLocalIsoDate(0), []);
   const tomorrow = useMemo(() => toLocalIsoDate(1), []);
   const dayAfterTomorrow = useMemo(() => toLocalIsoDate(2), []);
 
-  const { data: appointments = [], isLoading } = useQuery({
-    queryKey: ['landlord', 'appointments'],
-    queryFn: landlordService.getAppointments,
+  const {
+    data: appointmentsData,
+    isLoading,
+    error: loadError,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ['landlord', 'appointments-paged'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => landlordService.getAppointmentsPaged(pageParam, 15),
+    getNextPageParam: (lastPage) => (lastPage.last ? undefined : lastPage.number + 1),
   });
 
+  const appointments = useMemo(
+    () => appointmentsData?.pages.flatMap((p) => p.content || []) ?? [],
+    [appointmentsData],
+  );
+  const totalAppointments = appointmentsData?.pages[0]?.totalElements ?? appointments.length;
+
   const invalidateRelated = () => {
+    void queryClient.invalidateQueries({ queryKey: ['landlord', 'notifications'] });
     void queryClient.invalidateQueries({ queryKey: ['landlord', 'appointments'] });
+    void queryClient.invalidateQueries({ queryKey: ['landlord', 'appointments-paged'] });
     void queryClient.invalidateQueries({ queryKey: ['landlord', 'dashboard-stats'] });
     void queryClient.invalidateQueries({ queryKey: ['landlord', 'wallet'] });
     void queryClient.invalidateQueries({ queryKey: ['landlord', 'transactions'] });
@@ -92,6 +131,20 @@ export const AppointmentsPage: React.FC = () => {
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : 'Không thể từ chối lịch hẹn');
+    },
+  });
+
+  const noShowMutation = useMutation({
+    mutationFn: (id: string) => landlordService.reportNoShow(id),
+    onSuccess: () => {
+      invalidateRelated();
+      setSelectedNoShowTarget(null);
+      toast.success(
+        'Đã ghi nhận báo cáo khách vắng mặt. Sàn đang tạm giữ cọc đối soát 24h trước khi giải ngân vào ví của bạn.',
+      );
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : 'Không thể báo cáo khách vắng mặt');
     },
   });
 
@@ -134,6 +187,23 @@ export const AppointmentsPage: React.FC = () => {
     },
   });
 
+  // Đếm số lượng theo từng trạng thái cho thanh tab Shopee
+  const statusCounts = useMemo(() => {
+    const counts: Record<StatusFilter, number> = {
+      ALL: appointments.length,
+      CHO_XAC_NHAN: 0,
+      XAC_NHAN: 0,
+      HOAN_THANH: 0,
+      HUY: 0,
+    };
+    for (const apt of appointments) {
+      if (apt.trangThai && apt.trangThai in counts) {
+        counts[apt.trangThai as StatusFilter]++;
+      }
+    }
+    return counts;
+  }, [appointments]);
+
   const filtered = appointments.filter((a) => {
     const matchStatus = filter === 'ALL' || a.trangThai === filter;
     const matchDate = !selectedDate || a.ngayHen === selectedDate;
@@ -147,90 +217,46 @@ export const AppointmentsPage: React.FC = () => {
     return matchStatus && matchDate && matchSearch;
   });
 
+  const { sentinelRef, triggerIndex } = useInfiniteScrollSentinel<HTMLTableRowElement>({
+    hasNextPage: Boolean(hasNextPage),
+    isFetchingNextPage,
+    fetchNextPage,
+    itemCount: filtered.length,
+  });
+
   const agreeCoc = decisionAgreeTarget?.coc ?? 0;
   const agreePhi = decisionAgreeTarget?.phiThu ?? 0;
   const agreeNet = Math.max(0, agreeCoc - agreePhi);
 
   const declineCoc = decisionDeclineTarget?.coc ?? 0;
 
+  if (loadError) return <LandlordQueryError error={loadError} onRetry={() => void refetch()} />;
+
   return (
     <div className="space-y-6">
-      {/* Header & Status Tabs */}
-      <Card className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-        <Card.Header className="p-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <Card.Title className="text-lg font-bold text-slate-900">
-              Quản Lý Lịch Hẹn Xem Phòng
-            </Card.Title>
-            <Card.Description className="text-xs text-slate-500">
-              Duyệt lịch hẹn, hoàn cọc trực tiếp tại buổi xem và xác nhận quyết định cho thuê theo Swimlane
-            </Card.Description>
-          </div>
-
-          <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto">
-            {(
-              [
-                { id: 'ALL', label: 'Tất cả' },
-                { id: 'CHO_XAC_NHAN', label: 'Chờ duyệt' },
-                { id: 'XAC_NHAN', label: 'Đã xác nhận' },
-                { id: 'HOAN_THANH', label: 'Hoàn thành' },
-                { id: 'HUY', label: 'Đã hủy' },
-              ] as const
-            ).map((tab) => (
-              <button
-                type="button"
-                key={tab.id}
-                onClick={() => setFilter(tab.id)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
-                  filter === tab.id
-                    ? 'bg-cyan-600 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/60'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </Card.Header>
-      </Card>
-
-      {/* Swimlane 2.3 Notice */}
-      <div className="bg-cyan-50/70 border border-cyan-200/70 rounded-2xl p-4 flex items-start gap-3">
-        <AlertCircle className="w-5 h-5 text-cyan-600 shrink-0 mt-0.5" />
-        <div className="text-xs text-cyan-900 leading-relaxed">
-          <strong className="block font-bold mb-0.5">
-            Quy trình thế chân cọc giữ chân xem phòng (Swimlane 2.3):
-          </strong>
-          <span>
-            Khách nộp cọc giữ chân theo loại phòng vào Hệ thống. Khi dẫn xem thực tế, Chủ trọ hoàn trả trực tiếp 100% tiền cọc cho khách. Sau khi khách bấm{' '}
-            <strong>&ldquo;Đã nhận lại cọc từ Chủ trọ&rdquo;</strong>, hai bên độc lập bấm quyết định trên ứng dụng: cả 2 đồng ý ➔ Sàn trích phí hoa hồng (phiThu) và chuyển phần cọc thế chân còn lại về Ví Chủ trọ; có ít nhất 1 bên từ chối ➔ Sàn hoàn đủ 100% cọc thế chân về Ví Chủ trọ (phí hoa hồng = 0 ₫).
-          </span>
-        </div>
-      </div>
-
-      {/* Filter Toolbar */}
-      <Card className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-        <Card.Content className="p-0 space-y-3">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-3">
-            <div className="relative w-full md:w-72">
+      <Card className="bg-surface rounded-xl border border-border overflow-x-clip p-0">
+        <Card.Header className="p-0 border-b border-border sticky top-16 z-30 bg-white/95 backdrop-blur-md rounded-t-xl">
+          {/* Hàng 1: Ô tìm kiếm + Chọn ngày + Hôm nay / Ngày mai / Ngày kia */}
+          <div className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div className="relative w-full lg:w-80">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Tìm theo tên khách, SĐT, phòng..."
-                className="w-full pl-9 pr-4 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 text-slate-800 placeholder-slate-400"
+                placeholder="Tìm theo tên khách, SĐT, phòng…"
+                className="w-full pl-9 pr-4 py-2 text-xs rounded-lg bg-surface-subtle border border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-surface focus:border-accent text-slate-800 placeholder-slate-400"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-              <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-                <CalendarIcon className="w-4 h-4 text-cyan-600" />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2 bg-surface-subtle border border-border px-3 py-1.5 rounded-lg">
+                <CalendarIcon className="w-4 h-4 text-teal-600" />
                 <input
                   type="date"
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className="text-xs text-slate-700 font-semibold bg-transparent focus:outline-none cursor-pointer"
+                  className="text-xs text-slate-700 font-semibold bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 cursor-pointer"
                   title="Chọn ngày lọc lịch hẹn"
                 />
                 {selectedDate && (
@@ -249,9 +275,9 @@ export const AppointmentsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedDate(today)}
-                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer ${
                     selectedDate === today
-                      ? 'bg-cyan-600 text-white shadow-xs'
+                      ? 'bg-accent text-white shadow-xs'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200/60'
                   }`}
                 >
@@ -260,9 +286,9 @@ export const AppointmentsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedDate(tomorrow)}
-                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer ${
                     selectedDate === tomorrow
-                      ? 'bg-cyan-600 text-white shadow-xs'
+                      ? 'bg-accent text-white shadow-xs'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200/60'
                   }`}
                 >
@@ -271,61 +297,85 @@ export const AppointmentsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedDate(dayAfterTomorrow)}
-                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer ${
                     selectedDate === dayAfterTomorrow
-                      ? 'bg-cyan-600 text-white shadow-xs'
+                      ? 'bg-accent text-white shadow-xs'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200/60'
                   }`}
                 >
                   Ngày kia
                 </button>
-                {selectedDate && (
+                {(selectedDate || searchTerm || filter !== 'ALL') && (
                   <button
                     type="button"
-                    onClick={() => setSelectedDate('')}
-                    className="px-2.5 py-1 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg cursor-pointer transition-colors"
+                    onClick={() => {
+                      setSelectedDate('');
+                      setSearchTerm('');
+                      setFilter('ALL');
+                    }}
+                    className="px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-border hover:bg-slate-50 rounded-lg cursor-pointer transition-colors"
                   >
-                    Xóa lọc
+                    Đặt lại
                   </button>
                 )}
               </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100 pt-2.5">
-            <div className="flex items-center gap-1.5">
-              <Filter className="w-3.5 h-3.5 text-slate-400" />
-              <span>
-                Đang hiển thị <strong>{filtered.length}</strong> / {appointments.length} lịch hẹn
-              </span>
-              {selectedDate && (
-                <span className="text-cyan-700 font-bold ml-1">
-                  (Lọc theo ngày: {selectedDate})
-                </span>
-              )}
-            </div>
+          {/* Hàng 2: Thanh trạng thái gạch chân chia đều */}
+          <div className="flex items-center border-t border-slate-100 overflow-x-auto bg-white">
+            {STATUS_TABS.map((tab) => {
+              const isActive = filter === tab.key;
+              const count = statusCounts[tab.key] ?? 0;
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setFilter(tab.key)}
+                  className={`flex-1 min-w-[120px] flex items-center justify-center gap-2 py-3 px-4 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'border-teal-700 text-teal-800'
+                      : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50/70'
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      isActive ? 'text-teal-700' : 'text-slate-400'
+                    }`}
+                  />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold leading-none ${
+                      isActive
+                        ? 'bg-teal-50 text-teal-800'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        </Card.Content>
-      </Card>
+        </Card.Header>
 
-      {/* Appointments Table */}
-      <Card className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs p-0">
         <Card.Content className="p-0 overflow-x-auto">
           {isLoading ? (
             <div className="py-16 flex flex-col items-center justify-center text-slate-400">
-              <Loader2 className="w-6 h-6 animate-spin text-cyan-600 mb-2" />
-              <span className="text-xs">Đang tải danh sách lịch hẹn xem phòng...</span>
+              <Loader2 className="w-6 h-6 animate-spin text-teal-600 mb-2" />
+              <span className="text-xs">Đang tải danh sách lịch hẹn xem phòng…</span>
             </div>
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                  <th className="py-3.5 px-4">Khách Hẹn Xem</th>
-                  <th className="py-3.5 px-4">Phòng Trọ</th>
-                  <th className="py-3.5 px-4">Thời Gian Hẹn</th>
-                  <th className="py-3.5 px-4">Cọc & Phí Sàn</th>
-                  <th className="py-3.5 px-4">Trạng Thái</th>
-                  <th className="py-3.5 px-4 text-right">Hành Động Nghiệp Vụ</th>
+                  <th className="py-3.5 px-3.5 whitespace-nowrap">Khách Hẹn Xem</th>
+                  <th className="py-3.5 px-3.5">Phòng Trọ</th>
+                  <th className="py-3.5 px-3.5 whitespace-nowrap">Thời Gian Hẹn</th>
+                  <th className="py-3.5 px-3.5 whitespace-nowrap">Cọc &amp; Phí Sàn</th>
+                  <th className="py-3.5 px-3.5 whitespace-nowrap">Trạng Thái</th>
+                  <th className="py-3.5 px-3.5 text-right whitespace-nowrap">Hành Động</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -336,32 +386,33 @@ export const AppointmentsPage: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((item) => {
+                  filtered.map((item, idx) => {
                     const canDecide =
                       item.trangThai === 'XAC_NHAN' &&
-                      item.daNhanLaiCoc === true &&
+                      (item.daNhanLaiCoc === true || (item.coc ?? 0) === 0) &&
                       (item.chuTroDongY === null || item.chuTroDongY === undefined);
 
                     return (
                       <tr
                         key={item.id}
+                        ref={idx === triggerIndex ? sentinelRef : undefined}
                         onClick={() => setSelectedDetail(item)}
                         className="hover:bg-slate-50/70 transition-colors cursor-pointer group"
                       >
-                        <td className="py-3.5 px-4">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
                           <div>
-                            <span className="font-bold text-slate-800 text-xs block group-hover:text-cyan-700 transition-colors">
+                            <span className="font-bold text-slate-800 text-xs block group-hover:text-teal-700 transition-colors">
                               {item.khachHangTen}
                             </span>
                             <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5 font-mono">
-                              <Phone className="w-3 h-3 text-cyan-600" />
+                              <Phone className="w-3 h-3 text-teal-600" />
                               {formatPhoneNumber(item.sdt)}
                             </span>
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-2.5">
+                        <td className="py-3.5 px-3.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
                             <img
                               src={
                                 item.hinhAnh ||
@@ -370,7 +421,7 @@ export const AppointmentsPage: React.FC = () => {
                               alt={item.phongTen}
                               className="w-10 h-10 rounded-xl object-cover shrink-0 ring-1 ring-slate-100 bg-slate-100"
                             />
-                            <div className="min-w-0 max-w-xs">
+                            <div className="min-w-0 max-w-[210px]">
                               <span className="font-bold text-slate-800 block truncate">
                                 {item.phongTen}
                               </span>
@@ -381,10 +432,10 @@ export const AppointmentsPage: React.FC = () => {
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
                           <div className="space-y-0.5">
                             <span className="font-bold text-slate-800 flex items-center gap-1">
-                              <Clock className="w-3.5 h-3.5 text-cyan-600" />
+                              <Clock className="w-3.5 h-3.5 text-teal-600" />
                               {item.thoiGian}
                             </span>
                             <span className="text-[11px] text-slate-500 block font-medium">
@@ -393,8 +444,8 @@ export const AppointmentsPage: React.FC = () => {
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4">
-                          <span className="font-black text-cyan-700 text-sm block">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span className="font-black text-teal-700 text-sm block">
                             {formatVND(item.coc)}
                           </span>
                           <span className="text-[10px] text-slate-500 font-medium block">
@@ -402,7 +453,7 @@ export const AppointmentsPage: React.FC = () => {
                           </span>
                         </td>
 
-                        <td className="py-3.5 px-4">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
                           <Chip
                             size="sm"
                             variant="soft"
@@ -429,7 +480,7 @@ export const AppointmentsPage: React.FC = () => {
                         </td>
 
                         <td
-                          className="py-3.5 px-4 text-right"
+                          className="py-3.5 px-4 text-right whitespace-nowrap"
                           onClick={(e) => e.stopPropagation()}
                         >
                           {item.trangThai === 'CHO_XAC_NHAN' && (
@@ -444,6 +495,8 @@ export const AppointmentsPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => setSelectedApprove(item)}
+                                disabled={(item.coc ?? 0) > 0 && item.daNopCoc !== true}
+                                title={(item.coc ?? 0) > 0 && item.daNopCoc !== true ? 'Khách chưa nộp cọc' : 'Xác nhận lịch xem'}
                                 className="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors cursor-pointer"
                               >
                                 Duyệt lịch
@@ -451,71 +504,122 @@ export const AppointmentsPage: React.FC = () => {
                             </div>
                           )}
 
-                          {item.trangThai === 'XAC_NHAN' && !item.daNhanLaiCoc && (
-                            <div className="flex flex-col items-end gap-1.5">
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                <Clock className="w-3 h-3 shrink-0" />
-                                Chờ khách xác nhận đã nhận lại cọc trực tiếp
-                              </span>
-                              <div className="flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  disabled
-                                  className="px-2.5 py-1 text-[11px] font-semibold text-slate-400 bg-slate-100 rounded-lg cursor-not-allowed opacity-70"
-                                >
-                                  Từ chối cho thuê
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled
-                                  className="px-2.5 py-1 text-[11px] font-bold text-slate-400 bg-slate-100 rounded-lg cursor-not-allowed opacity-70 flex items-center gap-1"
-                                >
-                                  <Handshake className="w-3 h-3" />
-                                  <span>Đồng ý cho thuê</span>
-                                </button>
+                          {item.trangThai === 'XAC_NHAN' && !item.daNhanLaiCoc && (() => {
+                            const isNoShowEligible = item.rawNgayHen
+                              ? new Date().getTime() >= new Date(item.rawNgayHen).getTime() + 30 * 60 * 1000
+                              : false;
+                            return (
+                              <div className="flex flex-col items-end gap-1.5">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 text-right">
+                                  <Clock className="w-3 h-3 shrink-0" />
+                                  {isNoShowEligible
+                                    ? 'Quá 30p - Khách chưa xác nhận'
+                                    : 'Chờ khách xác nhận nhận lại cọc'}
+                                </span>
+                                <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setChatTarget(item);
+                                    }}
+                                    className="px-2.5 py-1 text-[11px] font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg cursor-pointer transition-colors inline-flex items-center gap-1"
+                                  >
+                                    <MessageCircle className="w-3 h-3" />
+                                    <span>Nhắn tin</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedCancel(item)}
+                                    className="px-2.5 py-1 text-[11px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg cursor-pointer transition-colors"
+                                  >
+                                    Hủy lịch
+                                  </button>
+                                  {isNoShowEligible ? (
+                                    <button
+                                      type="button"
+                                      disabled={noShowMutation.isPending}
+                                      onClick={() => setSelectedNoShowTarget(item)}
+                                      className="px-2.5 py-1 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg cursor-pointer transition-colors flex items-center gap-1 shadow-2xs"
+                                    >
+                                      <AlertCircle className="w-3 h-3 text-rose-600" />
+                                      <span>Báo khách vắng mặt</span>
+                                    </button>
+                                  ) : (
+                                    <>
+                                      <button
+                                        type="button"
+                                        disabled
+                                        className="px-2.5 py-1 text-[11px] font-semibold text-slate-400 bg-slate-100 rounded-lg cursor-not-allowed opacity-70"
+                                      >
+                                        Từ chối cho thuê
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled
+                                        className="px-2.5 py-1 text-[11px] font-bold text-slate-400 bg-slate-100 rounded-lg cursor-not-allowed opacity-70 flex items-center gap-1"
+                                      >
+                                        <Handshake className="w-3 h-3" />
+                                        <span>Đồng ý cho thuê</span>
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          )}
+                            );
+                          })()}
 
                           {item.trangThai === 'XAC_NHAN' &&
-                            item.daNhanLaiCoc === true &&
+                            (item.daNhanLaiCoc === true || (item.coc ?? 0) === 0) &&
                             canDecide && (
-                              <div className="flex items-center justify-end gap-2">
-                                <button
-                                  type="button"
-                                  disabled={decisionMutation.isPending}
-                                  onClick={() => setDecisionDeclineTarget(item)}
-                                  className="px-2.5 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-                                >
-                                  Từ chối cho thuê
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={decisionMutation.isPending}
-                                  onClick={() => setDecisionAgreeTarget(item)}
-                                  className="px-3 py-1.5 text-xs font-bold text-white bg-cyan-600 hover:bg-cyan-700 rounded-lg shadow-xs transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                                >
-                                  <Handshake className="w-3.5 h-3.5" />
-                                  <span>Đồng ý cho thuê</span>
-                                </button>
+                              <div className="flex flex-col items-end gap-1.5">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                  Khách hàng đã nhận lại cọc
+                                </span>
+                                <div className="flex items-center justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={decisionMutation.isPending}
+                                    onClick={() => setDecisionDeclineTarget(item)}
+                                    className="px-2.5 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                                  >
+                                    Từ chối cho thuê
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={decisionMutation.isPending}
+                                    onClick={() => setDecisionAgreeTarget(item)}
+                                    className="px-3 py-1.5 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-xs transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                  >
+                                    <Handshake className="w-3.5 h-3.5" />
+                                    <span>Đồng ý cho thuê</span>
+                                  </button>
+                                </div>
                               </div>
                             )}
 
                           {item.trangThai === 'XAC_NHAN' &&
-                            item.daNhanLaiCoc === true &&
+                            (item.daNhanLaiCoc === true || (item.coc ?? 0) === 0) &&
                             !canDecide && (
-                              <div className="flex items-center justify-end gap-2">
-                                {item.chuTroDongY === true ? (
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                    <CheckCircle2 className="w-3 h-3" />
-                                    Đã đồng ý · Chờ khách xác nhận
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                                    <XCircle className="w-3 h-3" />
-                                    Đã từ chối cho thuê
-                                  </span>
-                                )}
+                              <div className="flex flex-col items-end gap-1">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                  Khách hàng đã nhận lại cọc
+                                </span>
+                                <div className="flex items-center justify-end gap-2">
+                                  {item.chuTroDongY === true ? (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                      <CheckCircle2 className="w-3 h-3" />
+                                      Đã đồng ý · Chờ khách xác nhận
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                      <XCircle className="w-3 h-3" />
+                                      Đã từ chối cho thuê
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             )}
 
@@ -526,8 +630,20 @@ export const AppointmentsPage: React.FC = () => {
                               </span>
                               <button
                                 type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setChatTarget(item);
+                                }}
+                                className="px-2 py-1 text-[11px] font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg cursor-pointer transition-colors inline-flex items-center gap-1"
+                                title="Nhắn tin với khách"
+                              >
+                                <MessageCircle className="w-3 h-3" />
+                                <span>Nhắn tin</span>
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => setSelectedDetail(item)}
-                                className="p-1 text-slate-400 hover:text-cyan-600 cursor-pointer"
+                                className="p-1 text-slate-400 hover:text-teal-600 cursor-pointer"
                                 title="Xem chi tiết"
                               >
                                 <Eye className="w-4 h-4" />
@@ -537,13 +653,13 @@ export const AppointmentsPage: React.FC = () => {
 
                           {item.trangThai === 'HUY' && (
                             <div className="flex items-center justify-end gap-2">
-                              <span className="text-[11px] text-slate-400 truncate max-w-[160px]">
+                              <span className="text-[11px] text-slate-400 truncate max-w-[200px]" title={item.lyDoHuy || 'Đã hủy'}>
                                 {item.lyDoHuy || 'Đã hủy'}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => setSelectedDetail(item)}
-                                className="p-1 text-slate-400 hover:text-cyan-600 cursor-pointer"
+                                className="p-1 text-slate-400 hover:text-teal-600 cursor-pointer"
                                 title="Xem chi tiết"
                               >
                                 <Eye className="w-4 h-4" />
@@ -561,11 +677,29 @@ export const AppointmentsPage: React.FC = () => {
         </Card.Content>
       </Card>
 
+      {filtered.length > 0 && (
+        <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex items-center justify-between text-xs text-slate-700">
+          <span className="font-medium">
+            Đang hiển thị {filtered.length} / {totalAppointments} lịch hẹn (mới nhất trước)
+          </span>
+          {hasNextPage && (
+            <button
+              type="button"
+              onClick={() => void fetchNextPage()}
+              disabled={isFetchingNextPage}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
+            >
+              {isFetchingNextPage ? 'Đang tải thêm…' : 'Tải thêm…'}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Detail Modal */}
       <AppointmentDetailModal
         isOpen={Boolean(selectedDetail)}
         onClose={() => setSelectedDetail(null)}
-        appointment={selectedDetail}
+        appointment={appointments.find((item) => item.id === selectedDetail?.id) ?? selectedDetail}
         onApprove={(id) => {
           const app = appointments.find((a) => a.id === id);
           if (app) setSelectedApprove(app);
@@ -625,10 +759,10 @@ export const AppointmentsPage: React.FC = () => {
                   decisionMutation.mutate({ id: decisionAgreeTarget.id, agreed: true });
                 }
               }}
-              className="px-4 py-2 text-xs font-bold text-white bg-cyan-600 hover:bg-cyan-700 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Handshake className="w-4 h-4" />
-              <span>{decisionMutation.isPending ? 'Đang xử lý...' : 'Xác nhận cho thuê'}</span>
+              <span>{decisionMutation.isPending ? 'Đang xử lý…' : 'Xác nhận cho thuê'}</span>
             </button>
           </>
         }
@@ -656,7 +790,7 @@ export const AppointmentsPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-2.5 rounded-xl bg-cyan-50 border border-cyan-100 text-[11px] text-cyan-800">
+            <div className="p-2.5 rounded-xl bg-teal-50 border border-teal-100 text-[11px] text-teal-800">
               Lưu ý: Nếu Khách hàng chọn Không thuê, Sàn sẽ thu phí hoa hồng = 0 ₫ và hoàn trả đủ 100% ({formatVND(agreeCoc)}) vào ví của bạn.
             </div>
           </div>
@@ -680,6 +814,80 @@ export const AppointmentsPage: React.FC = () => {
             });
           }
         }}
+      />
+
+      {/* Modal Báo cáo No-show */}
+      <Modal
+        isOpen={Boolean(selectedNoShowTarget)}
+        onClose={() => setSelectedNoShowTarget(null)}
+        title="Báo cáo khách không đến?"
+        subtitle={
+          selectedNoShowTarget
+            ? `Lịch hẹn #${selectedNoShowTarget.id} - ${selectedNoShowTarget.phongTen}`
+            : undefined
+        }
+        maxWidth="md"
+        footer={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <button
+              type="button"
+              disabled={noShowMutation.isPending}
+              onClick={() => setSelectedNoShowTarget(null)}
+              className="px-4 py-2 border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-semibold rounded-xl cursor-pointer"
+            >
+              Hủy bỏ
+            </button>
+            <button
+              type="button"
+              disabled={noShowMutation.isPending}
+              onClick={() => {
+                if (selectedNoShowTarget) {
+                  noShowMutation.mutate(selectedNoShowTarget.id);
+                }
+              }}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {noShowMutation.isPending ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <AlertCircle className="w-3.5 h-3.5" />
+              )}
+              <span>Xác nhận báo khách vắng mặt</span>
+            </button>
+          </div>
+        }
+      >
+        {selectedNoShowTarget && (
+          <div className="space-y-3 text-xs text-slate-600">
+            <p>
+              Bạn xác nhận khách hàng <strong>{selectedNoShowTarget.khachHangTen}</strong> đã không đến điểm hẹn xem phòng sau giờ hẹn quá 30 phút?
+            </p>
+            <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 text-amber-800 space-y-1.5 text-xs">
+              <div className="font-bold flex items-center gap-1.5 text-amber-900">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Quy trình đối soát cọc giữ chân:</span>
+              </div>
+              <p>
+                Tiền cọc giữ chân{' '}
+                <strong className="text-amber-950 font-black">
+                  {formatVND(selectedNoShowTarget.coc)}
+                </strong>{' '}
+                sẽ được Sàn tạm giữ đối soát trong vòng 24 giờ.
+              </p>
+              <p className="text-[11px] text-amber-700">
+                Sau 24 giờ nếu khách hàng không khiếu nại (hoặc khiếu nại không hợp lệ), tiền bồi thường sẽ được giải ngân vào Ví Chủ trọ của bạn.
+              </p>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <ChatDrawer
+        open={Boolean(chatTarget)}
+        channelType="BOOKING"
+        contextId={chatTarget?.id || ''}
+        onClose={() => setChatTarget(null)}
+        fallbackTitle={chatTarget?.phongTen}
       />
     </div>
   );

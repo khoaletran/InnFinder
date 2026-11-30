@@ -32,6 +32,9 @@ public class ReviewService {
     private final NguoiDungRepository nguoiDungRepository;
     private final PhieuDatLichRepository phieuDatLichRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ReputationService reputationService;
+
     @Transactional
     public ReviewResponseDTO createReview(String roomId, ReviewRequestDTO request) {
         PhongTro phongTro = phongTroRepository.findById(roomId)
@@ -49,7 +52,7 @@ public class ReviewService {
         }
 
         // 1. KIỂM TRA ĐIỀU KIỆN TIÊN QUYẾT: Khách hàng phải có lịch hẹn xem phòng (XAC_NHAN hoặc HOAN_THANH) đối với phòng này
-        boolean daXemHoacThue = phieuDatLichRepository.findByKhachHang_MaNguoiDungOrderByNgayHenDesc(nguoiDung.getMaNguoiDung())
+        boolean daXemHoacThue = phieuDatLichRepository.findByKhachHang_MaNguoiDungOrderByThoiGianDatDesc(nguoiDung.getMaNguoiDung())
                 .stream()
                 .anyMatch(p -> p.getPhongTro() != null &&
                         p.getPhongTro().getMaPhongTro().equals(roomId) &&
@@ -84,6 +87,9 @@ public class ReviewService {
                 .build();
 
         danhGia = danhGiaRepository.save(danhGia);
+        if (reputationService != null && phongTro.getChuPhongTro() != null && request.getDiem() >= 4) {
+            reputationService.rewardNewReview(phongTro.getChuPhongTro().getMaChuTro(), danhGia.getMaDanhGia(), request.getDiem());
+        }
         return toResponseDTO(danhGia);
     }
 
@@ -99,6 +105,17 @@ public class ReviewService {
             result.add(toResponseDTO(dg));
         }
         return result;
+    }
+
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<ReviewResponseDTO> getReviewsByRoomPaged(String roomId, int page, int size) {
+        if (!phongTroRepository.existsById(roomId)) {
+            throw new AppException(ErrorCode.ROOM_NOT_FOUND);
+        }
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                Math.max(0, page), Math.clamp(size, 1, 50));
+        return danhGiaRepository.findByPhongTro_MaPhongTroOrderByNgayDanhGiaDesc(roomId, pageable)
+                .map(this::toResponseDTO);
     }
 
     @Transactional(readOnly = true)
@@ -124,7 +141,28 @@ public class ReviewService {
         return result;
     }
 
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<ReviewResponseDTO> getReviewsForCurrentLandlordPaged(int page, int size) {
+        String username = SecurityUtils.getCurrentUsername();
+        if (username == null || "anonymousUser".equals(username)) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
+        NguoiDung user = nguoiDungRepository.findByTenDangNhap(username)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        if (!Boolean.TRUE.equals(user.isChuTro())) {
+            throw new AppException(ErrorCode.NOT_A_LANDLORD);
+        }
+
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                Math.max(0, page), Math.clamp(size, 1, 50));
+        return danhGiaRepository
+                .findByPhongTro_ChuPhongTro_MaChuTroOrderByNgayDanhGiaDesc(user.getMaNguoiDung(), pageable)
+                .map(this::toResponseDTO);
+    }
+
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(value = {"admin_statistics", "admin_status_counts"}, allEntries = true)
     public void deleteReview(String id) {
         DanhGia dg = danhGiaRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.REVIEW_NOT_FOUND));

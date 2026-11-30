@@ -279,7 +279,7 @@ export const useBookingStore = create<BookingState>((set, get) => ({
       set((state) => ({
         appointments: state.appointments.map((item) =>
           item.maDatLich === maDatLich
-            ? { ...item, daNhanLaiCoc: true }
+            ? { ...item, ...updated, daNhanLaiCoc: true }
             : item,
         ),
       }));

@@ -3,6 +3,7 @@ package com.innfinder.backend.entity;
 import com.innfinder.backend.entity.enums.TrangThaiPhongTro;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.BatchSize;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -51,6 +52,10 @@ public class PhongTro {
     @Column(name = "dia_chi", nullable = false)
     private String diaChi;
 
+    @Builder.Default
+    @Column(name = "tam_an", nullable = false)
+    private boolean tamAn = false;
+
     @Column(name = "kinh_do", length = 50)
     private String kinhDo;
 
@@ -61,10 +66,20 @@ public class PhongTro {
     @Builder.Default
     private Long cocPhong = 0L;
 
+    @Column(name = "gia_dien", nullable = false)
+    @Builder.Default
+    private Long giaDien = 0L;
+
+    @Embedded
+    @Builder.Default
+    private GiaNuoc giaNuoc = new GiaNuoc();
+
     @OneToMany(mappedBy = "phongTro", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 50)
     private List<HinhAnh> hinhAnh;
 
     @ManyToMany
+    @BatchSize(size = 50)
     @JoinTable(
         name = "tien_ich_phong",
         joinColumns = @JoinColumn(name = "ma_phong_tro"),
@@ -73,6 +88,7 @@ public class PhongTro {
     private List<TienIch> dsTienIch;
 
     @OneToMany(mappedBy = "phongTro", cascade = CascadeType.ALL)
+    @BatchSize(size = 50)
     private List<DanhGia> dsDanhGia;
 
     @OneToMany(mappedBy = "phongTro", cascade = CascadeType.ALL)

@@ -1,0 +1,135 @@
+:root {
+  /* Semantic color families for compact Admin accents */
+  --tone-teal-soft: #ECF7F5;
+  --tone-teal-base: #0C6B63;
+  --tone-teal-strong: #09544E;
+  --tone-teal-dot: #14B8A6;
+  --tone-green-soft: #F0FDF4;
+  --tone-green-base: #15803D;
+  --tone-green-strong: #166534;
+  --tone-green-dot: #22C55E;
+  --tone-amber-soft: #FDF5EC;
+  --tone-amber-base: #B4691E;
+  --tone-amber-strong: #92400E;
+  --tone-amber-dot: #D9822B;
+  --tone-blue-soft: #EFF6FF;
+  --tone-blue-base: #1D4ED8;
+  --tone-blue-strong: #1E40AF;
+  --tone-blue-dot: #3B82F6;
+  --tone-red-soft: #FEF2F2;
+  --tone-red-base: #B42318;
+  --tone-red-strong: #912018;
+  --tone-red-dot: #EF4444;
+  --tone-slate-soft: #EEF1EE;
+  --tone-slate-base: #4B5563;
+  --tone-slate-strong: #374151;
+  --tone-slate-dot: #8C96A0;
+
+  /* Neutrals (Plaster Canvas + Pure Paper + Ink Slate) */
+  --bg: #F6F7F5;
+  --table-header: #FAFBF9;
+  --surface: #FFFFFF;
+  --surface-subtle: #FAFBF9;
+  --surface-muted: #EEF1EE;
+  --border: #E3E7E4;
+  --border-strong: #C7CFC9;
+  --text: #141C24;
+  --text-secondary: #374151;
+  --text-muted: #5C6873;
+  --text-subtle: #8C96A0; /* Only for placeholders & decorative icons (contrast < 4.5:1 on white) */
+
+  /* Brand Accent (Deep Jade) */
+  --accent: #0C6B63;
+  --accent-hover: #09544E;
+  --accent-foreground: #FFFFFF;
+  --accent-soft: #ECF7F5;
+  --accent-border: #A7DDD7;
+  --focus: var(--accent);
+  --focus-ring: rgba(12, 107, 99, 0.18);
+
+  /* Highlight (Brass Ochre - reputation, ratings, gentle emphasis) */
+  --highlight: #B4691E;
+  --highlight-soft: #FDF5EC;
+  --highlight-border: #F2D6B3;
+
+  /* Semantic Statuses (bold dark text + very soft tint background) */
+  --status-success-text: #166534;
+  --status-success-bg: #F0FDF4;
+  --status-success-border: #DCFCE7;
+
+  --status-warning-text: #92400E;
+  --status-warning-bg: #FDF5EC;
+  --status-warning-border: #F2D6B3;
+
+  --status-danger-text: #B42318;
+  --status-danger-bg: #FEF2F2;
+  --status-danger-border: #FECACA;
+
+  --status-info-text: #374151;
+  --status-info-bg: #EEF1EE;
+  --status-info-border: #D9DFDA;
+
+  /* Sonner richColors mapping to semantic tokens */
+  --success-bg: var(--tone-green-soft);
+  --success-border: #DCFCE7;
+  --success-text: var(--tone-green-strong);
+
+  --warning-bg: var(--tone-amber-soft);
+  --warning-border: #F2D6B3;
+  --warning-text: var(--tone-amber-strong);
+
+  --error-bg: var(--tone-red-soft);
+  --error-border: #FECACA;
+  --error-text: var(--tone-red-strong);
+
+  --info-bg: var(--tone-blue-soft);
+  --info-border: #DBEAFE;
+  --info-text: var(--tone-blue-strong);
+
+  /* Dark Operational Sidebar (Unified for Admin & Landlord) */
+  --sidebar-bg: #141C24;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-text: #B8C4CE;
+  --sidebar-text-hover: #F4F6F5;
+  --sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+  --sidebar-active-bg: rgba(12, 107, 99, 0.24);
+  --sidebar-active-text: #FFFFFF;
+  --sidebar-active-icon: #4FD1C5;
+  --sidebar-active-indicator: #4FD1C5;
+  --sidebar-label: rgba(79, 209, 197, 0.9);
+  --sidebar-role-bg: rgba(79, 209, 197, 0.14);
+  --sidebar-role-text: #99F6E4;
+
+  /* Charts */
+  --chart-primary: #0C6B63;
+  --chart-grid: #EAEFEA;
+  --chart-series-2: #5C6873;
+  --chart-series-3: #8C96A0;
+  --chart-series-4: #C7CFC9;
+  --chart-series-5: #374151;
+
+  /* Radii & Elevations */
+  --radius-badge: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
+  --shadow-card: 0 1px 2px rgba(20, 28, 36, 0.04);
+  --shadow-card-hover: 0 6px 18px rgba(20, 28, 36, 0.07);
+  --shadow-tab-active: 0 1px 2px rgba(20, 28, 36, 0.06);
+  --shadow-modal: 0 20px 40px rgba(20, 28, 36, 0.14);
+  --overlay-backdrop: rgba(20, 28, 36, 0.45);
+
+  /* Motion Tokens (GPU-composited transitions, reduced-motion aware) */
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --dur-instant: 120ms;
+  --dur-fast: 180ms;
+  --dur-base: 260ms;
+  --dur-hero: 480ms;
+}
+
+.admin-shell {
+  --table-header: #FAFBF9;
+  --bg: #F3F5F3;
+}

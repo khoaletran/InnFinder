@@ -44,7 +44,7 @@ export const ApproveAppointmentModal: React.FC<ApproveAppointmentModalProps> = (
             className="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <CheckCircle2 className="w-4 h-4" />
-            {loading ? 'Đang duyệt...' : 'Xác nhận lịch xem'}
+            {loading ? 'Đang duyệt…' : 'Xác nhận lịch xem'}
           </button>
         </>
       }

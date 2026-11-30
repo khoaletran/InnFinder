@@ -12,15 +12,19 @@ import { PageResponse } from "../types/api.types";
 
 export const roomService = {
   // 1. Tìm kiếm và lọc phòng trọ phân trang
-  searchRooms: (filter?: Partial<RoomFilterRequest>) => {
+  searchRooms: (filter?: Partial<RoomFilterRequest>, signal?: AbortSignal) => {
     return axiosClient.get<any, PageResponse<RoomSummaryResponse>>(
       "/api/rooms",
       {
-        params: filter,
+        signal,
+        params: { ...filter, dsTienIch: filter?.dsTienIch?.join(",") || undefined },
       },
     );
   },
 
+  getPopularAreas: () => axiosClient.get<unknown, { name: string; keyword: string; imageUrl: string; minPrice: number|null; roomCount: number }[]>("/api/rooms/popular-areas"),
+  getRecommendations: (recentIds: string[], roomId?: string) =>
+    axiosClient.get<unknown, RoomSummaryResponse[]>(roomId ? "/api/rooms/"+encodeURIComponent(roomId)+"/recommendations" : "/api/rooms/recommendations", {params:{recentIds:recentIds.join(",") || undefined,limit:8}}),
   // 2. Lấy chi tiết một phòng trọ theo ID
   getRoomDetail: (id: string) => {
     return axiosClient.get<any, RoomDetailResponse>(`/api/rooms/${id}`);

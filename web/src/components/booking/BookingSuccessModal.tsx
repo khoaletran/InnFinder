@@ -1,5 +1,6 @@
 ﻿import React from 'react';
-import { CheckCircle2, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { AppButton } from '@/components/common/AppButton';
 
 export interface BookingSuccessModalProps {
   isOpen: boolean;
@@ -23,26 +24,41 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs transition-opacity animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-white rounded-3xl p-8 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--overlay-backdrop)] backdrop-blur-xs">
+      <div className="animate-sheet-up relative w-full max-w-md bg-surface rounded-[var(--radius-modal)] p-7 sm:p-8 shadow-[var(--shadow-modal)] border border-border text-center">
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full bg-surface-muted hover:bg-border text-text-muted hover:text-text flex items-center justify-center transition-colors cursor-pointer"
           title="Đóng"
+          aria-label="Đóng"
         >
           <X className="w-4 h-4" />
         </button>
 
-        <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center mx-auto mb-4 text-emerald-600">
-          <CheckCircle2 className="w-8 h-8 stroke-[2.2]" />
+        <div className="w-16 h-16 rounded-full bg-success-bg border border-success-border flex items-center justify-center mx-auto mb-4 text-success-text">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            className="w-8 h-8"
+            aria-hidden="true"
+          >
+            <path
+              d="M5 13l4 4L19 7"
+              stroke="currentColor"
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="animate-checkmark-draw"
+            />
+          </svg>
         </div>
 
-        <h3 className="text-xl font-bold text-slate-900 mb-2 tracking-tight">
+        <h3 className="text-xl font-bold text-text mb-2 tracking-tight">
           {title}
         </h3>
 
-        <p className="text-sm text-slate-600 leading-relaxed max-w-xs mx-auto mb-8 font-normal">
+        <p className="text-sm text-text-secondary leading-relaxed max-w-xs mx-auto mb-7">
           {message || (
             <>
               Lịch hẹn {dateTimeText} đã được gửi đến {landlordName}.
@@ -51,13 +67,9 @@ export const BookingSuccessModal: React.FC<BookingSuccessModalProps> = ({
         </p>
 
         <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={onViewAppointments}
-            className="px-6 py-2.5 rounded-full bg-teal-600 hover:bg-teal-700 active:bg-blue-800 text-white font-semibold text-sm transition-all shadow-sm shadow-blue-500/25 cursor-pointer"
-          >
+          <AppButton variant="primary" size="md" onClick={onViewAppointments}>
             Xem lịch hẹn
-          </button>
+          </AppButton>
         </div>
       </div>
     </div>

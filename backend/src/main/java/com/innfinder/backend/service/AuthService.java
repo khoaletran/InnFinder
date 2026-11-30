@@ -34,7 +34,7 @@ public class AuthService {
             throw new AppException(ErrorCode.EMAIL_EXISTED);
         }
 
-        String maNguoiDung = generateMaNguoiDung();
+        String maNguoiDung = generateMaNguoiDung(nguoiDungRepository);
 
         NguoiDung nguoiDung = NguoiDung.builder()
                 .maNguoiDung(maNguoiDung)
@@ -59,7 +59,7 @@ public class AuthService {
      * Định dạng: ND + ddMMyyyy + 4 số thứ tự = đúng 14 ký tự
      * Regex: ^ND\d{8}\d{4}$
      */
-    private synchronized String generateMaNguoiDung() {
+    public static synchronized String generateMaNguoiDung(NguoiDungRepository nguoiDungRepository) {
         String datePart = LocalDate.now().format(DateTimeFormatter.ofPattern("ddMMyyyy"));
         String prefix = "ND" + datePart;
         String maxId = nguoiDungRepository.findMaxMaNguoiDungByPrefix(prefix);

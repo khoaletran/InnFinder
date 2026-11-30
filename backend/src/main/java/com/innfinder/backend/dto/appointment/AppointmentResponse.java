@@ -30,12 +30,21 @@ public class AppointmentResponse {
     private String liDoHuy;
     private Boolean daNopCoc;
 
+    // Tiến độ hoàn tiền (nếu có giao dịch hoàn cọc khi hủy lịch)
+    private String maGiaoDichHoanCoc;
+    private String trangThaiHoanCoc;
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+    private LocalDateTime thoiGianHoanCoc;
+    private String lyDoTuChoiHoanCoc;
+
     // Thông tin tóm tắt phòng trọ để hiển thị trên thẻ card
     private String maPhongTro;
     private String diaChiPhong;
     private Long giaThue;
     private String tieuDePhong;
     private String hinhAnh;
+    private Double viDoPhong;
+    private Double kinhDoPhong;
 
     // Thông tin khách hàng
     private String maKhachHang;
@@ -59,6 +68,16 @@ public class AppointmentResponse {
      * Hàm tiện ích chuyển đổi từ Entity sang Response DTO kèm trạng thái đã nộp cọc
      */
     public static AppointmentResponse fromEntity(PhieuDatLich entity, Boolean daNopCoc) {
+        return fromEntityInternal(entity, daNopCoc, null, false);
+    }
+
+    public static AppointmentResponse fromEntity(
+            PhieuDatLich entity, Boolean daNopCoc, String preloadedAnhDaiDien) {
+        return fromEntityInternal(entity, daNopCoc, preloadedAnhDaiDien, true);
+    }
+
+    private static AppointmentResponse fromEntityInternal(
+            PhieuDatLich entity, Boolean daNopCoc, String preloadedAnhDaiDien, boolean usePreloaded) {
         if (entity == null) return null;
         var builder = AppointmentResponse.builder()
                 .maDatLich(entity.getMaDatLich())
@@ -88,7 +107,9 @@ public class AppointmentResponse {
         if (entity.getPhongTro() != null) {
             builder.maPhongTro(entity.getPhongTro().getMaPhongTro())
                     .diaChiPhong(entity.getPhongTro().getDiaChi())
-                    .giaThue(entity.getPhongTro().getGiaThue());
+                    .giaThue(entity.getPhongTro().getGiaThue())
+                    .viDoPhong(parseCoordinate(entity.getPhongTro().getViDo()))
+                    .kinhDoPhong(parseCoordinate(entity.getPhongTro().getKinhDo()));
 
             // Tóm tắt tiêu đề phòng
             if (entity.getPhongTro().getMoTa() != null && !entity.getPhongTro().getMoTa().isBlank()) {
@@ -99,7 +120,11 @@ public class AppointmentResponse {
             }
 
             // Lấy URL ảnh đại diện hoặc ảnh đầu tiên
-            if (entity.getPhongTro().getHinhAnh() != null && !entity.getPhongTro().getHinhAnh().isEmpty()) {
+            if (usePreloaded) {
+                if (preloadedAnhDaiDien != null) {
+                    builder.hinhAnh(preloadedAnhDaiDien);
+                }
+            } else if (entity.getPhongTro().getHinhAnh() != null && !entity.getPhongTro().getHinhAnh().isEmpty()) {
                 String anhDaiDien = entity.getPhongTro().getHinhAnh().stream()
                         .filter(HinhAnh::getLaDaiDien)
                         .map(HinhAnh::getUrl)
@@ -118,5 +143,36 @@ public class AppointmentResponse {
             }
         }
         return builder.build();
+    }
+
+    private static Double parseCoordinate(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            return Double.parseDouble(raw.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    public void setThongTinHoanCoc(com.innfinder.backend.entity.GiaoDich gd) {
+        if (gd != null) {
+            this.maGiaoDichHoanCoc = gd.getMaGiaoDich();
+            this.trangThaiHoanCoc = gd.getTrangThai() != null ? gd.getTrangThai().name() : null;
+            this.thoiGianHoanCoc = gd.getNgayGiaoDich();
+            if (gd.getTrangThai() == com.innfinder.backend.entity.enums.TrangThaiGD.THAT_BAI && gd.getNoiDung() != null) {
+                String nd = gd.getNoiDung();
+                int idxReason = nd.indexOf("- Lý do: ");
+                if (idxReason >= 0) {
+                    this.lyDoTuChoiHoanCoc = nd.substring(idxReason + 9).replace("]", "").trim();
+                } else {
+                    int idx = nd.indexOf("[TỪ CHỐI");
+                    if (idx >= 0) {
+                        this.lyDoTuChoiHoanCoc = nd.substring(idx).replace("[", "").replace("]", "").trim();
+                    } else {
+                        this.lyDoTuChoiHoanCoc = nd;
+                    }
+                }
+            }
+        }
     }
 }

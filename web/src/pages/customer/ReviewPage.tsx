@@ -3,7 +3,6 @@ import { Card } from '@heroui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
-  ArrowLeft,
   Calendar,
   CheckCircle2,
   Home,
@@ -45,7 +44,7 @@ const RATING_MOODS: Record<
   2: {
     text: 'Chưa hài lòng (2/5 sao)',
     subtext: 'Phòng thực tế có điểm khác biệt so với mô tả ban đầu',
-    bgClass: 'bg-orange-50 text-orange-800 border-orange-200',
+    bgClass: 'bg-amber-50 text-amber-800 border-amber-200',
   },
   1: {
     text: 'Không hài lòng (1/5 sao)',
@@ -129,7 +128,7 @@ export const ReviewPage: React.FC = () => {
     roomDetail?.tenPhong ||
     `Phòng trọ #${roomId}`;
   const roomAddress =
-    searchParams.get('roomAddress') || roomDetail?.diaChi || 'Đang tải địa chỉ...';
+    searchParams.get('roomAddress') || roomDetail?.diaChi || 'Đang tải địa chỉ…';
   const roomImage =
     searchParams.get('roomImage') || roomDetail?.dsHinhAnh?.[0]?.url || '';
 
@@ -169,17 +168,9 @@ export const ReviewPage: React.FC = () => {
   const activeMood = RATING_MOODS[hoverRating || diem];
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 space-y-6 animate-in fade-in duration-200">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 mb-2 transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Quay lại</span>
-          </button>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
             Đánh giá chất lượng phòng
           </h1>
@@ -203,7 +194,7 @@ export const ReviewPage: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          <Card className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex items-center gap-4">
+          <Card className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs !flex-row items-center gap-4">
             <div className="w-20 h-20 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
               {roomImage ? (
                 <img src={roomImage} alt={roomTitle} className="w-full h-full object-cover" />
@@ -214,7 +205,7 @@ export const ReviewPage: React.FC = () => {
               )}
             </div>
             <div className="flex-1 min-w-0">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">
+              <span className="text-xs font-medium text-text-muted block">
                 Phòng trọ đánh giá
               </span>
               <h3 className="text-base font-bold text-slate-900 truncate mt-0.5">{roomTitle}</h3>
@@ -239,7 +230,7 @@ export const ReviewPage: React.FC = () => {
             )}
 
             <div className="space-y-3 pb-6 border-b border-slate-100">
-              <label className="block text-xs font-bold text-slate-900 uppercase tracking-wider">
+              <label className="block text-xs font-bold text-slate-900">
                 1. Chọn mức điểm đánh giá (từ 1 đến 5 sao) *
               </label>
 
@@ -274,7 +265,7 @@ export const ReviewPage: React.FC = () => {
             </div>
 
             <div className="space-y-2">
-              <label className="block text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+              <label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                 <span>Gợi ý nhận xét nhanh:</span>
               </label>
@@ -284,7 +275,7 @@ export const ReviewPage: React.FC = () => {
                     key={tag}
                     type="button"
                     onClick={() => handleAddQuickTag(tag)}
-                    className="text-xs px-3 py-1.5 rounded-full border border-slate-200 bg-slate-50 text-slate-600 hover:border-teal-500 hover:text-teal-600 transition-all cursor-pointer font-medium"
+                    className="text-xs px-3 py-1.5 rounded-full border border-slate-200 bg-slate-50 text-slate-600 hover:border-teal-500 hover:text-teal-600 transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer font-medium"
                   >
                     + {tag}
                   </button>
@@ -294,7 +285,7 @@ export const ReviewPage: React.FC = () => {
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-bold text-slate-900 uppercase tracking-wider">
+                <label className="block text-xs font-bold text-slate-900">
                   2. Nội dung nhận xét chi tiết *
                 </label>
                 <span className="text-[11px] text-slate-400 font-mono">
@@ -306,7 +297,7 @@ export const ReviewPage: React.FC = () => {
                 maxLength={500}
                 value={noiDung}
                 onChange={(e) => setNoiDung(e.target.value)}
-                placeholder="Chia sẻ trải nghiệm thực tế về chất lượng phòng, tiện ích và thái độ của chủ trọ (tối thiểu 10 ký tự)..."
+                placeholder="Chia sẻ trải nghiệm thực tế về chất lượng phòng, tiện ích và thái độ của chủ trọ (tối thiểu 10 ký tự)…"
                 className="w-full text-xs p-3.5 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50/40 resize-none leading-relaxed text-slate-800"
               />
             </div>
@@ -323,12 +314,12 @@ export const ReviewPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={submitMutation.isPending}
-                className="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-all cursor-pointer shadow-2xs inline-flex items-center gap-2 disabled:opacity-50"
+                className="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer shadow-2xs inline-flex items-center gap-2 disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>
                   {submitMutation.isPending
-                    ? 'Đang gửi...'
+                    ? 'Đang gửi…'
                     : existingReview
                       ? 'Cập nhật đánh giá'
                       : 'Gửi đánh giá'}
@@ -349,7 +340,7 @@ export const ReviewPage: React.FC = () => {
             </div>
 
             {isLoadingReviews ? (
-              <div className="py-8 text-center text-slate-400 text-xs">Đang tải đánh giá...</div>
+              <div className="py-8 text-center text-slate-400 text-xs">Đang tải đánh giá…</div>
             ) : roomReviews.length === 0 ? (
               <div className="py-8 text-center text-slate-400 text-xs space-y-1">
                 <Star className="w-8 h-8 text-slate-200 mx-auto" />

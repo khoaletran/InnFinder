@@ -1,45 +1,67 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useAuthStore } from '@/store/useAuthStore';
 import { Outlet, useLocation } from 'react-router-dom';
 import { LandlordHeader } from '@/components/landlord/LandlordHeader';
 import { LandlordSidebar } from '@/components/landlord/LandlordSidebar';
+import { RouteLoadingOverlay } from '@/components/common/RouteLoadingOverlay';
 
-export const LandlordLayout: React.FC = () => {
+const LandlordContent: React.FC = () => {
   const location = useLocation();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const getPageTitle = (pathname: string) => {
     if (pathname.includes('/rooms/create')) {
-      return { title: 'Đăng Phòng Trọ Mới', subtitle: 'Tạo bài đăng cho thuê mới trên sàn (5 bước)' };
+      return { title: 'Đăng phòng trọ mới' };
     }
     if (pathname.includes('/rooms/edit')) {
-      return { title: 'Chỉnh Sửa Phòng Trọ', subtitle: 'Cập nhật nội dung bài đăng phòng' };
+      return { title: 'Chỉnh sửa phòng trọ' };
     }
     if (pathname.includes('/rooms')) {
-      return { title: 'Quản Lý Phòng Trọ', subtitle: 'Danh sách và trạng thái các phòng đang quản lý' };
+      return { title: 'Quản lý phòng trọ' };
     }
     if (pathname.includes('/appointments')) {
-      return { title: 'Lịch Hẹn Xem Phòng', subtitle: 'Danh sách phiếu đặt lịch hẹn và đối soát cọc thế chân' };
+      return { title: 'Lịch hẹn xem phòng' };
     }
     if (pathname.includes('/wallet')) {
-      return { title: 'Ví & Quản Lý Dòng Tiền', subtitle: 'Quản lý số dư khả dụng, tiền cọc thế chân và rút về ngân hàng' };
+      return { title: 'Ví & Quản lý dòng tiền' };
     }
     if (pathname.includes('/reviews')) {
-      return { title: 'Đánh Giá & Khiếu Nại', subtitle: 'Ý kiến phản hồi từ khách hàng và biên bản xử lý khiếu nại' };
+      return { title: 'Đánh giá từ khách thuê' };
     }
-    return { title: 'Tổng Quan Chủ Trọ', subtitle: 'Báo cáo chỉ số hoạt động thực tế của chủ trọ' };
+    if (pathname.includes('/complaints')) {
+      return { title: 'Khiếu nại & Tranh chấp' };
+    }
+    if (pathname.includes('/profile')) {
+      return { title: 'Hồ sơ Chủ trọ' };
+    }
+    return { title: 'Tổng quan Chủ trọ' };
   };
 
-  const { title, subtitle } = getPageTitle(location.pathname);
+  const { title } = getPageTitle(location.pathname);
 
   return (
-    <div className="flex min-h-screen bg-slate-50/60 font-sans">
-      <LandlordSidebar />
+    <div className="flex min-h-screen bg-bg text-text">
+      <LandlordSidebar
+        isOpen={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+      />
 
-      <div className="flex-1 flex flex-col min-w-0">
-        <LandlordHeader title={title} subtitle={subtitle} />
-        <main className="flex-1 p-6 lg:p-8 max-w-7xl w-full mx-auto">
+      <div className="flex-1 flex flex-col min-w-0 lg:ml-64">
+        <LandlordHeader
+          title={title}
+          onOpenMenu={() => setMobileNavOpen(true)}
+        />
+        <main className="relative flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto overflow-x-clip">
           <Outlet />
+          <RouteLoadingOverlay />
         </main>
       </div>
     </div>
   );
+};
+
+export const LandlordLayout: React.FC = () => {
+  const userId = useAuthStore((state) => state.user?.maNguoiDung);
+  const token = useAuthStore((state) => state.token);
+  return <LandlordContent key={`${userId}:${token}`} />;
 };

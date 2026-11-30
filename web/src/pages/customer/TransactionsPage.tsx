@@ -1,10 +1,8 @@
-﻿import React, { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useMemo, useState } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowRight,
-  ChevronLeft,
-  ChevronRight,
   CreditCard,
   RefreshCw,
   Search,
@@ -12,29 +10,22 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
-import { PageContainer, PageHeader } from '@/components/common/PageContainer';
+import { PageContainer } from '@/components/common/PageContainer';
 import { SkeletonList } from '@/components/common/SkeletonList';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { useInfiniteScrollSentinel } from '@/hooks/useInfiniteScrollSentinel';
 import { transactionService } from '@/services/transaction.service';
 import {
   formatDateTime,
   formatTransactionType,
   formatVND,
   resolveRoomInfo,
+  sanitizeTransactionNote,
 } from '@/utils/formatters';
-
-function isIncomingTransaction(loaiGiaoDich: string, trangThai: string): boolean {
-  if (trangThai === 'HOAN_TIEN') return true;
-  return (
-    loaiGiaoDich === 'HOAN_COC' ||
-    loaiGiaoDich === 'CONG_TIEN_COC' ||
-    loaiGiaoDich === 'HOAN_TIEN'
-  );
-}
 
 function extractAppointmentRef(noiDung?: string): string | null {
   if (!noiDung) return null;
-  const match = noiDung.match(/(DL\d{6,}|PT\d{6,})/i);
+  const match = noiDung.match(/(DL\d{8}\d{3,4}|PT\d{10,12})/i);
   return match ? match[1].toUpperCase() : null;
 }
 
@@ -43,18 +34,27 @@ export const TransactionsPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [selectedType, setSelectedType] = useState<string>('ALL');
-  const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 8;
 
   const {
-    data: transactions = [],
+    data,
     isLoading,
     error,
     refetch,
-  } = useQuery({
-    queryKey: ['transactions', 'my-history'],
-    queryFn: transactionService.getMyTransactions,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ['transactions', 'my-history-paged'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => transactionService.getMyTransactionsPaged(pageParam, 15),
+    getNextPageParam: (lastPage) => (lastPage.last ? undefined : lastPage.number + 1),
   });
+
+  const transactions = useMemo(
+    () => data?.pages.flatMap((p) => p.content || []) ?? [],
+    [data],
+  );
+  const totalElements = data?.pages[0]?.totalElements ?? transactions.length;
 
   const { totalPaid, successCount, pendingCount, totalRefunded } = useMemo(() => {
     let paid = 0;
@@ -64,8 +64,12 @@ export const TransactionsPage: React.FC = () => {
 
     transactions.forEach((tx) => {
       if (tx.trangThai === 'THANH_CONG') {
-        paid += tx.soTien;
         sCount += 1;
+        if (tx.loaiGiaoDich === 'HOAN_COC') {
+          refunded += tx.soTien;
+        } else {
+          paid += tx.soTien;
+        }
       } else if (tx.trangThai === 'CHO_THANH_TOAN') {
         pCount += 1;
       } else if (tx.trangThai === 'HOAN_TIEN') {
@@ -95,42 +99,26 @@ export const TransactionsPage: React.FC = () => {
     });
   }, [transactions, searchTerm, selectedStatus, selectedType]);
 
-  const totalPages = Math.ceil(filteredList.length / pageSize) || 1;
-  const paginatedList = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredList.slice(start, start + pageSize);
-  }, [filteredList, currentPage]);
+  const { sentinelRef, triggerIndex } = useInfiniteScrollSentinel<HTMLDivElement>({
+    hasNextPage: Boolean(hasNextPage),
+    isFetchingNextPage,
+    fetchNextPage,
+    itemCount: filteredList.length,
+  });
 
   const resetFilters = () => {
     setSearchTerm('');
     setSelectedStatus('ALL');
     setSelectedType('ALL');
-    setCurrentPage(1);
   };
 
   return (
     <PageContainer width="wide" className="space-y-6">
-      <PageHeader
-        title="Lịch sử giao dịch"
-        subtitle="Theo dõi biến động dòng tiền cọc giữ chân, hoàn cọc và rút tiền của tài khoản"
-        action={
-          <AppButton
-            variant="secondary"
-            size="md"
-            onClick={() => refetch()}
-            disabled={isLoading}
-          >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-teal-600' : ''}`} />
-            <span>Làm mới</span>
-          </AppButton>
-        }
-      />
-
       {/* 1 dải số liệu mỏng thay cho 4 thẻ KPI lớn */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs px-5 py-4 grid grid-cols-2 lg:grid-cols-4 gap-4 divide-y sm:divide-y-0 lg:divide-x divide-slate-100">
         <div className="lg:pr-4">
           <span className="text-xs font-semibold text-slate-600 block">
-            Tổng tiền thành công
+            Tổng tiền đã cọc
           </span>
           <span className="text-lg font-extrabold text-slate-900">{formatVND(totalPaid)}</span>
         </div>
@@ -161,10 +149,9 @@ export const TransactionsPage: React.FC = () => {
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value);
-              setCurrentPage(1);
             }}
-            placeholder="Tìm mã giao dịch, tên phòng hoặc nội dung..."
-            className="w-full h-10 pl-10 pr-4 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 bg-slate-50 focus:bg-white text-slate-900 placeholder:text-slate-500"
+            placeholder="Tìm mã giao dịch, tên phòng hoặc nội dung…"
+            className="w-full h-10 pl-10 pr-4 text-sm border border-slate-200 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-600 bg-slate-50 focus:bg-white text-slate-900 placeholder:text-slate-500"
           />
         </div>
 
@@ -173,7 +160,6 @@ export const TransactionsPage: React.FC = () => {
             value={selectedStatus}
             onChange={(e) => {
               setSelectedStatus(e.target.value);
-              setCurrentPage(1);
             }}
             className="h-10 px-3 text-sm border border-slate-200 rounded-xl bg-white text-slate-800 cursor-pointer"
           >
@@ -188,7 +174,6 @@ export const TransactionsPage: React.FC = () => {
             value={selectedType}
             onChange={(e) => {
               setSelectedType(e.target.value);
-              setCurrentPage(1);
             }}
             className="h-10 px-3 text-sm border border-slate-200 rounded-xl bg-white text-slate-800 cursor-pointer"
           >
@@ -198,6 +183,16 @@ export const TransactionsPage: React.FC = () => {
             <option value="CONG_TIEN_COC">Cộng cọc chủ trọ</option>
             <option value="RUT_TIEN">Rút tiền</option>
           </select>
+
+          <AppButton
+            variant="secondary"
+            size="md"
+            onClick={() => refetch()}
+            disabled={isLoading}
+          >
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-teal-600' : ''}`} />
+            <span>Làm mới</span>
+          </AppButton>
         </div>
       </div>
 
@@ -217,7 +212,7 @@ export const TransactionsPage: React.FC = () => {
       {/* Content: Loading / Empty / Desktop Table + Mobile List */}
       {isLoading && transactions.length === 0 ? (
         <SkeletonList variant="rows" count={4} />
-      ) : paginatedList.length === 0 ? (
+      ) : filteredList.length === 0 ? (
         <EmptyState
           title="Chưa có giao dịch nào"
           description={
@@ -242,15 +237,14 @@ export const TransactionsPage: React.FC = () => {
         <>
           {/* MOBILE LIST VIEW (< md) */}
           <div className="md:hidden space-y-3">
-            {paginatedList.map((tx) => {
+            {filteredList.map((tx, idx) => {
               const typeInfo = formatTransactionType(tx.loaiGiaoDich);
               const room = resolveRoomInfo(tx.noiDung);
               const refCode = extractAppointmentRef(tx.noiDung);
-              const incoming = isIncomingTransaction(tx.loaiGiaoDich, tx.trangThai);
 
               return (
+                <div key={tx.maGiaoDich} ref={idx === triggerIndex ? sentinelRef : undefined}>
                 <Link
-                  key={tx.maGiaoDich}
                   to={`/transactions/${tx.maGiaoDich}`}
                   className="block bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3"
                 >
@@ -260,7 +254,7 @@ export const TransactionsPage: React.FC = () => {
                         #{tx.maGiaoDich}
                       </span>
                       <h3 className="text-sm font-bold text-slate-900 mt-0.5 line-clamp-1">
-                        {room ? room.title : tx.noiDung || typeInfo.label}
+                        {room ? room.title : sanitizeTransactionNote(tx.noiDung) || typeInfo.label}
                       </h3>
                       {refCode && (
                         <span className="text-xs text-slate-600 block mt-0.5">
@@ -268,21 +262,17 @@ export const TransactionsPage: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <span
-                      className={`text-sm font-extrabold whitespace-nowrap ${
-                        incoming ? 'text-emerald-700' : 'text-slate-900'
-                      }`}
-                    >
-                      {incoming ? '+' : '−'}
+                    <span className="text-sm font-extrabold whitespace-nowrap text-slate-900">
                       {formatVND(tx.soTien)}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
                     <span className="text-slate-600">{formatDateTime(tx.ngayGiaoDich)}</span>
-                    <StatusBadge status={tx.trangThai} />
+                    <StatusBadge status={tx.trangThai} type={tx.loaiGiaoDich} />
                   </div>
                 </Link>
+                </div>
               );
             })}
           </div>
@@ -290,26 +280,29 @@ export const TransactionsPage: React.FC = () => {
           {/* DESKTOP TABLE VIEW (md+) */}
           <div className="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table aria-label="Lịch sử giao dịch" className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
-                    <th className="py-3.5 px-4">Mã giao dịch</th>
-                    <th className="py-3.5 px-4">Phòng &amp; Lịch liên quan</th>
-                    <th className="py-3.5 px-4">Số tiền</th>
-                    <th className="py-3.5 px-4">Thời gian</th>
-                    <th className="py-3.5 px-4">Trạng thái</th>
-                    <th className="py-3.5 px-4 text-right">Chi tiết</th>
+                    <th scope="col" className="py-3.5 px-4">Mã giao dịch</th>
+                    <th scope="col" className="py-3.5 px-4">Phòng &amp; Lịch liên quan</th>
+                    <th scope="col" className="py-3.5 px-4">Số tiền</th>
+                    <th scope="col" className="py-3.5 px-4">Thời gian</th>
+                    <th scope="col" className="py-3.5 px-4">Trạng thái</th>
+                    <th scope="col" className="py-3.5 px-4 text-right">Chi tiết</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
-                  {paginatedList.map((tx) => {
+                  {filteredList.map((tx, idx) => {
                     const typeInfo = formatTransactionType(tx.loaiGiaoDich);
                     const room = resolveRoomInfo(tx.noiDung);
                     const refCode = extractAppointmentRef(tx.noiDung);
-                    const incoming = isIncomingTransaction(tx.loaiGiaoDich, tx.trangThai);
 
                     return (
-                      <tr key={tx.maGiaoDich} className="hover:bg-slate-50/70 transition-colors">
+                      <tr
+                        key={tx.maGiaoDich}
+                        ref={idx === triggerIndex ? (sentinelRef as React.RefObject<HTMLTableRowElement>) : undefined}
+                        className="hover:bg-slate-50/70 transition-colors"
+                      >
                         <td className="py-4 px-4 font-mono text-xs font-bold text-teal-700 whitespace-nowrap">
                           <Link to={`/transactions/${tx.maGiaoDich}`} className="hover:underline">
                             {tx.maGiaoDich}
@@ -318,7 +311,7 @@ export const TransactionsPage: React.FC = () => {
 
                         <td className="py-4 px-4 max-w-sm">
                           <div className="font-semibold text-slate-900 line-clamp-1">
-                            {room ? room.title : tx.noiDung || typeInfo.label}
+                            {room ? room.title : sanitizeTransactionNote(tx.noiDung) || typeInfo.label}
                           </div>
                           <div className="text-xs text-slate-600 mt-0.5 flex flex-wrap items-center gap-2">
                             <span>{typeInfo.label}</span>
@@ -330,12 +323,7 @@ export const TransactionsPage: React.FC = () => {
                           </div>
                         </td>
 
-                        <td
-                          className={`py-4 px-4 font-extrabold whitespace-nowrap ${
-                            incoming ? 'text-emerald-700' : 'text-slate-900'
-                          }`}
-                        >
-                          {incoming ? '+' : '−'}
+                        <td className="py-4 px-4 font-extrabold whitespace-nowrap text-slate-900">
                           {formatVND(tx.soTien)}
                         </td>
 
@@ -344,7 +332,7 @@ export const TransactionsPage: React.FC = () => {
                         </td>
 
                         <td className="py-4 px-4 whitespace-nowrap">
-                          <StatusBadge status={tx.trangThai} />
+                          <StatusBadge status={tx.trangThai} type={tx.loaiGiaoDich} />
                         </td>
 
                         <td className="py-4 px-4 text-right whitespace-nowrap">
@@ -364,35 +352,21 @@ export const TransactionsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Phân trang */}
+          {/* Trạng thái tải thêm ở ngưỡng 75% */}
           <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex items-center justify-between text-xs text-slate-700 shadow-xs">
             <span className="font-medium">
-              Hiển thị {paginatedList.length} / {filteredList.length} giao dịch
+              Đang hiển thị {filteredList.length} / {totalElements} giao dịch (mới nhất trước)
             </span>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="h-8 px-3 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer flex items-center gap-1 font-semibold"
+            {hasNextPage && (
+              <AppButton
+                variant="secondary"
+                size="sm"
+                onClick={() => void fetchNextPage()}
+                disabled={isFetchingNextPage}
               >
-                <ChevronLeft className="w-3.5 h-3.5" />
-                <span>Trước</span>
-              </button>
-              <span className="font-semibold text-slate-900">
-                Trang {currentPage} / {totalPages}
-              </span>
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-                className="h-8 px-3 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer flex items-center gap-1 font-semibold"
-              >
-                <span>Sau</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
+                {isFetchingNextPage ? 'Đang tải thêm…' : 'Tải thêm…'}
+              </AppButton>
+            )}
           </div>
         </>
       )}

@@ -161,7 +161,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-[background-color,border-color,color,box-shadow,transform] whitespace-nowrap cursor-pointer ${
                 activeTab === tab.key
                   ? 'bg-teal-50 text-teal-800 font-bold border border-teal-200/80 shadow-2xs'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -234,7 +234,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
           <Link
             to="/notifications"
             onClick={onClose}
-            className="w-full h-10 px-4 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-teal-700 text-sm font-bold flex items-center justify-center gap-2 transition-all shadow-2xs hover:shadow-xs"
+            className="w-full h-10 px-4 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-teal-700 text-sm font-bold flex items-center justify-center gap-2 transition-[background-color,border-color,color,box-shadow,transform] shadow-2xs hover:shadow-xs"
           >
             <span>Xem tất cả thông báo</span>
             <ArrowRight className="w-4 h-4" />

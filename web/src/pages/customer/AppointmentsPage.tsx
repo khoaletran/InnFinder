@@ -1,32 +1,35 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '@heroui/react';
 import {
   AlertCircle,
-  ArrowRight,
   ArrowUpDown,
   Calendar,
   CheckCircle2,
   Clock,
-  LayoutGrid,
-  LayoutList,
+  CreditCard,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
+  Star,
   XCircle,
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { AppointmentCard } from '@/components/booking/AppointmentCard';
-import { CancelConfirmModal } from '@/components/booking/CancelConfirmModal';
-import { RentalProgressBar } from '@/components/booking/RentalProgressBar';
-import { RentalRequestCard } from '@/components/booking/RentalRequestCard';
+import { CancelConfirmModal, type BankInfoInput } from '@/components/booking/CancelConfirmModal';
+import { RefundSuccessModal } from '@/components/booking/RefundSuccessModal';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
-import { PageContainer, PageHeader } from '@/components/common/PageContainer';
+import { PageContainer } from '@/components/common/PageContainer';
 import { SkeletonList } from '@/components/common/SkeletonList';
+import { StatusBadge } from '@/components/common/StatusBadge';
+import { RoommateBookingLink } from '@/components/roommate/RoommateCards';
+import { useInfiniteScrollSentinel } from '@/hooks/useInfiniteScrollSentinel';
+import { appointmentService } from '@/services/appointment.service';
 import { useBookingStore } from '@/store/useBookingStore';
-import type { AppointmentResponse, TrangThaiDatLich } from '@/types/booking.types';
+import type { TrangThaiDatLich } from '@/types/booking.types';
+import { formatDateTime, formatVND } from '@/utils/formatters';
 
 type StatusFilter = 'ALL' | TrangThaiDatLich;
 
@@ -46,27 +49,49 @@ const STATUS_TABS: StatusTabConfig[] = [
 
 export const AppointmentsPage: React.FC = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const {
-    appointments,
-    isLoading,
-    error,
-    fetchAppointments,
     cancelAppointment,
     paidAppointmentIds,
   } = useBookingStore();
 
+  const {
+    data,
+    isLoading,
+    error: queryError,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ['appointments', 'my-paged'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => appointmentService.getMyAppointmentsPaged(pageParam, 12),
+    getNextPageParam: (lastPage) => (lastPage.last ? undefined : lastPage.number + 1),
+  });
+
+  const appointments = useMemo(
+    () => data?.pages.flatMap((p) => p.content || []) ?? [],
+    [data],
+  );
+  const totalAppointments = data?.pages[0]?.totalElements ?? appointments.length;
+  const error = queryError instanceof Error ? queryError.message : null;
+  const fetchAppointments = () => void refetch();
+
   const [statusTab, setStatusTab] = useState<StatusFilter>('ALL');
-  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('asc');
+  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
   const [searchKeyword, setSearchKeyword] = useState<string>('');
-  const [viewMode, setViewMode] = useState<'list' | 'cards'>('list');
 
   const [cancelModalVisible, setCancelModalVisible] = useState<boolean>(false);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string>('');
   const [isCanceling, setIsCanceling] = useState<boolean>(false);
-
-  useEffect(() => {
-    fetchAppointments();
-  }, [fetchAppointments]);
+  const [refundModalData, setRefundModalData] = useState<{
+    isOpen: boolean;
+    maDatLich: string;
+    amount: number;
+    bankName?: string;
+    accountNumber?: string;
+  } | null>(null);
 
   // Đếm số lượng theo từng trạng thái cho thanh tab Shopee
   const statusCounts = useMemo(() => {
@@ -85,13 +110,6 @@ export const AppointmentsPage: React.FC = () => {
     return counts;
   }, [appointments]);
 
-  const activeRental = useMemo(() => {
-    return (
-      appointments.find(
-        (a) => a.trangThai === 'XAC_NHAN' || a.trangThai === 'CHO_XAC_NHAN',
-      ) || null
-    );
-  }, [appointments]);
   const filteredAppointments = useMemo(() => {
     let list = [...appointments];
 
@@ -119,375 +137,405 @@ export const AppointmentsPage: React.FC = () => {
     });
   }, [appointments, statusTab, searchKeyword, sortOrder]);
 
-  const { upcomingAppointments, pastAppointments, kanbanColumns } = useMemo(() => {
-    const upcoming: AppointmentResponse[] = [];
-    const past: AppointmentResponse[] = [];
-    const waiting: AppointmentResponse[] = [];
-    const confirmed: AppointmentResponse[] = [];
-    const closed: AppointmentResponse[] = [];
-
-    for (const apt of filteredAppointments) {
-      if (apt.trangThai === 'CHO_XAC_NHAN' || apt.trangThai === 'XAC_NHAN') {
-        upcoming.push(apt);
-      } else {
-        past.push(apt);
-      }
-
-      if (apt.trangThai === 'CHO_XAC_NHAN') waiting.push(apt);
-      else if (apt.trangThai === 'XAC_NHAN') confirmed.push(apt);
-      else closed.push(apt);
-    }
-
-    return {
-      upcomingAppointments: upcoming,
-      pastAppointments: past,
-      kanbanColumns: [
-        { key: 'waiting', title: 'Chờ cọc / Chờ xác nhận', items: waiting },
-        { key: 'confirmed', title: 'Đã xác nhận xem phòng', items: confirmed },
-        { key: 'closed', title: 'Hoàn tất & Đã hủy', items: closed },
-      ],
-    };
-  }, [filteredAppointments]);
+  const { sentinelRef, triggerIndex } = useInfiniteScrollSentinel<HTMLTableRowElement>({
+    hasNextPage: Boolean(hasNextPage),
+    isFetchingNextPage,
+    fetchNextPage,
+    itemCount: filteredAppointments.length,
+  });
 
   const handleOpenCancel = (maDatLich: string) => {
     setSelectedAppointmentId(maDatLich);
     setCancelModalVisible(true);
   };
 
-  const handleConfirmCancel = async (reason: string) => {
+  const handleConfirmCancel = async (reason: string, bankInfo?: BankInfoInput) => {
     if (!selectedAppointmentId) return;
+    const targetAppt = appointments.find((a) => a.maDatLich === selectedAppointmentId);
+    const isLate =
+      targetAppt &&
+      targetAppt.trangThai === 'XAC_NHAN' &&
+      targetAppt.ngayHen &&
+      new Date(targetAppt.ngayHen).getTime() - Date.now() < 2 * 60 * 60 * 1000;
+
     setIsCanceling(true);
-    const res = await cancelAppointment(selectedAppointmentId, reason);
+    const res = await cancelAppointment(selectedAppointmentId, reason, bankInfo);
     setIsCanceling(false);
     setCancelModalVisible(false);
 
     if (res.success) {
-      toast.success('Đã hủy lịch hẹn xem phòng thành công');
-      await fetchAppointments(true);
+      void queryClient.invalidateQueries({ queryKey: ['appointments', 'my-paged'] });
+      const coCocHoan = targetAppt && targetAppt.daNopCoc && (targetAppt.coc || 0) > 0 && !isLate;
+      if (coCocHoan) {
+        setRefundModalData({
+          isOpen: true,
+          maDatLich: selectedAppointmentId,
+          amount: targetAppt.coc || 0,
+          bankName: bankInfo?.tenNganHang,
+          accountNumber: bankInfo?.soTaiKhoan,
+        });
+      } else {
+        toast.success('Đã hủy lịch hẹn xem phòng thành công');
+      }
+      fetchAppointments();
     } else {
       toast.error(res.message || 'Hủy lịch hẹn thất bại');
     }
   };
 
   return (
-    <PageContainer width="wide" className="space-y-6">
-      <PageHeader
-        title="Lịch xem phòng"
-        subtitle="Theo dõi lịch hẹn sắp tới, cọc giữ chân và tiến trình thuê phòng"
-        action={
-          <>
-            <div className="hidden lg:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  viewMode === 'list'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <LayoutList className="w-4 h-4" />
-                <span>Danh sách</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('cards')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  viewMode === 'cards'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <LayoutGrid className="w-4 h-4" />
-                <span>Thẻ tiến trình</span>
-              </button>
-            </div>
-
-            <AppButton
-              variant="secondary"
-              size="md"
-              onClick={() => fetchAppointments(true)}
-              disabled={isLoading}
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-teal-600' : ''}`} />
-              <span className="hidden sm:inline">Làm mới</span>
-            </AppButton>
-
-            <AppButton variant="primary" size="md" onClick={() => navigate('/search')}>
-              <Plus className="w-4 h-4" />
-              <span>Đặt lịch mới</span>
-            </AppButton>
-          </>
-        }
-      />
-
-      {activeRental && (
-        <Card className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
-          <Card.Header className="p-0 pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
-            <div>
-              <Card.Title className="text-sm sm:text-base font-bold text-slate-900">
-                Tiến trình xem & thuê phòng gần nhất
-              </Card.Title>
-              <Card.Description className="text-xs text-slate-500 mt-0.5">
-                {activeRental.tieuDePhong || `Phòng trọ mã #${activeRental.maPhongTro}`} · Mã lịch: #{activeRental.maDatLich}
-              </Card.Description>
-            </div>
-
-            <Link
-              to={`/appointments/${activeRental.maDatLich}`}
-              className="text-xs font-bold text-teal-700 hover:text-teal-800 inline-flex items-center gap-1 transition-colors"
-            >
-              Xem chi tiết tiến trình <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </Card.Header>
-
-          <Card.Content className="p-0 pt-2">
-            <RentalProgressBar
-              status={activeRental.trangThai}
-              sentDate={
-                activeRental.thoiGianDat
-                  ? `${new Date(activeRental.thoiGianDat).getDate()}/${new Date(activeRental.thoiGianDat).getMonth() + 1}`
-                  : '--/--'
-              }
-              daNhanLaiCoc={Boolean(activeRental.daNhanLaiCoc)}
-              daNopCoc={Boolean(activeRental.daNopCoc)}
-              khachHangDongY={activeRental.khachHangDongY}
-              chuTroDongY={activeRental.chuTroDongY}
-            />
-          </Card.Content>
-        </Card>
-      )}
-
-      {/* THANH TRẠNG THÁI TIẾN TRÌNH THEO PHONG CÁCH SHOPEE */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="flex items-center overflow-x-auto no-scrollbar divide-x sm:divide-x-0 divide-slate-100">
-          {STATUS_TABS.map((tab) => {
-            const isActive = statusTab === tab.key;
-            const count = statusCounts[tab.key] ?? 0;
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setStatusTab(tab.key)}
-                className={`flex-1 min-w-[130px] sm:min-w-0 py-3.5 px-3 sm:px-4 text-sm font-semibold transition-all relative flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
-                  isActive
-                    ? 'text-teal-700 font-bold bg-teal-50/40'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-              >
-                <Icon
-                  className={`w-4 h-4 shrink-0 ${
-                    isActive ? 'text-teal-600' : 'text-slate-400'
-                  }`}
-                />
-                <span>{tab.label}</span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-xs font-bold transition-colors ${
-                    isActive
-                      ? 'bg-teal-600 text-white'
-                      : count > 0
-                        ? 'bg-slate-100 text-slate-700'
-                        : 'bg-slate-50 text-slate-400'
-                  }`}
-                >
-                  {count}
-                </span>
-                {/* Active indicator bar like Shopee */}
-                {isActive && (
-                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-teal-600 shadow-xs" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Thanh tìm kiếm & sắp xếp */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
-          <input
-            type="text"
-            placeholder="Tìm theo tên phòng, địa chỉ, mã lịch..."
-            value={searchKeyword}
-            onChange={(e) => setSearchKeyword(e.target.value)}
-            className="w-full h-10 pl-10 pr-4 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 text-slate-900 placeholder:text-slate-500"
-          />
-        </div>
-
-        <AppButton
-          variant="secondary"
-          size="md"
-          onClick={() => setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
-        >
-          <ArrowUpDown className="w-4 h-4 text-slate-600" />
-          <span>{sortOrder === 'asc' ? 'Sắp diễn ra trước ↑' : 'Mới nhất trước ↓'}</span>
-        </AppButton>
-      </div>
-
-      {/* Error state */}
+    <PageContainer width="wide" className="space-y-5">
       {error && (
-        <div className="p-4 bg-red-50 border border-red-200 text-red-800 rounded-2xl text-sm flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
+        <div className="p-4 bg-red-50 border border-red-200 text-red-800 rounded-xl text-xs flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
             <span>{error}</span>
           </div>
-          <AppButton variant="secondary" size="sm" onClick={() => fetchAppointments(true)}>
+          <AppButton variant="secondary" size="sm" onClick={() => fetchAppointments()}>
             Thử lại
           </AppButton>
         </div>
       )}
 
-      {/* Loading / Empty / Content */}
-      {isLoading && appointments.length === 0 ? (
-        <SkeletonList variant="horizontal" count={3} />
-      ) : filteredAppointments.length === 0 ? (
-        <EmptyState
-          title={
-            statusTab !== 'ALL'
-              ? `Không có lịch hẹn "${STATUS_TABS.find((t) => t.key === statusTab)?.label}"`
-              : 'Chưa có lịch hẹn xem phòng'
-          }
-          description={
-            searchKeyword
-              ? `Không tìm thấy lịch hẹn nào khớp với từ khóa "${searchKeyword}".`
-              : statusTab !== 'ALL'
-                ? `Hiện tại bạn không có lịch hẹn nào đang ở trạng thái này.`
-                : 'Chọn một phòng ưng ý trên bản đồ tìm kiếm để đặt lịch hẹn gặp chủ trọ.'
-          }
-          icon={<Calendar className="w-6 h-6" />}
-          action={
-            searchKeyword ? (
-              <AppButton variant="primary" size="md" onClick={() => setSearchKeyword('')}>
-                Xóa từ khóa tìm kiếm
-              </AppButton>
-            ) : statusTab !== 'ALL' ? (
-              <AppButton variant="secondary" size="md" onClick={() => setStatusTab('ALL')}>
-                Xem tất cả lịch hẹn
-              </AppButton>
-            ) : (
-              <AppButton variant="primary" size="md" onClick={() => navigate('/search')}>
-                Khám phá phòng trọ
-              </AppButton>
-            )
-          }
-        />
-      ) : viewMode === 'cards' ? (
-        /* Chế độ Thẻ tiến trình (Kanban 3 cột trên Desktop) */
-        <div className="hidden lg:grid grid-cols-3 gap-6 items-start">
-          {kanbanColumns.map((col) => (
-            <div
-              key={col.key}
-              className="bg-slate-100/80 rounded-2xl border border-slate-200 p-4 space-y-4"
-            >
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-slate-900">{col.title}</h2>
-                <span className="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-xs font-bold text-slate-700">
-                  {col.items.length}
-                </span>
+      <Card className="bg-surface rounded-[var(--radius-card)] border border-border overflow-x-clip p-0">
+        <Card.Header className="p-0 border-b border-border sticky top-16 z-30 bg-surface/95 backdrop-blur-md rounded-t-[var(--radius-card)]">
+          {/* Hàng 1: Tìm kiếm + Sắp xếp + Làm mới + Đặt lịch mới (chung 1 dòng) */}
+          <div className="p-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+              <div className="relative flex-1 min-w-[200px] max-w-md">
+                <Search className="w-4 h-4 text-text-subtle absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Tìm theo tên phòng, địa chỉ, mã lịch…"
+                  value={searchKeyword}
+                  onChange={(e) => setSearchKeyword(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface-subtle border border-border text-xs text-text placeholder:text-text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-surface focus:border-accent"
+                />
               </div>
 
-              {col.items.length > 0 ? (
-                <div className="space-y-4">
-                  {col.items.map((item) => (
-                    <RentalRequestCard key={item.maDatLich} item={item} />
-                  ))}
-                </div>
-              ) : (
-                <div className="py-8 text-center text-xs text-slate-600 bg-white/70 rounded-xl border border-dashed border-slate-300">
-                  Không có lịch hẹn nào
-                </div>
+              <button
+                type="button"
+                onClick={() => setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+                className="px-3 py-2 rounded-lg border border-border bg-surface text-xs font-semibold text-slate-700 hover:bg-surface-subtle inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
+                <span>{sortOrder === 'asc' ? 'Sắp diễn ra trước ↑' : 'Mới nhất trước ↓'}</span>
+              </button>
+
+              {(searchKeyword || statusTab !== 'ALL') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchKeyword('');
+                    setStatusTab('ALL');
+                  }}
+                  className="px-3 py-2 rounded-lg border border-border bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 cursor-pointer whitespace-nowrap"
+                >
+                  Đặt lại
+                </button>
               )}
             </div>
-          ))}
-        </div>
-      ) : statusTab !== 'ALL' ? (
-        /* Khi đang chọn một tab cụ thể: Hiển thị danh sách lọc theo tab đó */
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-slate-900">
-              {STATUS_TABS.find((t) => t.key === statusTab)?.label} ({filteredAppointments.length})
-            </h2>
-          </div>
 
-          <div className="space-y-4">
-            {filteredAppointments.map((item) => (
-              <AppointmentCard
-                key={item.maDatLich}
-                item={item}
-                onCancel={handleOpenCancel}
-                isDepositPaid={
-                  !!item.daNopCoc || paidAppointmentIds.includes(item.maDatLich)
-                }
-                muted={item.trangThai === 'HUY'}
-              />
-            ))}
-          </div>
-        </div>
-      ) : (
-        /* Danh sách chia 2 nhóm: Sắp tới (nổi bật) & Đã qua (mờ hơn) */
-        <div className="space-y-8">
-          <section className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900">
-                Sắp tới ({upcomingAppointments.length})
-              </h2>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => fetchAppointments()}
+                disabled={isLoading}
+                className="px-3 py-2 rounded-lg bg-white border border-border hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`} />
+                <span>Làm mới</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/search')}
+                className="px-3.5 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Đặt lịch mới</span>
+              </button>
             </div>
+          </div>
 
-            {upcomingAppointments.length > 0 ? (
-              <div className="space-y-4">
-                {upcomingAppointments.map((item) => (
-                  <AppointmentCard
-                    key={item.maDatLich}
-                    item={item}
-                    onCancel={handleOpenCancel}
-                    isDepositPaid={
-                      !!item.daNopCoc || paidAppointmentIds.includes(item.maDatLich)
-                    }
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-sm text-slate-600 shadow-xs">
-                Bạn chưa có lịch xem phòng nào sắp diễn ra.
-              </div>
-            )}
-          </section>
+          {/* Hàng 2: Tabs trạng thái gạch chân chia đều chuẩn Admin */}
+          <div className="flex items-center border-t border-slate-100 overflow-x-auto bg-white">
+            {STATUS_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = statusTab === tab.key;
+              const count = statusCounts[tab.key] ?? 0;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setStatusTab(tab.key)}
+                  className={`flex-1 min-w-[120px] flex items-center justify-center gap-2 py-3 px-4 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'border-teal-700 text-teal-800'
+                      : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50/70'
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-teal-700' : 'text-slate-400'}`} />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold leading-none ${
+                      isActive ? 'bg-teal-50 text-teal-800' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </Card.Header>
 
-          {pastAppointments.length > 0 && (
-            <section className="space-y-4">
-              <h2 className="text-lg font-bold text-slate-700">
-                Đã qua ({pastAppointments.length})
-              </h2>
-              <div className="space-y-4">
-                {pastAppointments.map((item) => (
-                  <AppointmentCard
-                    key={item.maDatLich}
-                    item={item}
-                    onCancel={handleOpenCancel}
-                    isDepositPaid={
-                      !!item.daNopCoc || paidAppointmentIds.includes(item.maDatLich)
-                    }
-                    muted={true}
-                  />
-                ))}
-              </div>
-            </section>
+        <Card.Content className="p-0 overflow-x-auto">
+          {isLoading && appointments.length === 0 ? (
+            <div className="p-4">
+              <SkeletonList variant="horizontal" count={3} />
+            </div>
+          ) : filteredAppointments.length === 0 ? (
+            <div className="p-6">
+              <EmptyState
+                title={
+                  statusTab !== 'ALL'
+                    ? `Không có lịch hẹn "${STATUS_TABS.find((t) => t.key === statusTab)?.label}"`
+                    : 'Chưa có lịch hẹn xem phòng'
+                }
+                description={
+                  searchKeyword
+                    ? `Không tìm thấy lịch hẹn nào khớp với từ khóa "${searchKeyword}".`
+                    : statusTab !== 'ALL'
+                      ? 'Hiện tại bạn không có lịch hẹn nào đang ở trạng thái này.'
+                      : 'Chọn một phòng ưng ý trên bản đồ tìm kiếm để đặt lịch hẹn gặp chủ trọ.'
+                }
+                icon={<Calendar className="w-6 h-6" />}
+                action={
+                  searchKeyword ? (
+                    <AppButton variant="primary" size="md" onClick={() => setSearchKeyword('')}>
+                      Xóa từ khóa tìm kiếm
+                    </AppButton>
+                  ) : statusTab !== 'ALL' ? (
+                    <AppButton variant="secondary" size="md" onClick={() => setStatusTab('ALL')}>
+                      Xem tất cả lịch hẹn
+                    </AppButton>
+                  ) : (
+                    <AppButton variant="primary" size="md" onClick={() => navigate('/search')}>
+                      Khám phá phòng trọ
+                    </AppButton>
+                  )
+                }
+              />
+            </div>
+          ) : (
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                <tr>
+                  <th className="py-3 px-4">Mã lịch hẹn</th>
+                  <th className="py-3 px-4">Phòng trọ</th>
+                  <th className="py-3 px-4">Chủ trọ</th>
+                  <th className="py-3 px-4">Thời gian hẹn</th>
+                  <th className="py-3 px-4">Cọc giữ chân</th>
+                  <th className="py-3 px-4">Trạng thái</th>
+                  <th className="py-3 px-4 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredAppointments.map((item, idx) => {
+                  const isPaid = Boolean(item.daNopCoc) || paidAppointmentIds.includes(item.maDatLich);
+                  const hasUnpaidDeposit = (item.coc ?? 0) > 0 && !isPaid;
+                  const canCancel =
+                    (item.trangThai === 'CHO_XAC_NHAN' || item.trangThai === 'XAC_NHAN') &&
+                    !item.daNhanLaiCoc;
+                  const detailRoute = `/appointments/${item.maDatLich}`;
+                  const depositRoute = `/appointments/deposit/${item.maDatLich}`;
+                  const reviewRoute = `/reviews/create/${item.maPhongTro}?roomTitle=${encodeURIComponent(
+                    item.tieuDePhong || '',
+                  )}&roomAddress=${encodeURIComponent(
+                    item.diaChiPhong || '',
+                  )}&roomImage=${encodeURIComponent(item.hinhAnh || '')}`;
+
+                  return (
+                    <tr
+                      key={item.maDatLich}
+                      ref={idx === triggerIndex ? sentinelRef : undefined}
+                      onClick={() => navigate(detailRoute)}
+                      className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                    >
+                      <td className="py-3.5 px-4 font-mono font-bold text-slate-800 whitespace-nowrap">
+                        #{item.maDatLich}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-2.5 min-w-[200px] max-w-[280px]">
+                          <img
+                            src={
+                              item.hinhAnh ||
+                              'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=200'
+                            }
+                            alt={item.tieuDePhong || 'Phòng trọ'}
+                            className="w-12 h-9 rounded-lg object-cover bg-slate-100 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900 truncate">
+                              {item.tieuDePhong || `Phòng #${item.maPhongTro}`}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">{item.diaChiPhong}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <p className="font-semibold text-slate-800">{item.tenChuTro || 'Chủ trọ'}</p>
+                        <p className="text-[11px] text-slate-500">{item.sdtChuTro || '--'}</p>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap font-medium text-slate-700">
+                        {formatDateTime(item.ngayHen)}
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <p className="font-bold text-slate-900">{formatVND(item.coc)}</p>
+                        <p className="text-[11px] text-slate-500">
+                          {item.coc > 0 ? (isPaid ? 'Đã nộp' : 'Chưa nộp') : 'Miễn cọc'}
+                        </p>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <StatusBadge status={item.trangThai} domain="appointment" />
+                      </td>
+                      <td
+                        className="py-3.5 px-4 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {hasUnpaidDeposit && canCancel && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigate(depositRoute, {
+                                  state: {
+                                    roomId: item.maPhongTro,
+                                    roomTitle: item.tieuDePhong,
+                                    roomImage: item.hinhAnh,
+                                    depositAmount: item.coc,
+                                    ngayHen: item.ngayHen,
+                                  },
+                                })
+                              }
+                              className="px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <CreditCard className="w-3 h-3" />
+                              Nộp cọc
+                            </button>
+                          )}
+                          {item.trangThai === 'HOAN_THANH' && (
+                            <>
+                              <RoommateBookingLink id={item.maDatLich} />
+                              <button
+                                type="button"
+                                onClick={() => navigate(reviewRoute)}
+                                className="px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Star className="w-3 h-3" />
+                                Đánh giá
+                              </button>
+                            </>
+                          )}
+                          {canCancel && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenCancel(item.maDatLich)}
+                              className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold cursor-pointer"
+                            >
+                              Hủy
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => navigate(detailRoute)}
+                            className="px-2.5 py-1.5 rounded-lg border border-border bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Chi tiết
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </Card.Content>
+      </Card>
+
+      {filteredAppointments.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex items-center justify-between text-xs text-slate-700 shadow-xs">
+          <span className="font-medium">
+            Đang hiển thị {filteredAppointments.length} / {totalAppointments} lịch hẹn
+          </span>
+          {hasNextPage && (
+            <AppButton
+              variant="secondary"
+              size="sm"
+              onClick={() => void fetchNextPage()}
+              disabled={isFetchingNextPage}
+            >
+              {isFetchingNextPage ? 'Đang tải thêm…' : 'Tải thêm…'}
+            </AppButton>
           )}
         </div>
       )}
 
-      <CancelConfirmModal
-        isOpen={cancelModalVisible}
-        isLoading={isCanceling}
-        onClose={() => setCancelModalVisible(false)}
-        onConfirmCancel={handleConfirmCancel}
-        title="Hủy lịch xem phòng"
-        description="Vui lòng chọn hoặc nhập lý do hủy lịch hẹn"
-        cancelButtonText={isCanceling ? 'Đang hủy...' : 'Xác nhận hủy'}
-        keepButtonText="Giữ lại lịch"
-      />
+      {(() => {
+        const selectedAppt = appointments.find((a) => a.maDatLich === selectedAppointmentId);
+        const isLateCancel =
+          selectedAppt?.trangThai === 'XAC_NHAN' &&
+          selectedAppt.ngayHen &&
+          new Date(selectedAppt.ngayHen).getTime() - new Date().getTime() < 2 * 60 * 60 * 1000;
+
+        return (
+          <CancelConfirmModal
+            isOpen={cancelModalVisible}
+            isLoading={isCanceling}
+            onClose={() => setCancelModalVisible(false)}
+            onConfirmCancel={handleConfirmCancel}
+            title={
+              isLateCancel
+                ? 'Hủy lịch hẹn sát giờ?'
+                : 'Hủy lịch xem phòng'
+            }
+            description={
+              isLateCancel
+                ? `⚠️ Bạn đang hủy lịch trong vòng 2 tiếng trước giờ hẹn. Nếu hủy trong thời gian này, tiền cọc ${formatVND(selectedAppt?.coc || 0)} sẽ không được hoàn lại và sẽ được dùng để bồi thường cho chủ trọ.\nBạn có chắc chắn muốn hủy lịch hẹn này không?`
+                : 'Vui lòng chọn hoặc nhập lý do hủy lịch hẹn. Tiền cọc sẽ được hoàn trả theo quy định.'
+            }
+            cancelButtonText={
+              isCanceling
+                ? 'Đang hủy…'
+                : isLateCancel
+                  ? 'Chấp nhận mất cọc & Hủy'
+                  : selectedAppt?.daNopCoc && (selectedAppt?.coc || 0) > 0
+                    ? 'Xác nhận hủy & Hoàn cọc'
+                    : 'Xác nhận hủy'
+            }
+            keepButtonText="Giữ lại lịch"
+            depositAmount={selectedAppt?.coc || 0}
+            isRefundEligible={!isLateCancel && Boolean(selectedAppt?.daNopCoc) && (selectedAppt?.coc || 0) > 0}
+          />
+        );
+      })()}
+
+      {/* Hộp thoại thông báo yêu cầu hoàn tiền đã gửi đi thành công */}
+      {refundModalData && (
+        <RefundSuccessModal
+          isOpen={refundModalData.isOpen}
+          onClose={() => setRefundModalData(null)}
+          onViewTransactions={() => {
+            setRefundModalData(null);
+            navigate('/transactions');
+          }}
+          maDatLich={refundModalData.maDatLich}
+          depositAmount={refundModalData.amount}
+          bankName={refundModalData.bankName}
+          accountNumber={refundModalData.accountNumber}
+        />
+      )}
     </PageContainer>
   );
 };

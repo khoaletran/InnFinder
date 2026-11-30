@@ -1,95 +1,204 @@
 @import "tailwindcss";
 @import "@heroui/styles";
 @import "leaflet/dist/leaflet.css";
+@import "./styles/tokens.css";
+@import "./styles/ledger-table.css";
 
-@layer theme {
-  :root {
-    --accent: #0D9488;
-    --accent-foreground: #FFFFFF;
-    --focus: #0D9488;
-    --brand-primary: #0D9488;
-    --brand-primary-hover: #0F766E;
-    --surface-card: #FFFFFF;
-    --border-subtle: #E2E8F0;
-    --radius-card: 16px;
-  }
+@theme {
+  --color-tone-teal-soft: var(--tone-teal-soft);
+  --color-tone-teal-base: var(--tone-teal-base);
+  --color-tone-teal-strong: var(--tone-teal-strong);
+  --color-tone-teal-dot: var(--tone-teal-dot);
+  --color-tone-green-soft: var(--tone-green-soft);
+  --color-tone-green-base: var(--tone-green-base);
+  --color-tone-green-strong: var(--tone-green-strong);
+  --color-tone-green-dot: var(--tone-green-dot);
+  --color-tone-amber-soft: var(--tone-amber-soft);
+  --color-tone-amber-base: var(--tone-amber-base);
+  --color-tone-amber-strong: var(--tone-amber-strong);
+  --color-tone-amber-dot: var(--tone-amber-dot);
+  --color-tone-blue-soft: var(--tone-blue-soft);
+  --color-tone-blue-base: var(--tone-blue-base);
+  --color-tone-blue-strong: var(--tone-blue-strong);
+  --color-tone-blue-dot: var(--tone-blue-dot);
+  --color-tone-red-soft: var(--tone-red-soft);
+  --color-tone-red-base: var(--tone-red-base);
+  --color-tone-red-strong: var(--tone-red-strong);
+  --color-tone-red-dot: var(--tone-red-dot);
+  --color-tone-slate-soft: var(--tone-slate-soft);
+  --color-tone-slate-base: var(--tone-slate-base);
+  --color-tone-slate-strong: var(--tone-slate-strong);
+  --color-tone-slate-dot: var(--tone-slate-dot);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-text-subtle: var(--text-subtle);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-border: var(--accent-border);
+
+  --color-highlight: var(--highlight);
+  --color-highlight-soft: var(--highlight-soft);
+  --color-highlight-border: var(--highlight-border);
+
+  --color-success-text: var(--status-success-text);
+  --color-success-bg: var(--status-success-bg);
+  --color-success-border: var(--status-success-border);
+  --color-warning-text: var(--status-warning-text);
+  --color-warning-bg: var(--status-warning-bg);
+  --color-warning-border: var(--status-warning-border);
+  --color-danger-text: var(--status-danger-text);
+  --color-danger-bg: var(--status-danger-bg);
+  --color-danger-border: var(--status-danger-border);
+  --color-info-text: var(--status-info-text);
+  --color-info-bg: var(--status-info-bg);
+  --color-info-border: var(--status-info-border);
+
+  --color-sidebar-bg: var(--sidebar-bg);
+  --color-sidebar-text: var(--sidebar-text);
+  --color-sidebar-text-hover: var(--sidebar-text-hover);
+  --color-sidebar-active-text: var(--sidebar-active-text);
 }
 
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-900 antialiased text-sm;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    @apply antialiased text-sm;
+    font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 }
 
-/* Marker giá tiền tùy chỉnh trên bản đồ */
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Marker ghim phòng trên bản đồ */
+.custom-price-marker-wrapper {
+  background: transparent !important;
+  border: none !important;
+}
+
 .custom-price-marker {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background-color: white;
-  color: #0f172a;
-  font-weight: 800;
-  font-size: 12px;
-  padding: 5px 10px;
+  gap: 5px;
+  background-color: var(--accent);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 12.5px;
+  line-height: 1;
+  padding: 5px 10px 5px 8px;
   border-radius: 9999px;
-  border: 1.5px solid #0d9488;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(12, 107, 99, 0.36), 0 2px 5px rgba(20, 28, 36, 0.22);
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
-  transform: translate(-50%, -50%);
+  transition:
+    background var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    transform 220ms var(--ease-snappy),
+    box-shadow var(--dur-fast) var(--ease-standard);
+  transform: translate(-50%, calc(-100% - 7px));
+}
+
+.custom-price-marker::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 6px solid var(--accent);
+  transition: border-top-color var(--dur-fast) var(--ease-standard);
+}
+
+.custom-price-marker-icon {
+  flex-shrink: 0;
 }
 
 .custom-price-marker:hover,
 .custom-price-marker.hovered,
 .custom-price-marker.active {
-  background-color: #0d9488;
-  color: white;
-  border-color: #0f766e;
-  transform: translate(-50%, -50%) scale(1.14);
-  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.38);
+  background: #ffffff;
+  color: var(--accent);
+  border: 2.5px solid var(--accent);
+  transform: translate(-50%, calc(-100% - 11px)) scale(1.14);
+  box-shadow: 0 0 0 4px rgba(12, 107, 99, 0.2), 0 10px 22px rgba(12, 107, 99, 0.26);
   z-index: 1000 !important;
 }
 
-/* Marker vị trí hiện tại của khách hàng (chấm tròn xanh với hiệu ứng xung sóng) */
+.custom-price-marker.active {
+  animation: marker-select-ping 600ms 1 var(--ease-standard);
+}
+
+.custom-price-marker:hover::after,
+.custom-price-marker.hovered::after,
+.custom-price-marker.active::after {
+  border-top-color: var(--accent);
+}
+
+@keyframes marker-select-ping {
+  0% {
+    box-shadow: 0 0 0 0 rgba(12, 107, 99, 0.42), 0 10px 22px rgba(12, 107, 99, 0.26);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(12, 107, 99, 0), 0 10px 22px rgba(12, 107, 99, 0.26);
+  }
+}
+
 .user-location-marker {
   background: transparent !important;
   border: none !important;
 }
 
-@keyframes pulse-ring {
-  0% {
-    transform: scale(0.6);
-    opacity: 0.9;
-  }
-  70% {
-    transform: scale(2);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(2.4);
-    opacity: 0;
-  }
-}
-
-.user-pulse-ring {
-  animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
-}
-
 .user-location-tooltip {
-  background-color: #0f172a !important;
-  color: #ffffff !important;
+  background-color: var(--text) !important;
+  color: var(--surface) !important;
   font-size: 11px !important;
-  font-weight: 700 !important;
-  border-radius: 8px !important;
+  font-weight: 600 !important;
+  border-radius: var(--radius-control) !important;
   padding: 4px 8px !important;
   border: none !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+  box-shadow: var(--shadow-card-hover) !important;
 }
 
 .user-location-tooltip::before {
-  border-top-color: #0f172a !important;
+  border-top-color: var(--text) !important;
 }
 
 /* Ẩn scrollbar ngang */
@@ -110,9 +219,154 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--border-strong);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--text-subtle);
+}
+
+/* Orchestrated Hero Entrance (single deliberate page-load moment) */
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hero-media-open {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 8% 0 round 12px);
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 round 12px);
+    transform: translateY(0);
+  }
+}
+
+.hero-reveal-1 {
+  animation: hero-rise var(--dur-hero) var(--ease-standard) both;
+}
+
+.hero-reveal-2 {
+  animation: hero-rise var(--dur-hero) var(--ease-standard) 80ms both;
+}
+
+.hero-reveal-3 {
+  animation: hero-rise var(--dur-hero) var(--ease-standard) 160ms both;
+}
+
+.hero-media-reveal {
+  animation: hero-media-open 520ms var(--ease-standard) 90ms both;
+}
+
+/* Action-driven micro-interactions */
+@keyframes heart-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.26);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-heart-pop {
+  animation: heart-pop 220ms var(--ease-snappy);
+}
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-popover-in {
+  transform-origin: top center;
+  animation: popover-in 160ms var(--ease-standard) both;
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheet-up 220ms var(--ease-standard) both;
+}
+
+@keyframes checkmark-draw {
+  from {
+    stroke-dashoffset: 48;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-checkmark-draw {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 0;
+  animation: checkmark-draw 380ms var(--ease-standard) 90ms both;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.36s var(--ease-standard) both;
+}
+
+/* Shared-element View Transitions (RoomCard -> RoomDetailPage) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 160ms;
+  animation-timing-function: var(--ease-standard);
+}
+
+::view-transition-old(room-hero-image),
+::view-transition-new(room-hero-image) {
+  animation-duration: 280ms;
+  animation-timing-function: var(--ease-standard);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

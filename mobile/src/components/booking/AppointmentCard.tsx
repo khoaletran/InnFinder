@@ -8,6 +8,7 @@ import {
   TrangThaiDatLich,
 } from "../../types/booking.types";
 import { useBookingStore } from "../../store/useBookingStore";
+import { RoommateBookingButton } from "../roommate/RoommateUI";
 
 interface AppointmentCardProps {
   item: AppointmentResponse;
@@ -330,9 +331,11 @@ export const AppointmentCard: React.FC<AppointmentCardProps> = ({
               )
             )}
 
-            {/* Nút Đánh giá / Xem đánh giá khi lịch hẹn đã Hoàn tất */}
-            {item.trangThai === "HOAN_THANH" &&
-              (reviewedRoomIds.includes(item.maPhongTro) ? (
+            {/* Nút Đánh giá / Xem đánh giá + Tìm bạn ở ghép khi lịch hẹn đã Hoàn tất */}
+            {item.trangThai === "HOAN_THANH" && (
+              <>
+                <RoommateBookingButton id={item.maDatLich} />
+                {reviewedRoomIds.includes(item.maPhongTro) ? (
                 <Button
                   variant="outline"
                   size="sm"
@@ -376,7 +379,9 @@ export const AppointmentCard: React.FC<AppointmentCardProps> = ({
                     Đánh giá
                   </Button.Label>
                 </Button>
-              ))}
+              )}
+              </>
+            )}
           </View>
         )}
       </Card>
