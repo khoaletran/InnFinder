@@ -1170,18 +1170,19 @@ public class AppointmentService {
         }
 
         phieu.setTrangThai(TrangThaiDatLich.HUY);
-        phieu.setLiDoHuy("Chủ trọ báo khách vắng mặt (No-show): Chờ đối soát 24h để bồi thường cọc");
+        phieu.setLiDoHuy("Chủ trọ báo khách vắng mặt (No-show): Chờ đối soát 24h để bồi thường 70% cọc (30% phí xử lý sàn)");
         phieuDatLichRepository.save(phieu);
 
         boolean daNop = (phieu.getKhachHang() != null) && daNopCocChoLichHen(phieu.getKhachHang().getMaNguoiDung(), maDatLich);
         if (daNop && phieu.getCoc() != null && phieu.getCoc() > 0 && phieu.getPhongTro().getChuPhongTro() != null) {
             ChuTro chuTro = phieu.getPhongTro().getChuPhongTro();
-            // Đóng băng tiền cọc: Tạo giao dịch CHO_THANH_TOAN chờ 24h đối soát / Admin duyệt
+            long landlordShare = Math.round(phieu.getCoc() * 0.70);
+            // Đóng băng tiền cọc: Tạo giao dịch CHO_THANH_TOAN chờ 24h đối soát / Admin duyệt (70% chủ trọ, 30% phí xử lý sàn)
             transactionService.taoGiaoDichLichHen(
                     chuTro.getNguoiDung(),
-                    phieu.getCoc(),
+                    landlordShare,
                     "BOI_THUONG_NO_SHOW",
-                    "Bồi thường tiền cọc (chờ đối soát 24h) do khách vắng mặt (No-show) lịch " + maDatLich,
+                    "Bồi thường 70% tiền cọc (chờ đối soát 24h; 30% phí xử lý sàn) do khách vắng mặt (No-show) lịch " + maDatLich,
                     TrangThaiGD.CHO_THANH_TOAN, phieu
             );
         }

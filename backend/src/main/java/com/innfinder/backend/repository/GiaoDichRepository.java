@@ -133,10 +133,24 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, String>, org
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"nguoiDung"})
     List<GiaoDich> findTop50ByNguoiDung_MaNguoiDungOrderByNgayGiaoDichDesc(String nguoiDungMaNguoiDung);
 
-    @Query("SELECT COALESCE(SUM(g.soTien), 0L) FROM GiaoDich g " +
+    @Query("SELECT COALESCE(SUM(CASE WHEN g.loaiGiaoDich = 'BOI_THUONG_NO_SHOW' AND p IS NOT NULL AND p.coc IS NOT NULL THEN p.coc ELSE COALESCE(g.soTien, 0L) END), 0L) " +
+           "FROM GiaoDich g LEFT JOIN g.phieuDatLich p " +
            "WHERE g.trangThai = com.innfinder.backend.entity.enums.TrangThaiGD.CHO_THANH_TOAN " +
            "AND g.loaiGiaoDich IN ('HOAN_COC', 'BOI_THUONG_NO_SHOW')")
     Long sumPendingRefundAndNoShow();
+
+    @Query("SELECT COALESCE(SUM(CASE WHEN p IS NOT NULL AND p.coc IS NOT NULL AND p.coc > g.soTien THEN (p.coc - g.soTien) ELSE 0L END), 0L) " +
+           "FROM GiaoDich g LEFT JOIN g.phieuDatLich p " +
+           "WHERE g.loaiGiaoDich = 'BOI_THUONG_NO_SHOW' " +
+           "AND g.trangThai = com.innfinder.backend.entity.enums.TrangThaiGD.THANH_CONG")
+    Long sumPlatformNoShowRevenue();
+
+    @Query("SELECT g.ngayGiaoDich, (p.coc - g.soTien), COALESCE(lp.tenLoaiPhongTro, 'Khác') " +
+           "FROM GiaoDich g JOIN g.phieuDatLich p LEFT JOIN p.phongTro pt LEFT JOIN pt.loaiPhong lp " +
+           "WHERE g.loaiGiaoDich = 'BOI_THUONG_NO_SHOW' " +
+           "AND g.trangThai = com.innfinder.backend.entity.enums.TrangThaiGD.THANH_CONG " +
+           "AND p.coc IS NOT NULL AND p.coc > g.soTien")
+    List<Object[]> findApprovedNoShowPlatformFees();
 
     @Query("SELECT g.noiDung FROM GiaoDich g " +
            "WHERE g.loaiGiaoDich = 'COC_XEM_PHONG' " +
@@ -153,7 +167,9 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, String>, org
             SELECT
                 COALESCE(SUM(CASE WHEN g.trangThai = com.innfinder.backend.entity.enums.TrangThaiGD.CHO_THANH_TOAN
                                    AND UPPER(COALESCE(g.loaiGiaoDich, '')) IN ('HOAN_COC', 'BOI_THUONG_NO_SHOW')
-                                  THEN COALESCE(g.soTien, 0L) ELSE 0L END), 0L),
+                                  THEN (CASE WHEN UPPER(COALESCE(g.loaiGiaoDich, '')) = 'BOI_THUONG_NO_SHOW' AND p IS NOT NULL AND p.coc IS NOT NULL
+                                             THEN p.coc ELSE COALESCE(g.soTien, 0L) END)
+                                  ELSE 0L END), 0L),
                 COALESCE(SUM(CASE WHEN UPPER(COALESCE(g.loaiGiaoDich, '')) = 'RUT_TIEN'
                                    AND g.trangThai = com.innfinder.backend.entity.enums.TrangThaiGD.CHO_THANH_TOAN
                                   THEN COALESCE(g.soTien, 0L) ELSE 0L END), 0L),
@@ -161,7 +177,7 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, String>, org
                                    AND g.trangThai = com.innfinder.backend.entity.enums.TrangThaiGD.CHO_THANH_TOAN
                                   THEN 1L ELSE 0L END), 0L),
                 COALESCE(SUM(CASE WHEN g.trangThai = com.innfinder.backend.entity.enums.TrangThaiGD.THANH_CONG
-                                   AND UPPER(COALESCE(g.loaiGiaoDich, '')) IN ('CONG_TIEN_COC', 'HOAN_COC', 'HOAN_TIEN_RUT')
+                                   AND UPPER(COALESCE(g.loaiGiaoDich, '')) IN ('CONG_TIEN_COC', 'HOAN_COC', 'HOAN_TIEN_RUT', 'BOI_THUONG_NO_SHOW')
                                   THEN COALESCE(g.soTien, 0L) ELSE 0L END), 0L),
                 COALESCE(SUM(CASE WHEN UPPER(COALESCE(g.loaiGiaoDich, '')) = 'RUT_TIEN'
                                    AND g.trangThai IN (
@@ -170,7 +186,7 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, String>, org
                                        com.innfinder.backend.entity.enums.TrangThaiGD.THAT_BAI
                                    )
                                   THEN COALESCE(g.soTien, 0L) ELSE 0L END), 0L)
-            FROM GiaoDich g
+            FROM GiaoDich g LEFT JOIN g.phieuDatLich p
             WHERE (:hasFilter = false OR (
                 g.ngayGiaoDich IS NOT NULL
                 AND (:year IS NULL OR YEAR(g.ngayGiaoDich) = :year)

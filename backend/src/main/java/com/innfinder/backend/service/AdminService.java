@@ -631,13 +631,28 @@ public class AdminService {
             tongSoDuViChuTro = Math.max(0L, landlordCredits - landlordDebits);
         }
 
+        List<Object[]> noShowFeeRows = giaoDichRepository.findApprovedNoShowPlatformFees();
+        List<NoShowRevenueRow> noShowRevenues = new ArrayList<>();
+        if (noShowFeeRows != null) {
+            for (Object[] row : noShowFeeRows) {
+                if (row == null || row.length < 3) continue;
+                LocalDateTime txTime = row[0] instanceof LocalDateTime t ? t : null;
+                long fee = toLong(row[1]);
+                if (fee <= 0 || !matchesDateFilter(txTime, day, month, year)) continue;
+                String roomTypeName = row[2] != null ? String.valueOf(row[2]) : "Khác";
+                tongDoanhThu += fee;
+                revenueByType.merge(roomTypeName, fee, Long::sum);
+                noShowRevenues.add(new NoShowRevenueRow(txTime, fee));
+            }
+        }
+
         // Tổng quỹ đang luân chuyển thuộc nghĩa vụ người dùng = Cọc tạm giữ + Ví chủ trọ + Chờ duyệt rút
         long tongQuyHeThong = quyTamGiuCoc + tongSoDuViChuTro + quyChoRut;
         // Tổng tiền thực tế trong két = Quỹ đang luân chuyển + Doanh thu hoa hồng sàn tích lũy
         long tongQuyThucTe = tongQuyHeThong + tongDoanhThu;
 
         List<AdminStatisticsResponseDTO.RevenuePointDTO> bieuDoDoanhThu =
-                buildRevenueChart(completedAppointments, periodAppointments, day, month, year, cacNamCoDuLieu);
+                buildRevenueChart(completedAppointments, periodAppointments, noShowRevenues, day, month, year, cacNamCoDuLieu);
 
         // 5. Tracking phễu hành vi & Ma trận Cung-Cầu-Hoa hồng theo loại phòng
         long luotTimKiemAi = 0L;
@@ -780,9 +795,12 @@ public class AdminService {
         return day == null || date.getDayOfMonth() == day;
     }
 
+    private record NoShowRevenueRow(LocalDateTime time, long fee) {}
+
     private List<AdminStatisticsResponseDTO.RevenuePointDTO> buildRevenueChart(
             List<AppointmentStatRow> completedAppointments,
             List<AppointmentStatRow> periodAppointments,
+            List<NoShowRevenueRow> noShowRevenues,
             Integer day,
             Integer month,
             Integer year,
@@ -807,6 +825,7 @@ public class AdminService {
                 int idx = Math.min(5, Math.max(0, t.getHour() / 4));
                 accumulateBookingBucket(buckets, slotLabels[idx]);
             }
+            applyNoShowRevenue(buckets, noShowRevenues, day, month, year);
             return toChartPoints(buckets);
         }
 
@@ -830,6 +849,7 @@ public class AdminService {
                 String key = String.format("%02d/%02d", t.getDayOfMonth(), t.getMonthValue());
                 accumulateBookingBucket(buckets, key);
             }
+            applyNoShowRevenue(buckets, noShowRevenues, day, month, year);
             return toChartPoints(buckets);
         }
 
@@ -853,6 +873,7 @@ public class AdminService {
                 String key = String.format("Ngày %02d", t.getDayOfMonth());
                 accumulateBookingBucket(buckets, key);
             }
+            applyNoShowRevenue(buckets, noShowRevenues, day, month, year);
             return toChartPoints(buckets);
         }
 
@@ -872,6 +893,7 @@ public class AdminService {
                 String key = String.format("%02d/%d", t.getMonthValue(), t.getYear());
                 accumulateBookingBucket(buckets, key);
             }
+            applyNoShowRevenue(buckets, noShowRevenues, day, month, year);
             return toChartPoints(buckets);
         }
 
@@ -908,6 +930,7 @@ public class AdminService {
                     accumulateBookingBucket(buckets, key);
                 }
             }
+            applyNoShowRevenue(buckets, noShowRevenues, day, month, year);
             return toChartPoints(buckets);
         }
 
@@ -927,6 +950,7 @@ public class AdminService {
                 String key = String.format("%02d/%02d", t.getDayOfMonth(), t.getMonthValue());
                 accumulateBookingBucket(buckets, key);
             }
+            applyNoShowRevenue(buckets, noShowRevenues, day, month, year);
             return toChartPoints(buckets);
         }
 
@@ -948,6 +972,7 @@ public class AdminService {
                 String key = String.format("%02d/%02d/%d", t.getDayOfMonth(), t.getMonthValue(), t.getYear());
                 accumulateBookingBucket(buckets, key);
             }
+            applyNoShowRevenue(buckets, noShowRevenues, day, month, year);
             return toChartPoints(buckets);
         }
 
@@ -956,6 +981,9 @@ public class AdminService {
         for (AppointmentStatRow p : completedAppointments) {
             LocalDateTime t = p.resolveTime();
             if (t != null) dates.add(t.toLocalDate());
+        }
+        for (NoShowRevenueRow r : noShowRevenues) {
+            if (r.time() != null) dates.add(r.time().toLocalDate());
         }
         for (LocalDate d : dates) {
             buckets.put(String.format("%02d/%02d/%d", d.getDayOfMonth(), d.getMonthValue(), d.getYear()),
@@ -975,7 +1003,41 @@ public class AdminService {
                 accumulateBookingBucket(buckets, key);
             }
         }
+        applyNoShowRevenue(buckets, noShowRevenues, day, month, year);
         return toChartPoints(buckets);
+    }
+
+    private void applyNoShowRevenue(
+            Map<String, long[]> buckets,
+            List<NoShowRevenueRow> noShowRevenues,
+            Integer day,
+            Integer month,
+            Integer year
+    ) {
+        if (noShowRevenues == null || noShowRevenues.isEmpty()) return;
+        for (NoShowRevenueRow row : noShowRevenues) {
+            LocalDateTime t = row.time();
+            if (t == null || row.fee() <= 0) continue;
+            String key;
+            if (day != null && month != null && year != null) {
+                String[] slotLabels = {"00h–04h", "04h–08h", "08h–12h", "12h–16h", "16h–20h", "20h–24h"};
+                key = slotLabels[Math.min(5, Math.max(0, t.getHour() / 4))];
+            } else if (day == null && month != null && year != null) {
+                key = String.format("%02d/%02d", t.getDayOfMonth(), t.getMonthValue());
+            } else if (day == null && month != null) {
+                key = String.format("Ngày %02d", t.getDayOfMonth());
+            } else if (day == null) {
+                key = String.format("%02d/%d", t.getMonthValue(), t.getYear());
+            } else if (month == null && year != null) {
+                key = String.format("%02d/%02d", t.getDayOfMonth(), t.getMonthValue());
+            } else {
+                key = String.format("%02d/%02d/%d", t.getDayOfMonth(), t.getMonthValue(), t.getYear());
+            }
+            long[] entry = buckets.get(key);
+            if (entry != null) {
+                entry[0] += row.fee();
+            }
+        }
     }
 
     private void accumulateBucket(Map<String, long[]> buckets, String key, Long phiThu) {
@@ -1601,7 +1663,8 @@ public class AdminService {
 
     private long calculateTotalActualTreasury() {
         long soDuViChuTro = safeLong(chuTroRepository.sumTotalSoDu());
-        long tongDoanhThu = safeLong(phieuDatLichRepository.sumPhiThuByTrangThai(TrangThaiDatLich.HOAN_THANH));
+        long tongDoanhThu = safeLong(phieuDatLichRepository.sumPhiThuByTrangThai(TrangThaiDatLich.HOAN_THANH))
+                + safeLong(giaoDichRepository.sumPlatformNoShowRevenue());
         long cocTamGiu = safeLong(phieuDatLichRepository.sumActiveHeldDeposit())
                 + safeLong(giaoDichRepository.sumPendingRefundAndNoShow());
         long quyChoRut = safeLong(giaoDichRepository.sumSoTienByLoaiAndTrangThai("RUT_TIEN", TrangThaiGD.CHO_THANH_TOAN));
