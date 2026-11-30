@@ -3,7 +3,9 @@ import type { InternalAxiosRequestConfig } from 'axios';
 import type { ApiResponse } from '@/types/api.types';
 import { useAuthStore } from '@/store/useAuthStore';
 
-export const BASE_URL = "http://localhost:8080";
+const DEFAULT_API_URL = 'https://innfinder-backend.onrender.com';
+const envApiUrl = import.meta.env.VITE_API_URL?.trim();
+export const BASE_URL = (envApiUrl || DEFAULT_API_URL).replace(/\/+$/, '');
 const TOKEN_KEY = 'innfinder_jwt_token';
 
 export const tokenStorage = {
