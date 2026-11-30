@@ -39,6 +39,7 @@ public class Tour360Service {
     private final ChuTroRepository chuTroRepository;
     private final CloudinaryService cloudinaryService;
     private final ObjectMapper objectMapper;
+    private final RoomAccessService roomAccessService;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private AiTrackingService aiTrackingService;
@@ -124,6 +125,9 @@ public class Tour360Service {
     public Tour360Response getTourById(String maTour) {
         PhongTroTour360 tour = tourRepository.findById(maTour)
                 .orElseThrow(() -> new AppException(ErrorCode.TOUR_360_NOT_FOUND));
+        if (!roomAccessService.isOwnerOrAdmin(tour.getChuTro())) {
+            roomAccessService.requireViewAccess(tour.getPhongTro());
+        }
         if (aiTrackingService != null && tour.getPhongTro() != null) {
             aiTrackingService.recordRoomBehavior("TOUR_360_VIEW", tour.getPhongTro().getMaPhongTro(), SecurityUtils.getCurrentUsername());
         }
@@ -132,6 +136,9 @@ public class Tour360Service {
 
     @Transactional(readOnly = true)
     public Tour360Response getRoomTour(String maPhongTro) {
+        PhongTro room = phongTroRepository.findByMaPhongTro(maPhongTro)
+                .orElseThrow(() -> new AppException(ErrorCode.ROOM_NOT_FOUND));
+        roomAccessService.requireViewAccess(room);
         return tourRepository
                 .findFirstByPhongTro_MaPhongTroOrderByUpdatedAtDesc(maPhongTro)
                 .map(tour -> {

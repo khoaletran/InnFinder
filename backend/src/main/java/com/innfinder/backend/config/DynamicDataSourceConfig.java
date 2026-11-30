@@ -37,10 +37,10 @@ public class DynamicDataSourceConfig {
     @Value("${innfinder.datasource.cloud.url:jdbc:mariadb://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/innfinder_db?sslMode=verify-full&useUnicode=true&characterEncoding=utf8mb4}")
     private String cloudUrl;
 
-    @Value("${innfinder.datasource.cloud.username:2M9hAfunUGrqrV1.root}")
+    @Value("${innfinder.datasource.cloud.username:}")
     private String cloudUsername;
 
-    @Value("${innfinder.datasource.cloud.password:U12Zrx07qHoBBASg}")
+    @Value("${innfinder.datasource.cloud.password:}")
     private String cloudPassword;
 
     @Value("${innfinder.datasource.cloud.host:gateway01.ap-southeast-1.prod.aws.tidbcloud.com}")
@@ -70,6 +70,17 @@ public class DynamicDataSourceConfig {
                 return buildLocalDataSource();
             }
             log.warn("[InnFinder DB] ⚠️ Chế độ LOCAL nhưng localhost:3307 chưa mở (Docker chưa chạy). Đang thử fallback sang Cloud DB...");
+        }
+
+        boolean hasCloudCreds = cloudUsername != null && !cloudUsername.isBlank()
+                && cloudPassword != null && !cloudPassword.isBlank();
+        if (!hasCloudCreds) {
+            if ("CLOUD".equalsIgnoreCase(dbMode)) {
+                throw new IllegalStateException(
+                        "Thiếu biến môi trường INNFINDER_CLOUD_DB_USER / INNFINDER_CLOUD_DB_PASSWORD cho chế độ CLOUD");
+            }
+            log.warn("[InnFinder DB] Chưa cấu hình thông tin xác thực Cloud DB. Đang chuyển sang Docker Local (localhost:3307)...");
+            return buildLocalDataSource();
         }
 
         log.info("==================================================================");

@@ -1,5 +1,6 @@
 package com.innfinder.backend.security;
 
+import jakarta.annotation.PostConstruct;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -15,11 +16,20 @@ import java.util.Date;
 @Component
 public class JwtTokenProvider {
 
-    @Value("${app.jwt-secret:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}")
+    @Value("${app.jwt-secret}")
     private String jwtSecret;
 
     @Value("${app.jwt-expiration-milliseconds:86400000}")
     private long jwtExpirationDate;
+
+    @PostConstruct
+    void validateSigningKey() {
+        try {
+            key();
+        } catch (RuntimeException exception) {
+            throw new IllegalStateException("APP_JWT_SECRET must be a Base64 key of at least 256 bits");
+        }
+    }
 
     private Key key(){
         return Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret));

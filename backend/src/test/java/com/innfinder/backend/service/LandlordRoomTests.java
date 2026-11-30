@@ -18,7 +18,7 @@ class LandlordRoomTests {
     private final LoaiPhongTroRepository types = mock(LoaiPhongTroRepository.class);
     private final TienIchRepository amenities = mock(TienIchRepository.class);
     private final ChuTroRepository owners = mock(ChuTroRepository.class);
-    private final RoomService service = new RoomService(rooms, types, amenities, owners, mock(CloudinaryService.class));
+    private final RoomService service = new RoomService(rooms, types, amenities, owners, mock(CloudinaryService.class), mock(RoomAccessService.class));
     private ChuTro owner;
     private PhongTro room;
     @BeforeEach void setup() {

@@ -820,7 +820,14 @@ class AppointmentNoShowAndExpiryTest {
         when(giaoDichRepository.existsDepositByMaDatLich(khachHang.getMaNguoiDung(), phieu.getMaDatLich())).thenReturn(false);
         when(phieuDatLichRepository.save(any(PhieuDatLich.class))).thenAnswer(i -> i.getArgument(0));
 
-        var status = appointmentService.kiemTraTrangThaiCoc(phieu.getMaDatLich());
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.UsernamePasswordAuthenticationToken("khach_hang", null, List.of()));
+        com.innfinder.backend.dto.appointment.DepositStatusResponse status;
+        try {
+            status = appointmentService.kiemTraTrangThaiCoc(phieu.getMaDatLich());
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
 
         assertEquals("HUY", status.getTrangThaiLich());
         assertFalse(status.isConHieuLuc());

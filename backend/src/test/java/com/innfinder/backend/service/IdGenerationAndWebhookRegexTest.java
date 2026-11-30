@@ -81,7 +81,7 @@ class IdGenerationAndWebhookRegexTest {
         ChuTroRepository chuTroRepo = mock(ChuTroRepository.class);
         CloudinaryService cloudinaryService = mock(CloudinaryService.class);
 
-        RoomService roomService = new RoomService(roomRepo, lptRepo, tiRepo, chuTroRepo, cloudinaryService);
+        RoomService roomService = new RoomService(roomRepo, lptRepo, tiRepo, chuTroRepo, cloudinaryService, org.mockito.Mockito.mock(RoomAccessService.class));
 
         NguoiDung user = NguoiDung.builder().maNguoiDung("ND281120260001").tenDangNhap("chutro").chuTro(true).build();
         ChuTro landlord = ChuTro.builder().maChuTro("ND281120260001").nguoiDung(user).diemUyTin(100).soDu(0L).build();

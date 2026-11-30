@@ -46,6 +46,7 @@ public class RoomService {
     private final TienIchRepository tienIchRepository;
     private final ChuTroRepository chuTroRepository;
     private final CloudinaryService cloudinaryService;
+    private final RoomAccessService roomAccessService;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private HinhAnhRepository hinhAnhRepository;
@@ -145,6 +146,7 @@ public class RoomService {
     public RoomDetailResponse getRoomDetail(String maPhongTro) {
         PhongTro room = phongTroRepository.findByMaPhongTro(maPhongTro)
                 .orElseThrow(() -> new AppException(ErrorCode.ROOM_NOT_FOUND));
+        roomAccessService.requireViewAccess(room);
         if (aiTrackingService != null) {
             aiTrackingService.recordRoomBehavior("ROOM_VIEW", room.getMaPhongTro(), SecurityUtils.getCurrentUsername());
         }

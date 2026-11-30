@@ -126,7 +126,7 @@ public class RoommateService {
     }
 
     public Page<Comment> comments(String id, int limit, String cursor) {
-        requirePost(rtdb.get("baiOGhep/" + id, SINGLE_MAP));
+        detail(id);
         Map<String, Map<String, Object>> raw = rtdb.get("binhLuanOGhep/" + id, MAP_OF_DOCS);
         if (raw == null || raw.isEmpty()) {
             return new Page<>(List.of(), null);

@@ -165,9 +165,16 @@ class AppointmentControllerTest {
         when(appointmentService.kiemTraTrangThaiCoc("DL999999999999"))
                 .thenThrow(new AppException(ErrorCode.APPOINTMENT_NOT_FOUND));
 
-        mockMvc.perform(get("/api/appointments/DL999999999999/deposit-status"))
+        mockMvc.perform(get("/api/appointments/DL999999999999/deposit-status")
+                        .header("Authorization", "Bearer " + mockCustomerJwt("khach01")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value(ErrorCode.APPOINTMENT_NOT_FOUND.getMessage()));
+    }
+    @Test
+    void depositStatus_withoutToken_returns401() throws Exception {
+        mockMvc.perform(get("/api/appointments/DL202611300001/deposit-status"))
+                .andExpect(status().isUnauthorized());
+        org.mockito.Mockito.verifyNoInteractions(appointmentService);
     }
 }

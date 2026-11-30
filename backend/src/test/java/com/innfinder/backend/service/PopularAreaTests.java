@@ -10,7 +10,7 @@ import static org.mockito.Mockito.*;
 class PopularAreaTests {
     private final PhongTroRepository rooms = mock(PhongTroRepository.class);
     private final RoomService service = new RoomService(rooms, mock(LoaiPhongTroRepository.class),
-            mock(TienIchRepository.class), mock(ChuTroRepository.class), mock(CloudinaryService.class));
+            mock(TienIchRepository.class), mock(ChuTroRepository.class), mock(CloudinaryService.class), mock(RoomAccessService.class));
 
     private PhongTro room(String address, Long price, List<HinhAnh> images) {
         return PhongTro.builder().diaChi(address).giaThue(price).hinhAnh(images).build();

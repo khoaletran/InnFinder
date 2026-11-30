@@ -1,0 +1,244 @@
+// InnFinder Database Schema (TiDB / MariaDB - Flyway V1..V19)
+// Import directly into https://dbdiagram.io to edit or export
+
+Project InnFinder {
+  database_type: 'MySQL'
+  Note: 'Hệ thống tìm kiếm, đặt lịch xem phòng trọ và quản lý cọc giữ chân (21 bảng + 1 view)'
+}
+
+// 1. Tài khoản, Chủ trọ & Uy tín
+Table nguoi_dung {
+  ma_nguoi_dung varchar(50) [pk]
+  ten_dang_nhap varchar(50) [not null, unique]
+  ho_va_ten varchar(100)
+  mat_khau varchar(255) [not null]
+  email varchar(100) [not null, unique]
+  sdt varchar(15) [not null]
+  cccd varchar(12)
+  vai_tro enum('QUAN_TRI', 'KHACH_HANG') [not null]
+  hinh_dai_dien varchar(500)
+  thoi_gian_mo_tai_khoan date [not null]
+  chu_tro boolean [default: false]
+  trang_thai_khoa boolean [default: false]
+}
+
+Table chu_tro {
+  ma_chu_tro varchar(50) [pk, ref: - nguoi_dung.ma_nguoi_dung]
+  diem_uy_tin int [default: 100]
+  so_du bigint [default: 0]
+  tam_an_den datetime
+}
+
+Table tai_khoan_ngan_hang {
+  id bigint [pk, increment]
+  ma_nguoi_dung varchar(50) [not null, ref: > nguoi_dung.ma_nguoi_dung]
+  so_tai_khoan varchar(50) [not null]
+  ten_ngan_hang varchar(100) [not null]
+  ten_chu_tai_khoan varchar(100)
+  mac_dinh boolean [not null, default: false]
+}
+
+Table yeu_cau_chu_tro {
+  ma_yeu_cau varchar(50) [pk]
+  ma_nguoi_dung varchar(50) [not null, ref: > nguoi_dung.ma_nguoi_dung]
+  cccd varchar(12) [not null]
+  anh_cccd_truoc varchar(500) [not null]
+  anh_cccd_sau varchar(500) [not null]
+  ten_ngan_hang varchar(100) [not null]
+  so_tai_khoan varchar(50) [not null]
+  ten_chu_tai_khoan varchar(100) [not null]
+  ngay_gui datetime [not null]
+  ngay_duyet datetime
+  trang_thai enum('CHO_DUYET', 'DA_DUYET', 'TU_CHOI') [not null]
+  ly_do_tu_choi text
+}
+
+Table lich_su_diem_uy_tin {
+  id bigint [pk, increment]
+  ma_chu_tro varchar(50) [not null, ref: > chu_tro.ma_chu_tro]
+  bien_dong int [not null]
+  diem_truoc int [not null]
+  diem_sau int [not null]
+  loai_su_kien varchar(50) [not null]
+  ma_tham_chieu varchar(64)
+  ly_do varchar(500) [not null]
+  thoi_gian datetime [not null]
+}
+
+// 2. Danh mục, Biểu phí & Phòng trọ
+Table loai_phong_tro {
+  ma_lpt varchar(50) [pk]
+  ten_loai_phong_tro varchar(100) [not null]
+  mo_ta text
+}
+
+Table coc {
+  ma_coc varchar(50) [pk]
+  ma_lpt varchar(50) [not null, unique, ref: - loai_phong_tro.ma_lpt]
+  so_tien_coc int [not null]
+}
+
+Table phi_thu {
+  ma_phi_thu varchar(50) [pk]
+  ma_coc varchar(50) [not null, unique, ref: - coc.ma_coc]
+  phi int [not null]
+}
+
+Table lich_su_bieu_phi {
+  id bigint [pk, increment]
+  ma_lpt varchar(50) [not null]
+  ten_loai_phong varchar(255) [not null]
+  coc_cu int [not null]
+  coc_moi int [not null]
+  phi_cu int [not null]
+  phi_moi int [not null]
+  ly_do varchar(500) [not null]
+  nguoi_sua varchar(150) [not null]
+  thoi_gian datetime [not null]
+}
+
+Table tien_ich {
+  ma_tien_ich varchar(50) [pk]
+  ten_tien_ich varchar(100) [not null]
+  mo_ta text
+}
+
+Table phong_tro {
+  ma_phong_tro varchar(50) [pk]
+  ma_chu_tro varchar(50) [not null, ref: > chu_tro.ma_chu_tro]
+  ma_lpt varchar(50) [not null, ref: > loai_phong_tro.ma_lpt]
+  gia_thue bigint [not null]
+  dien_tich int [not null]
+  mo_ta text
+  so_nguoi int [not null]
+  thoi_gian_dang datetime [not null]
+  trang_thai enum('HUY', 'CHO_DUYET', 'DA_DUYET', 'HOAN_THANH') [not null]
+  dia_chi varchar(255) [not null]
+  kinh_do varchar(50)
+  vi_do varchar(50)
+  coc_phong bigint [default: 0]
+  tam_an boolean [not null, default: false]
+  gia_dien bigint [not null, default: 0]
+  gia_nuoc_gia bigint [not null, default: 0]
+  gia_nuoc_theo_nguoi boolean [not null, default: false]
+}
+
+Table hinh_anh {
+  ma_hinh_anh varchar(50) [pk]
+  ma_phong_tro varchar(50) [not null, ref: > phong_tro.ma_phong_tro]
+  url varchar(500) [not null]
+  thu_tu_anh int [default: 0]
+  la_dai_dien boolean [default: false]
+}
+
+Table tien_ich_phong {
+  ma_phong_tro varchar(50) [pk, ref: > phong_tro.ma_phong_tro]
+  ma_tien_ich varchar(50) [pk, ref: > tien_ich.ma_tien_ich]
+}
+
+Table phong_yeu_thich {
+  ma_khach_hang varchar(50) [pk, ref: > nguoi_dung.ma_nguoi_dung]
+  ma_phong_tro varchar(50) [pk, ref: > phong_tro.ma_phong_tro]
+}
+
+// 3. Đặt lịch, Giao dịch, Đánh giá & Khiếu nại
+Table phieu_dat_lich {
+  ma_dat_lich varchar(50) [pk]
+  ma_khach_hang varchar(50) [not null, ref: > nguoi_dung.ma_nguoi_dung]
+  ma_phong_tro varchar(50) [not null, ref: > phong_tro.ma_phong_tro]
+  ngay_hen datetime [not null]
+  thoi_gian_dat datetime [not null]
+  trang_thai enum('CHO_XAC_NHAN', 'HUY', 'XAC_NHAN', 'HOAN_THANH') [not null]
+  coc bigint [default: 0]
+  phi_thu bigint [default: 0]
+  da_nhan_lai_coc boolean [not null, default: false]
+  khach_hang_dong_y boolean
+  chu_tro_dong_y boolean
+  li_do_huy text
+}
+
+Table giao_dich {
+  ma_giao_dich varchar(50) [pk]
+  ma_nguoi_dung varchar(50) [not null, ref: > nguoi_dung.ma_nguoi_dung]
+  ma_dat_lich varchar(50) [ref: > phieu_dat_lich.ma_dat_lich]
+  so_tien bigint [not null]
+  loai_giao_dich varchar(50)
+  noi_dung text
+  ma_tham_chieu_ngan_hang varchar(100)
+  ngan_hang_nhan varchar(100)
+  tai_khoan_nhan varchar(50)
+  ten_nguoi_nhan varchar(100)
+  coc_goc bigint
+  phi_hoa_hong bigint
+  ngay_giao_dich datetime [not null]
+  trang_thai enum('CHO_THANH_TOAN', 'THANH_CONG', 'THAT_BAI', 'HOAN_TIEN') [not null]
+}
+
+Table danh_gia {
+  ma_danh_gia varchar(50) [pk]
+  ma_nguoi_dung varchar(50) [not null, ref: > nguoi_dung.ma_nguoi_dung]
+  ma_phong_tro varchar(50) [not null, ref: > phong_tro.ma_phong_tro]
+  diem int [not null]
+  noi_dung text
+  ngay_danh_gia datetime [not null]
+}
+
+Table phieu_khieu_nai {
+  ma_khieu_nai varchar(50) [pk]
+  ma_nguoi_gui varchar(50) [not null, ref: > nguoi_dung.ma_nguoi_dung]
+  doi_tuong_khieu_nai varchar(50) [not null, ref: > nguoi_dung.ma_nguoi_dung]
+  nguoi_duyet varchar(50) [ref: > nguoi_dung.ma_nguoi_dung]
+  van_de varchar(255) [not null]
+  hinh_anh varchar(500)
+  ngay_gui datetime [not null]
+  trang_thai enum('CHO_DUYET', 'DANG_XU_LY', 'DA_XU_LI') [not null]
+  muc_do_uu_tien int [default: 1]
+  muc_do_vi_pham enum('NHE', 'TRUNG_BINH', 'NANG') [not null]
+  ket_qua text
+}
+
+// 4. AI Search, Tracking & Tour 360
+Table phong_tro_vector {
+  ma_phong_tro varchar(50) [pk, ref: - phong_tro.ma_phong_tro]
+  content_hash varchar(64)
+  embedding_json mediumtext [not null]
+  created_at datetime
+  updated_at datetime
+}
+
+Table phong_tro_tour_360 {
+  ma_tour varchar(50) [pk]
+  ma_phong_tro varchar(50) [ref: > phong_tro.ma_phong_tro]
+  ma_chu_tro varchar(50) [not null, ref: > chu_tro.ma_chu_tro]
+  start_node_id varchar(64)
+  tour_config_json mediumtext [not null]
+  node_count int [not null, default: 0]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table ai_usage_log {
+  id bigint [pk, increment]
+  trace_id varchar(36) [not null]
+  feature varchar(40) [not null]
+  intent varchar(32)
+  search_mode varchar(24)
+  model varchar(64) [not null]
+  is_fallback boolean [not null, default: false]
+  cache_hit boolean [not null, default: false]
+  ma_nguoi_dung varchar(14)
+  ma_phong_tro varchar(14)
+  prompt_tokens int [not null, default: 0]
+  completion_tokens int [not null, default: 0]
+  thought_tokens int [not null, default: 0]
+  total_tokens int [not null, default: 0]
+  latency_ms bigint [not null, default: 0]
+  status varchar(24) [not null]
+  error_code varchar(50)
+  metadata_summary varchar(255)
+  created_at datetime [not null]
+}
+
+Ref: lich_su_bieu_phi.ma_lpt > loai_phong_tro.ma_lpt
+Ref: ai_usage_log.ma_nguoi_dung > nguoi_dung.ma_nguoi_dung
+Ref: ai_usage_log.ma_phong_tro > phong_tro.ma_phong_tro

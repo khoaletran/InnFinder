@@ -18,6 +18,8 @@ import com.innfinder.backend.entity.enums.TrangThaiPhongTro;
 import com.innfinder.backend.exception.AppException;
 import com.innfinder.backend.exception.ErrorCode;
 import com.innfinder.backend.realtime.RealtimePublisher;
+import com.innfinder.backend.security.SecurityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
 import com.innfinder.backend.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
@@ -223,9 +225,17 @@ public class AppointmentService {
      */
     @Transactional
     public DepositStatusResponse kiemTraTrangThaiCoc(String maDatLich) {
+        String username = SecurityUtils.getCurrentUsername();
+        if (username == null) throw new AppException(ErrorCode.UNAUTHENTICATED);
         PhieuDatLich phieu = phieuDatLichRepository.findById(maDatLich)
                 .orElseThrow(() -> new AppException(ErrorCode.APPOINTMENT_NOT_FOUND));
 
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream().anyMatch(a -> "ROLE_QUAN_TRI".equals(a.getAuthority()));
+        boolean isCustomer = phieu.getKhachHang() != null && username.equals(phieu.getKhachHang().getTenDangNhap());
+        ChuTro owner = phieu.getPhongTro() != null ? phieu.getPhongTro().getChuPhongTro() : null;
+        boolean isOwner = owner != null && owner.getNguoiDung() != null && username.equals(owner.getNguoiDung().getTenDangNhap());
+        if (!isAdmin && !isCustomer && !isOwner) throw new AppException(ErrorCode.ACCESS_DENIED);
         phieu = kiemTraVaTuDongHuyQuaHan(phieu);
 
         boolean hasDeposit = phieu.getCoc() != null && phieu.getCoc() > 0;

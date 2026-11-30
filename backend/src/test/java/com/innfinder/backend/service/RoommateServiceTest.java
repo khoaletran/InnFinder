@@ -201,4 +201,20 @@ class RoommateServiceTest {
     private void assertError(ErrorCode expected, Runnable action) {
         assertEquals(expected, assertThrows(AppException.class, action::run).getErrorCode());
     }
+    @Test
+    void hiddenPostCommentsFollowDetailVisibility() {
+        var owner = user("owner", "ND010120260001");
+        user("visitor", "ND010120260002");
+        var booking = booking("DL123", owner, TrangThaiDatLich.HOAN_THANH);
+        login("owner");
+        String id = service.create(booking.getMaDatLich(), input);
+        service.comment(id, new CommentInput("Private after moderation", null));
+        service.adminHide(id, "Moderated");
+        login("visitor");
+        assertError(ErrorCode.ROOMMATE_NOT_FOUND, () -> service.comments(id, 20, null));
+        SecurityContextHolder.clearContext();
+        assertError(ErrorCode.ROOMMATE_NOT_FOUND, () -> service.comments(id, 20, null));
+        login("owner");
+        assertEquals(1, service.comments(id, 20, null).items().size());
+    }
 }

@@ -16,6 +16,9 @@ import java.util.List;
 import java.util.Optional;
 
 public interface PhieuDatLichRepository extends JpaRepository<PhieuDatLich, String> {
+    boolean existsByPhongTro_MaPhongTroAndKhachHang_TenDangNhapAndTrangThaiIn(
+            String roomId, String username, java.util.List<TrangThaiDatLich> statuses);
+
     @Query(value = "SELECT ma_dat_lich FROM phieu_dat_lich WHERE ma_dat_lich LIKE CONCAT(:prefix, '%') ORDER BY CHAR_LENGTH(ma_dat_lich) DESC, ma_dat_lich DESC LIMIT 1", nativeQuery = true)
     String findMaxMaDatLichByPrefix(@Param("prefix") String prefix);
 

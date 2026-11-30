@@ -49,7 +49,7 @@ public class BankingWebhookService {
     @Value("${sepay.enabled:false}")
     private boolean sepayEnabled = true;
 
-    @Value("${sepay.api-key:sepay_innfinder_secret_key_2026}")
+    @Value("${sepay.api-key:}")
     private String sepayApiKey;
 
     @Value("${casso.enabled:true}")

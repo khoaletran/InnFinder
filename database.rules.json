@@ -1,29 +1,29 @@
 {
   "rules": {
     "baiOGhep": {
-      ".read": true,
-      ".write": true,
+      ".read": false,
+      ".write": false,
       ".indexOn": ["trangThai", "taoLuc", "maNguoiDung"]
     },
     "baiOGhepDangMo": {
-      ".read": true,
-      ".write": true
+      ".read": false,
+      ".write": false
     },
     "binhLuanOGhep": {
-      ".read": true,
-      ".write": true
+      ".read": false,
+      ".write": false
     },
     "dangKyOGhep": {
-      ".read": true,
-      ".write": true
+      ".read": false,
+      ".write": false
     },
     "dangKyCuaToi": {
-      ".read": true,
-      ".write": true
+      ".read": false,
+      ".write": false
     },
     "chats": {
-      ".read": true,
-      ".write": true,
+      ".read": false,
+      ".write": false,
       "$channelId": {
         "meta": {
           ".indexOn": ["updatedAtMs", "authorId", "applicantId"]
