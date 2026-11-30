@@ -79,6 +79,10 @@ public enum ErrorCode {
 
     // --- BIỂU PHÍ CỌC & HOA HỒNG SÀN ---
     ROOM_TYPE_NOT_FOUND("Không tìm thấy loại phòng trọ", HttpStatus.NOT_FOUND),
+    ROOM_TYPE_EXISTED("Tên loại phòng trọ đã tồn tại", HttpStatus.BAD_REQUEST),
+    ROOM_TYPE_IN_USE("Không thể xóa loại phòng đang được sử dụng bởi phòng trọ", HttpStatus.BAD_REQUEST),
+    AMENITY_EXISTED("Tên tiện ích đã tồn tại", HttpStatus.BAD_REQUEST),
+    AMENITY_IN_USE("Không thể xóa tiện ích đang được sử dụng bởi phòng trọ", HttpStatus.BAD_REQUEST),
     INVALID_DEPOSIT_FEE("Tiền cọc giữ chân phải từ 50.000 đến 2.000.000 VNĐ và phí hoa hồng phải nhỏ hơn tiền cọc", HttpStatus.BAD_REQUEST),
     DEPOSIT_AMOUNT_STEP_INVALID("Số tiền cọc và phí hoa hồng phải là bội số của 1.000 VNĐ", HttpStatus.BAD_REQUEST),
     COMMISSION_RATE_EXCEEDED("Mức phí hoa hồng sàn không được vượt quá 30% tiền cọc giữ chân", HttpStatus.BAD_REQUEST),

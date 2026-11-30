@@ -8,6 +8,7 @@ package com.innfinder.backend.repository;
 
 import com.innfinder.backend.entity.TienIch;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 /*
@@ -18,4 +19,8 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public interface TienIchRepository extends JpaRepository<TienIch, String> {
+    boolean existsByTenTienIchIgnoreCase(String tenTienIch);
+
+    @Query("SELECT MAX(t.maTienIch) FROM TienIch t WHERE t.maTienIch LIKE 'TI%'")
+    String findMaxMaTienIch();
 }

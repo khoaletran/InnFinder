@@ -35,6 +35,10 @@ public interface PhongTroRepository extends JpaRepository<PhongTro, String>, Jpa
     @Query("SELECT p FROM PhongTro p WHERE p.trangThai = com.innfinder.backend.entity.enums.TrangThaiPhongTro.DA_DUYET AND p.tamAn = false AND (p.chuPhongTro.tamAnDen IS NULL OR p.chuPhongTro.tamAnDen <= CURRENT_TIMESTAMP) ORDER BY p.maPhongTro")
     List<PhongTro> findPublicRoomsForAreaStats();
 
+    boolean existsByLoaiPhong_MaLpt(String maLpt);
+
+    boolean existsByDsTienIch_MaTienIch(String maTienIch);
+
     @Override
     @EntityGraph(attributePaths = {"loaiPhong", "chuPhongTro"})
     Page<PhongTro> findAll(Specification<PhongTro> spec, Pageable pageable);

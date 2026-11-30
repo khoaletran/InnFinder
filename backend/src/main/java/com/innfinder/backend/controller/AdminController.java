@@ -8,6 +8,7 @@ import com.innfinder.backend.dto.request.ComplaintResolveDTO;
 import com.innfinder.backend.dto.request.CreateAdminRequest;
 import com.innfinder.backend.dto.request.RejectLandlordRequestDTO;
 import com.innfinder.backend.dto.request.RejectRoomRequestDTO;
+import com.innfinder.backend.dto.request.RoomTypeCreateRequest;
 import com.innfinder.backend.dto.request.UpdateDepositFeeRequest;
 import com.innfinder.backend.dto.response.*;
 import com.innfinder.backend.dto.room.AmenityResponse;
@@ -498,6 +499,15 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.ok(result, "Cập nhật biểu phí cọc & sàn thành công"));
     }
 
+    @PostMapping("/room-types")
+    @Operation(summary = "Admin tạo mới loại phòng trọ (kèm mức cọc & hoa hồng sàn mặc định)")
+    public ResponseEntity<ApiResponse<CategoryResponse>> createRoomType(
+            @Valid @RequestBody RoomTypeCreateRequest request) {
+        CategoryResponse result = adminService.createRoomType(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(result, "Tạo mới loại phòng thành công"));
+    }
+
     @PutMapping("/room-types/{maLpt}")
     @Operation(summary = "Admin chỉnh sửa tên và mô tả loại phòng")
     public ResponseEntity<ApiResponse<CategoryResponse>> updateRoomType(
@@ -507,6 +517,22 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.ok(result, "Cập nhật loại phòng thành công"));
     }
 
+    @DeleteMapping("/room-types/{maLpt}")
+    @Operation(summary = "Admin xóa loại phòng trọ (chặn nếu đang có phòng sử dụng)")
+    public ResponseEntity<ApiResponse<Void>> deleteRoomType(@PathVariable String maLpt) {
+        adminService.deleteRoomType(maLpt);
+        return ResponseEntity.ok(ApiResponse.ok(null, "Đã xóa loại phòng trọ thành công"));
+    }
+
+    @PostMapping("/amenities")
+    @Operation(summary = "Admin tạo mới tiện ích phòng trọ")
+    public ResponseEntity<ApiResponse<AmenityResponse>> createAmenity(
+            @Valid @RequestBody CategoryUpdateRequest request) {
+        AmenityResponse result = adminService.createAmenity(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(result, "Tạo mới tiện ích thành công"));
+    }
+
     @PutMapping("/amenities/{maTienIch}")
     @Operation(summary = "Admin chỉnh sửa tên và mô tả tiện ích")
     public ResponseEntity<ApiResponse<AmenityResponse>> updateAmenity(
@@ -514,5 +540,12 @@ public class AdminController {
             @Valid @RequestBody CategoryUpdateRequest request) {
         AmenityResponse result = adminService.updateAmenity(maTienIch, request);
         return ResponseEntity.ok(ApiResponse.ok(result, "Cập nhật tiện ích thành công"));
+    }
+
+    @DeleteMapping("/amenities/{maTienIch}")
+    @Operation(summary = "Admin xóa tiện ích phòng trọ (chặn nếu đang có phòng sử dụng)")
+    public ResponseEntity<ApiResponse<Void>> deleteAmenity(@PathVariable String maTienIch) {
+        adminService.deleteAmenity(maTienIch);
+        return ResponseEntity.ok(ApiResponse.ok(null, "Đã xóa tiện ích thành công"));
     }
 }

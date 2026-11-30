@@ -710,8 +710,25 @@ export const adminService = {
     );
   },
 
+  createRoomType: (payload: {
+    ten: string;
+    moTa?: string;
+    soTienCoc?: number;
+    phiThu?: number;
+  }) => {
+    return axiosClient.post<unknown, CategoryResponse>('/api/admin/room-types', payload);
+  },
+
   updateRoomType: (maLpt: string, payload: { ten: string; moTa?: string }) => {
     return axiosClient.put<unknown, CategoryResponse>(`/api/admin/room-types/${maLpt}`, payload);
+  },
+
+  deleteRoomType: (maLpt: string) => {
+    return axiosClient.delete<unknown, void>(`/api/admin/room-types/${maLpt}`);
+  },
+
+  createAmenity: (payload: { ten: string; moTa?: string }) => {
+    return axiosClient.post<unknown, AmenityResponse>('/api/admin/amenities', payload);
   },
 
   updateAmenity: (maTienIch: string, payload: { ten: string; moTa?: string }) => {
@@ -719,6 +736,10 @@ export const adminService = {
       `/api/admin/amenities/${maTienIch}`,
       payload,
     );
+  },
+
+  deleteAmenity: (maTienIch: string) => {
+    return axiosClient.delete<unknown, void>(`/api/admin/amenities/${maTienIch}`);
   },
 
   deleteReview: (reviewId: string) => {

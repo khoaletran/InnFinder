@@ -1,7 +1,17 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, Spinner } from '@heroui/react';
-import { AlertTriangle, Coins, Edit3, History, Layers, Lock, Sparkles } from 'lucide-react';
+import {
+  AlertTriangle,
+  Coins,
+  Edit3,
+  History,
+  Layers,
+  Lock,
+  Plus,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { adminService } from '@/services/admin.service';
 import { roomService } from '@/services/room.service';
@@ -41,6 +51,26 @@ export const CategoriesPage: React.FC = () => {
   const [editingAmenity, setEditingAmenity] = useState<AmenityResponse | null>(null);
   const [amenityName, setAmenityName] = useState('');
   const [amenityDesc, setAmenityDesc] = useState('');
+
+  // Modal tạo mới Loại phòng trọ
+  const [isCreateRoomTypeOpen, setIsCreateRoomTypeOpen] = useState(false);
+  const [newRoomTypeName, setNewRoomTypeName] = useState('');
+  const [newRoomTypeDesc, setNewRoomTypeDesc] = useState('');
+  const [newRoomTypeCoc, setNewRoomTypeCoc] = useState(200_000);
+  const [newRoomTypePhi, setNewRoomTypePhi] = useState(20_000);
+  const [createRoomTypeError, setCreateRoomTypeError] = useState('');
+
+  // Modal tạo mới Tiện ích
+  const [isCreateAmenityOpen, setIsCreateAmenityOpen] = useState(false);
+  const [newAmenityName, setNewAmenityName] = useState('');
+  const [newAmenityDesc, setNewAmenityDesc] = useState('');
+
+  // Modal xác nhận xóa Loại phòng / Tiện ích
+  const [deletingTarget, setDeletingTarget] = useState<{
+    kind: 'ROOM_TYPE' | 'AMENITY';
+    code: string;
+    name: string;
+  } | null>(null);
 
   const {
     data: apiDepositFees = [],
@@ -141,6 +171,72 @@ export const CategoriesPage: React.FC = () => {
     },
   });
 
+  const createRoomTypeMutation = useMutation({
+    mutationFn: (payload: {
+      ten: string;
+      moTa?: string;
+      soTienCoc?: number;
+      phiThu?: number;
+    }) => adminService.createRoomType(payload),
+    onSuccess: (res) => {
+      const createdName = res?.tenLoaiPhongTro || newRoomTypeName.trim();
+      toast.success(`Đã thêm loại phòng "${createdName}"`);
+      setIsCreateRoomTypeOpen(false);
+      setNewRoomTypeName('');
+      setNewRoomTypeDesc('');
+      setNewRoomTypeCoc(200_000);
+      setNewRoomTypePhi(20_000);
+      setCreateRoomTypeError('');
+      void queryClient.invalidateQueries({ queryKey: ['categories', 'room-types'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'deposit-fees'] });
+    },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : 'Lỗi tạo loại phòng';
+      setCreateRoomTypeError(msg);
+      toast.error(msg);
+    },
+  });
+
+  const createAmenityMutation = useMutation({
+    mutationFn: (payload: { ten: string; moTa?: string }) => adminService.createAmenity(payload),
+    onSuccess: (res) => {
+      const createdName = res?.tenTienIch || newAmenityName.trim();
+      toast.success(`Đã thêm tiện ích "${createdName}"`);
+      setIsCreateAmenityOpen(false);
+      setNewAmenityName('');
+      setNewAmenityDesc('');
+      void queryClient.invalidateQueries({ queryKey: ['categories', 'amenities'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Lỗi tạo tiện ích');
+    },
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: async (target: { kind: 'ROOM_TYPE' | 'AMENITY'; code: string; name: string }) => {
+      if (target.kind === 'ROOM_TYPE') {
+        await adminService.deleteRoomType(target.code);
+      } else {
+        await adminService.deleteAmenity(target.code);
+      }
+      return target;
+    },
+    onSuccess: (target) => {
+      const label = target.kind === 'ROOM_TYPE' ? 'loại phòng' : 'tiện ích';
+      toast.success(`Đã xóa ${label} "${target.name}" (${target.code})`);
+      setDeletingTarget(null);
+      if (target.kind === 'ROOM_TYPE') {
+        void queryClient.invalidateQueries({ queryKey: ['categories', 'room-types'] });
+        void queryClient.invalidateQueries({ queryKey: ['admin', 'deposit-fees'] });
+      } else {
+        void queryClient.invalidateQueries({ queryKey: ['categories', 'amenities'] });
+      }
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Không thể xóa danh mục đang được sử dụng');
+    },
+  });
+
   const normalizedRoomTypes: Array<{ code: string; ten: string; moTa: string }> = apiRoomTypes.map(
     (rt: CategoryResponse, idx: number) => ({
       code: rt.maLpt || rt.maLoaiPhong || `LPT${String(idx + 1).padStart(3, '0')}`,
@@ -220,11 +316,84 @@ export const CategoriesPage: React.FC = () => {
     });
   };
 
+  const handleCreateRoomType = (e: React.FormEvent) => {
+    e.preventDefault();
+    const ten = newRoomTypeName.trim();
+    if (!ten) {
+      const msg = 'Tên loại phòng không được để trống';
+      setCreateRoomTypeError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (newRoomTypeCoc < 50_000 || newRoomTypeCoc > 2_000_000 || newRoomTypeCoc % 1000 !== 0) {
+      const msg = 'Tiền cọc phải từ 50.000 đến 2.000.000 đ (bội số 1.000 đ)';
+      setCreateRoomTypeError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (newRoomTypePhi < 0 || newRoomTypePhi >= newRoomTypeCoc || newRoomTypePhi % 1000 !== 0) {
+      const msg = 'Hoa hồng sàn phải là bội số 1.000 đ và nhỏ hơn tiền cọc';
+      setCreateRoomTypeError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (newRoomTypePhi * 100 > newRoomTypeCoc * 30) {
+      const msg = 'Hoa hồng sàn không được vượt quá 30% tiền cọc giữ chân';
+      setCreateRoomTypeError(msg);
+      toast.error(msg);
+      return;
+    }
+    createRoomTypeMutation.mutate({
+      ten,
+      moTa: newRoomTypeDesc.trim() || undefined,
+      soTienCoc: newRoomTypeCoc,
+      phiThu: newRoomTypePhi,
+    });
+  };
+
+  const handleCreateAmenity = (e: React.FormEvent) => {
+    e.preventDefault();
+    const ten = newAmenityName.trim();
+    if (!ten) {
+      toast.error('Tên tiện ích không được để trống');
+      return;
+    }
+    createAmenityMutation.mutate({
+      ten,
+      moTa: newAmenityDesc.trim() || undefined,
+    });
+  };
+
   return (
     <div className="w-full space-y-6">
-      {/* Tabs */}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-          <div className="flex flex-wrap rounded-lg bg-surface-muted p-1 gap-1 text-xs">
+      {/* Tabs & Action Button */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          {activeTab === 'ROOM_TYPES' && (
+            <button
+              type="button"
+              onClick={() => {
+                setCreateRoomTypeError('');
+                setIsCreateRoomTypeOpen(true);
+              }}
+              className="px-3.5 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Thêm loại phòng
+            </button>
+          )}
+          {activeTab === 'AMENITIES' && (
+            <button
+              type="button"
+              onClick={() => setIsCreateAmenityOpen(true)}
+              className="px-3.5 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Thêm tiện ích
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap rounded-lg bg-surface-muted p-1 gap-1 text-xs">
             <button
               type="button"
               onClick={() => setActiveTab('DEPOSIT_FEES')}
@@ -435,7 +604,7 @@ export const CategoriesPage: React.FC = () => {
                     <th scope="col" className="py-3 px-4">Mã loại phòng</th>
                     <th scope="col" className="py-3 px-4">Tên loại phòng trọ</th>
                     <th scope="col" className="py-3 px-4">Mô tả chi tiết</th>
-                    <th scope="col" className="py-3 px-4 text-right">Chỉnh sửa</th>
+                    <th scope="col" className="py-3 px-4 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -452,16 +621,28 @@ export const CategoriesPage: React.FC = () => {
                         <td className="py-3 px-4 font-medium text-text">{rt.ten}</td>
                         <td className="py-3 px-4 text-text-secondary">{rt.moTa || '--'}</td>
                         <td className="py-3 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setEditingRoomType({ code: rt.code, ten: rt.ten, moTa: rt.moTa })
-                            }
-                            className="px-2.5 py-1.5 rounded-lg border border-transparent hover:border-border hover:bg-surface-muted text-text-secondary text-xs font-medium inline-flex items-center gap-1.5 ml-auto cursor-pointer transition-colors"
-                          >
-                            <Edit3 className="w-3.5 h-3.5 text-text-muted" />
-                            Sửa tên / mô tả
-                          </button>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingRoomType({ code: rt.code, ten: rt.ten, moTa: rt.moTa })
+                              }
+                              className="px-2.5 py-1.5 rounded-lg border border-transparent hover:border-border hover:bg-surface-muted text-text-secondary text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                            >
+                              <Edit3 className="w-3.5 h-3.5 text-text-muted" />
+                              Sửa
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDeletingTarget({ kind: 'ROOM_TYPE', code: rt.code, name: rt.ten })
+                              }
+                              className="px-2.5 py-1.5 rounded-lg border border-transparent hover:border-danger-border hover:bg-danger-bg text-danger-text text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Xóa
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -494,7 +675,7 @@ export const CategoriesPage: React.FC = () => {
                     <th scope="col" className="py-3 px-4">Mã tiện ích</th>
                     <th scope="col" className="py-3 px-4">Tên tiện ích</th>
                     <th scope="col" className="py-3 px-4">Mô tả tiện ích</th>
-                    <th scope="col" className="py-3 px-4 text-right">Chỉnh sửa</th>
+                    <th scope="col" className="py-3 px-4 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -513,18 +694,34 @@ export const CategoriesPage: React.FC = () => {
                           <td className="py-3 px-4 font-medium text-text">{am.tenTienIch}</td>
                           <td className="py-3 px-4 text-text-secondary">{am.moTa || '--'}</td>
                           <td className="py-3 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingAmenity({ ...am, maTienIch: displayCode });
-                                setAmenityName(am.tenTienIch);
-                                setAmenityDesc(am.moTa || '');
-                              }}
-                              className="px-2.5 py-1.5 rounded-lg border border-transparent hover:border-border hover:bg-surface-muted text-text-secondary text-xs font-medium inline-flex items-center gap-1.5 ml-auto cursor-pointer transition-colors"
-                            >
-                              <Edit3 className="w-3.5 h-3.5 text-text-muted" />
-                              Sửa tiện ích
-                            </button>
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingAmenity({ ...am, maTienIch: displayCode });
+                                  setAmenityName(am.tenTienIch);
+                                  setAmenityDesc(am.moTa || '');
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg border border-transparent hover:border-border hover:bg-surface-muted text-text-secondary text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                              >
+                                <Edit3 className="w-3.5 h-3.5 text-text-muted" />
+                                Sửa
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDeletingTarget({
+                                    kind: 'AMENITY',
+                                    code: displayCode,
+                                    name: am.tenTienIch,
+                                  })
+                                }
+                                className="px-2.5 py-1.5 rounded-lg border border-transparent hover:border-danger-border hover:bg-danger-bg text-danger-text text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                Xóa
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -821,6 +1018,192 @@ export const CategoriesPage: React.FC = () => {
               </button>
             </div>
           </form>
+        )}
+      </Modal>
+
+      {/* MODAL TẠO MỚI LOẠI PHÒNG TRỌ */}
+      <Modal
+        isOpen={isCreateRoomTypeOpen}
+        onClose={() => setIsCreateRoomTypeOpen(false)}
+        title="Thêm Loại phòng trọ mới"
+        subtitle="Hệ thống tự sinh mã LPTxxx và khởi tạo biểu phí cọc giữ chân mặc định"
+        maxWidth="md"
+      >
+        <form onSubmit={handleCreateRoomType} className="space-y-3">
+          <div>
+            <label className="block text-xs font-medium text-text-secondary mb-1">
+              Tên loại phòng trọ
+            </label>
+            <input
+              type="text"
+              value={newRoomTypeName}
+              onChange={(e) => {
+                setNewRoomTypeName(e.target.value);
+                setCreateRoomTypeError('');
+              }}
+              placeholder="Ví dụ: Nhà nguyên căn"
+              className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-text-secondary mb-1">Mô tả</label>
+            <textarea
+              rows={2}
+              value={newRoomTypeDesc}
+              onChange={(e) => setNewRoomTypeDesc(e.target.value)}
+              placeholder="Mô tả đặc điểm loại phòng..."
+              className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-text-secondary mb-1">
+                Cọc giữ chân (50.000 – 2.000.000 đ)
+              </label>
+              <CurrencyInput
+                value={newRoomTypeCoc}
+                onValueChange={(digits) => {
+                  setNewRoomTypeCoc(digits ? Number(digits) : 0);
+                  setCreateRoomTypeError('');
+                }}
+                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent font-semibold tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-text-secondary mb-1">
+                Hoa hồng sàn (tối đa 30% cọc)
+              </label>
+              <CurrencyInput
+                value={newRoomTypePhi}
+                onValueChange={(digits) => {
+                  setNewRoomTypePhi(digits ? Number(digits) : 0);
+                  setCreateRoomTypeError('');
+                }}
+                className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent font-semibold text-accent tabular-nums"
+              />
+            </div>
+          </div>
+
+          {createRoomTypeError && (
+            <p className="text-[11px] font-medium text-danger-text bg-danger-bg border border-danger-border rounded-lg p-2.5">
+              {createRoomTypeError}
+            </p>
+          )}
+
+          <div className="flex gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setIsCreateRoomTypeOpen(false)}
+              className="w-1/2 py-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-xs font-medium text-text-secondary cursor-pointer transition-colors"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={createRoomTypeMutation.isPending}
+              className="w-1/2 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            >
+              {createRoomTypeMutation.isPending && <Spinner size="sm" color="current" />}
+              Tạo loại phòng
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* MODAL TẠO MỚI TIỆN ÍCH */}
+      <Modal
+        isOpen={isCreateAmenityOpen}
+        onClose={() => setIsCreateAmenityOpen(false)}
+        title="Thêm Tiện ích phòng mới"
+        subtitle="Hệ thống tự sinh mã TIxxxx"
+        maxWidth="sm"
+      >
+        <form onSubmit={handleCreateAmenity} className="space-y-3">
+          <div>
+            <label className="block text-xs font-medium text-text-secondary mb-1">
+              Tên tiện ích
+            </label>
+            <input
+              type="text"
+              value={newAmenityName}
+              onChange={(e) => setNewAmenityName(e.target.value)}
+              placeholder="Ví dụ: Ban công riêng"
+              className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-text-secondary mb-1">Mô tả</label>
+            <textarea
+              rows={3}
+              value={newAmenityDesc}
+              onChange={(e) => setNewAmenityDesc(e.target.value)}
+              placeholder="Mô tả chi tiết tiện ích..."
+              className="w-full p-2.5 rounded-lg border border-border bg-surface text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-accent"
+            />
+          </div>
+
+          <div className="flex gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setIsCreateAmenityOpen(false)}
+              className="w-1/2 py-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-xs font-medium text-text-secondary cursor-pointer transition-colors"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={createAmenityMutation.isPending}
+              className="w-1/2 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            >
+              {createAmenityMutation.isPending && <Spinner size="sm" color="current" />}
+              Tạo tiện ích
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* MODAL XÁC NHẬN XÓA LOẠI PHÒNG / TIỆN ÍCH */}
+      <Modal
+        isOpen={!!deletingTarget}
+        onClose={() => setDeletingTarget(null)}
+        title={
+          deletingTarget?.kind === 'ROOM_TYPE'
+            ? 'Xác nhận xóa Loại phòng'
+            : 'Xác nhận xóa Tiện ích'
+        }
+        subtitle={deletingTarget ? `Mã: ${deletingTarget.code}` : undefined}
+        maxWidth="sm"
+      >
+        {deletingTarget && (
+          <div className="space-y-4">
+            <p className="text-xs text-text-secondary leading-relaxed">
+              Bạn có chắc muốn xóa{' '}
+              <strong className="text-text">{deletingTarget.name}</strong> ({deletingTarget.code})?
+              Hệ thống sẽ chặn thao tác nếu danh mục này đang được sử dụng bởi bài đăng phòng trọ.
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setDeletingTarget(null)}
+                className="w-1/2 py-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-xs font-medium text-text-secondary cursor-pointer transition-colors"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={deleteCategoryMutation.isPending}
+                onClick={() => deleteCategoryMutation.mutate(deletingTarget)}
+                className="w-1/2 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                {deleteCategoryMutation.isPending && <Spinner size="sm" color="current" />}
+                Xác nhận xóa
+              </button>
+            </div>
+          </div>
         )}
       </Modal>
     </div>

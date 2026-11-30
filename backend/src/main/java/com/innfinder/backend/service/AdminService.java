@@ -4,6 +4,7 @@ import com.innfinder.backend.dto.request.CategoryUpdateRequest;
 import com.innfinder.backend.dto.request.CreateAdminRequest;
 import com.innfinder.backend.dto.request.RejectLandlordRequestDTO;
 import com.innfinder.backend.dto.request.RejectRoomRequestDTO;
+import com.innfinder.backend.dto.request.RoomTypeCreateRequest;
 import com.innfinder.backend.dto.request.UpdateDepositFeeRequest;
 import com.innfinder.backend.dto.response.*;
 import com.innfinder.backend.dto.room.AmenityResponse;
@@ -1946,15 +1947,7 @@ public class AdminService {
 
         int soTienCoc = request.getSoTienCoc();
         int phiMoi = request.getPhiThu();
-        if (soTienCoc < 50_000 || soTienCoc > 2_000_000 || phiMoi < 0 || phiMoi >= soTienCoc) {
-            throw new AppException(ErrorCode.INVALID_DEPOSIT_FEE);
-        }
-        if (soTienCoc % 1000 != 0 || phiMoi % 1000 != 0) {
-            throw new AppException(ErrorCode.DEPOSIT_AMOUNT_STEP_INVALID);
-        }
-        if ((long) phiMoi * 100L > (long) soTienCoc * 30L) {
-            throw new AppException(ErrorCode.COMMISSION_RATE_EXCEEDED);
-        }
+        validateDepositFeeAmounts(soTienCoc, phiMoi);
 
         LoaiPhongTro lpt = loaiPhongTroRepository.findByIdForUpdate(maLpt)
                 .orElseThrow(() -> new AppException(ErrorCode.ROOM_TYPE_NOT_FOUND));
@@ -1970,14 +1963,7 @@ public class AdminService {
 
         Coc coc = existingCoc;
         if (coc == null) {
-            String maxCoc = cocRepository.findMaxMaCoc();
-            int nextCocNum = 1;
-            if (maxCoc != null && maxCoc.startsWith("COC")) {
-                try {
-                    nextCocNum = Integer.parseInt(maxCoc.substring(3)) + 1;
-                } catch (NumberFormatException ignored) {}
-            }
-            String newMaCoc = String.format("COC%03d", nextCocNum);
+            String newMaCoc = nextSequenceCode(cocRepository.findMaxMaCoc(), "COC", 3);
             coc = Coc.builder()
                     .maCoc(newMaCoc)
                     .loaiPhong(lpt)
@@ -1992,14 +1978,7 @@ public class AdminService {
 
         PhiThu phiThu = existingPhi;
         if (phiThu == null) {
-            String maxPt = phiThuRepository.findMaxMaPhiThu();
-            int nextPtNum = 1;
-            if (maxPt != null && maxPt.startsWith("PT")) {
-                try {
-                    nextPtNum = Integer.parseInt(maxPt.substring(2)) + 1;
-                } catch (NumberFormatException ignored) {}
-            }
-            String newMaPt = String.format("PT%03d", nextPtNum);
+            String newMaPt = nextSequenceCode(phiThuRepository.findMaxMaPhiThu(), "PT", 3);
             phiThu = PhiThu.builder()
                     .maPhiThu(newMaPt)
                     .coc(coc)
@@ -2068,6 +2047,68 @@ public class AdminService {
         return data.map(DepositFeeHistoryResponseDTO::fromEntity);
     }
 
+    private void validateDepositFeeAmounts(int soTienCoc, int phiMoi) {
+        if (soTienCoc < 50_000 || soTienCoc > 2_000_000 || phiMoi < 0 || phiMoi >= soTienCoc) {
+            throw new AppException(ErrorCode.INVALID_DEPOSIT_FEE);
+        }
+        if (soTienCoc % 1000 != 0 || phiMoi % 1000 != 0) {
+            throw new AppException(ErrorCode.DEPOSIT_AMOUNT_STEP_INVALID);
+        }
+        if ((long) phiMoi * 100L > (long) soTienCoc * 30L) {
+            throw new AppException(ErrorCode.COMMISSION_RATE_EXCEEDED);
+        }
+    }
+
+    private String nextSequenceCode(String maxCode, String prefix, int padWidth) {
+        int nextNum = 1;
+        if (maxCode != null && maxCode.startsWith(prefix)) {
+            try {
+                nextNum = Integer.parseInt(maxCode.substring(prefix.length())) + 1;
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return String.format("%s%0" + padWidth + "d", prefix, nextNum);
+    }
+
+    @Transactional
+    @CacheEvict(value = "admin_statistics", allEntries = true)
+    public CategoryResponse createRoomType(RoomTypeCreateRequest request) {
+        String ten = request.getTen().trim();
+        if (loaiPhongTroRepository.existsByTenLoaiPhongTroIgnoreCase(ten)) {
+            throw new AppException(ErrorCode.ROOM_TYPE_EXISTED);
+        }
+
+        int soTienCoc = request.getSoTienCoc() != null ? request.getSoTienCoc() : 200_000;
+        int phiMoi = request.getPhiThu() != null ? request.getPhiThu() : 20_000;
+        validateDepositFeeAmounts(soTienCoc, phiMoi);
+
+        String maLpt = nextSequenceCode(loaiPhongTroRepository.findMaxMaLpt(), "LPT", 3);
+        LoaiPhongTro lpt = LoaiPhongTro.builder()
+                .maLpt(maLpt)
+                .tenLoaiPhongTro(ten)
+                .moTa(request.getMoTa() != null && !request.getMoTa().isBlank() ? request.getMoTa().trim() : null)
+                .build();
+        lpt = loaiPhongTroRepository.save(lpt);
+
+        String maCoc = nextSequenceCode(cocRepository.findMaxMaCoc(), "COC", 3);
+        Coc coc = cocRepository.save(Coc.builder()
+                .maCoc(maCoc)
+                .loaiPhong(lpt)
+                .soTienCoc(soTienCoc)
+                .build());
+
+        String maPhiThu = nextSequenceCode(phiThuRepository.findMaxMaPhiThu(), "PT", 3);
+        PhiThu phiThu = phiThuRepository.save(PhiThu.builder()
+                .maPhiThu(maPhiThu)
+                .coc(coc)
+                .phi(phiMoi)
+                .build());
+
+        coc.setPhiThu(phiThu);
+        lpt.setCoc(coc);
+        return CategoryResponse.fromEntity(lpt);
+    }
+
     @Transactional
     public CategoryResponse updateRoomType(String maLpt, CategoryUpdateRequest request) {
         LoaiPhongTro lpt = loaiPhongTroRepository.findById(maLpt)
@@ -2081,6 +2122,33 @@ public class AdminService {
     }
 
     @Transactional
+    @CacheEvict(value = "admin_statistics", allEntries = true)
+    public void deleteRoomType(String maLpt) {
+        LoaiPhongTro lpt = loaiPhongTroRepository.findByIdForUpdate(maLpt)
+                .orElseThrow(() -> new AppException(ErrorCode.ROOM_TYPE_NOT_FOUND));
+        if (phongTroRepository.existsByLoaiPhong_MaLpt(maLpt)) {
+            throw new AppException(ErrorCode.ROOM_TYPE_IN_USE);
+        }
+        loaiPhongTroRepository.delete(lpt);
+    }
+
+    @Transactional
+    public AmenityResponse createAmenity(CategoryUpdateRequest request) {
+        String ten = request.getTen().trim();
+        if (tienIchRepository.existsByTenTienIchIgnoreCase(ten)) {
+            throw new AppException(ErrorCode.AMENITY_EXISTED);
+        }
+        String maTienIch = nextSequenceCode(tienIchRepository.findMaxMaTienIch(), "TI", 4);
+        TienIch ti = TienIch.builder()
+                .maTienIch(maTienIch)
+                .tenTienIch(ten)
+                .moTa(request.getMoTa() != null && !request.getMoTa().isBlank() ? request.getMoTa().trim() : null)
+                .build();
+        ti = tienIchRepository.save(ti);
+        return AmenityResponse.fromEntity(ti);
+    }
+
+    @Transactional
     public AmenityResponse updateAmenity(String maTienIch, CategoryUpdateRequest request) {
         TienIch ti = tienIchRepository.findById(maTienIch)
                 .orElseThrow(() -> new AppException(ErrorCode.AMENITY_NOT_FOUND));
@@ -2090,5 +2158,15 @@ public class AdminService {
         }
         ti = tienIchRepository.save(ti);
         return AmenityResponse.fromEntity(ti);
+    }
+
+    @Transactional
+    public void deleteAmenity(String maTienIch) {
+        TienIch ti = tienIchRepository.findById(maTienIch)
+                .orElseThrow(() -> new AppException(ErrorCode.AMENITY_NOT_FOUND));
+        if (phongTroRepository.existsByDsTienIch_MaTienIch(maTienIch)) {
+            throw new AppException(ErrorCode.AMENITY_IN_USE);
+        }
+        tienIchRepository.delete(ti);
     }
 }

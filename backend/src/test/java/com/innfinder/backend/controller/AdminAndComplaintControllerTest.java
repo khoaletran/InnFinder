@@ -2,9 +2,13 @@ package com.innfinder.backend.controller;
 
 import com.innfinder.backend.config.JacksonConfig;
 import com.innfinder.backend.config.SecurityConfig;
+import com.innfinder.backend.dto.request.CategoryUpdateRequest;
 import com.innfinder.backend.dto.request.ComplaintRequestDTO;
+import com.innfinder.backend.dto.request.RoomTypeCreateRequest;
 import com.innfinder.backend.dto.response.ComplaintResponseDTO;
 import com.innfinder.backend.dto.response.RoomResponseDTO;
+import com.innfinder.backend.dto.room.AmenityResponse;
+import com.innfinder.backend.dto.room.CategoryResponse;
 import com.innfinder.backend.entity.enums.TrangThaiKhieuNai;
 import com.innfinder.backend.entity.enums.TrangThaiPhongTro;
 import com.innfinder.backend.exception.AppException;
@@ -31,7 +35,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -192,5 +199,57 @@ class AdminAndComplaintControllerTest {
                         .content("{\"doiTuongKhieuNai\":\"ND02\",\"vanDe\":\"Test\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    void adminCreateAndDeleteRoomType_returns201And200() throws Exception {
+        String adminToken = mockJwt("admin01", "QUAN_TRI", true);
+        CategoryResponse created = CategoryResponse.builder()
+                .maLpt("LPT004")
+                .tenLoaiPhongTro("Nhà nguyên căn")
+                .soTienCoc(500_000)
+                .phiThu(50_000)
+                .build();
+
+        when(adminService.createRoomType(any(RoomTypeCreateRequest.class))).thenReturn(created);
+        doNothing().when(adminService).deleteRoomType("LPT004");
+
+        mockMvc.perform(post("/api/admin/room-types")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ten\":\"Nhà nguyên căn\",\"soTienCoc\":500000,\"phiThu\":50000}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.maLpt").value("LPT004"));
+
+        mockMvc.perform(delete("/api/admin/room-types/LPT004")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+    }
+
+    @Test
+    void adminDeleteAmenityInUse_returns400() throws Exception {
+        String adminToken = mockJwt("admin01", "QUAN_TRI", true);
+        AmenityResponse created = AmenityResponse.builder()
+                .maTienIch("TI0007")
+                .tenTienIch("Ban công")
+                .build();
+
+        when(adminService.createAmenity(any(CategoryUpdateRequest.class))).thenReturn(created);
+        doThrow(new AppException(ErrorCode.AMENITY_IN_USE)).when(adminService).deleteAmenity("TI0001");
+
+        mockMvc.perform(post("/api/admin/amenities")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ten\":\"Ban công\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.maTienIch").value("TI0007"));
+
+        mockMvc.perform(delete("/api/admin/amenities/TI0001")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value(ErrorCode.AMENITY_IN_USE.getMessage()));
     }
 }

@@ -27,4 +27,9 @@ public interface LoaiPhongTroRepository extends JpaRepository<LoaiPhongTro, Stri
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT l FROM LoaiPhongTro l WHERE l.maLpt = :maLpt")
     Optional<LoaiPhongTro> findByIdForUpdate(@Param("maLpt") String maLpt);
+
+    boolean existsByTenLoaiPhongTroIgnoreCase(String tenLoaiPhongTro);
+
+    @Query("SELECT MAX(l.maLpt) FROM LoaiPhongTro l WHERE l.maLpt LIKE 'LPT%'")
+    String findMaxMaLpt();
 }
