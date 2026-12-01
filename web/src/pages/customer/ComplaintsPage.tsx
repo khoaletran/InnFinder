@@ -129,21 +129,24 @@ export const ComplaintsPage: React.FC = () => {
     const apt = myAppointments.find((a) => a.maDatLich === prefillAptId);
     if (!apt) return;
 
-    setSelectedAptId(apt.maDatLich);
-    if (apt.maChuTro) {
-      setTargetAccount(apt.maChuTro);
-    } else if (apt.tenChuTro) {
-      setTargetAccount(apt.tenChuTro);
-    }
+    const id = window.setTimeout(() => {
+      setSelectedAptId(apt.maDatLich);
+      if (apt.maChuTro) {
+        setTargetAccount(apt.maChuTro);
+      } else if (apt.tenChuTro) {
+        setTargetAccount(apt.tenChuTro);
+      }
 
-    if (prefillType === 'noshow') {
-      setIssueType('Chủ trọ báo sai vắng mặt / Tranh chấp cọc');
-      setDescription((prev) =>
-        prev.trim()
-          ? prev
-          : `Tôi đã có mặt đúng giờ hẹn cho phiếu #${apt.maDatLich} nhưng Chủ trọ báo vắng mặt. Đề nghị Ban Quản Trị đối soát và tạm dừng giải ngân tiền cọc.`,
-      );
-    }
+      if (prefillType === 'noshow') {
+        setIssueType('Chủ trọ báo sai vắng mặt / Tranh chấp cọc');
+        setDescription((prev) =>
+          prev.trim()
+            ? prev
+            : `Tôi đã có mặt đúng giờ hẹn cho phiếu #${apt.maDatLich} nhưng Chủ trọ báo vắng mặt. Đề nghị Ban Quản Trị đối soát và tạm dừng giải ngân tiền cọc.`,
+        );
+      }
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [prefillAptId, prefillType, myAppointments]);
 
   const createMutation = useMutation({

@@ -5,7 +5,7 @@ import { CheckCircle2, ExternalLink, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppButton } from '@/components/common/AppButton';
 import { BankSelect } from '@/components/common/BankSelect';
-import { LANDLORD_POLICY_SECTIONS } from '@/pages/public/BusinessPages';
+import { LANDLORD_POLICY_SECTIONS } from '@/constants/landlordPolicy';
 import { authUserService } from '@/services/authUser.service';
 import { uploadService } from '@/services/upload.service';
 import { upgradeLandlordSchema } from '@/utils/validators';
@@ -32,19 +32,27 @@ export const UpgradeLandlordModal: React.FC<UpgradeLandlordModalProps> = ({ isOp
   const [upgradeBank, setUpgradeBank] = useState('Vietcombank');
   const [upgradeAccNum, setUpgradeAccNum] = useState('');
   const [upgradeAccHolder, setUpgradeAccHolder] = useState('');
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   const [hasReadPolicy, setHasReadPolicy] = useState(false);
   const [agreedPolicy, setAgreedPolicy] = useState(false);
 
-  useEffect(() => {
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
     if (!isOpen) {
       setHasReadPolicy(false);
       setAgreedPolicy(false);
-      return;
     }
-    const el = policyScrollRef.current;
-    if (el && el.scrollHeight <= el.clientHeight + 8) {
-      setHasReadPolicy(true);
-    }
+  }
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const raf = window.requestAnimationFrame(() => {
+      const el = policyScrollRef.current;
+      if (el && el.scrollHeight <= el.clientHeight + 8) {
+        setHasReadPolicy(true);
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [isOpen]);
 
   const handlePolicyScroll = () => {

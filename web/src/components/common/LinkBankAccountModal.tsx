@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { CheckCircle2, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppButton } from '@/components/common/AppButton';
@@ -34,6 +34,7 @@ export const LinkBankAccountModal: React.FC<LinkBankAccountModalProps> = ({
   submitLabel = 'Liên kết',
   defaultBankName = 'MBBank',
 }) => {
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   const [bankName, setBankName] = useState(defaultBankName);
   const [accountNumber, setAccountNumber] = useState('');
   const [accountHolder, setAccountHolder] = useState('');
@@ -41,7 +42,8 @@ export const LinkBankAccountModal: React.FC<LinkBankAccountModalProps> = ({
   const [isBankVerified, setIsBankVerified] = useState(false);
   const [bankVerificationMsg, setBankVerificationMsg] = useState<string | null>(null);
 
-  useEffect(() => {
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
     if (!isOpen) {
       setBankName(defaultBankName);
       setAccountNumber('');
@@ -49,7 +51,7 @@ export const LinkBankAccountModal: React.FC<LinkBankAccountModalProps> = ({
       setIsBankVerified(false);
       setBankVerificationMsg(null);
     }
-  }, [isOpen, defaultBankName]);
+  }
 
   if (!isOpen) return null;
 

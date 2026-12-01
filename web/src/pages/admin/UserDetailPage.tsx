@@ -50,6 +50,7 @@ export const UserDetailPage: React.FC = () => {
     enabled: Boolean(id),
   });
 
+  const [renderNow] = useState(() => Date.now());
   const toggleLockMutation = useMutation({
     mutationFn: () => adminService.toggleLockUser(id!),
     onSuccess: (updated) => {
@@ -138,7 +139,7 @@ export const UserDetailPage: React.FC = () => {
     phongChoThue,
   } = detail;
   const effectiveReputation = diemUyTin ?? user.diemUyTin ?? 100;
-  const isTempHidden = Boolean(tamAnDen && new Date(tamAnDen).getTime() > Date.now());
+  const isTempHidden = Boolean(tamAnDen && new Date(tamAnDen).getTime() > renderNow);
   const isLocked = Boolean(user.trangThaiKhoa || user.trangThai === 'KHOA');
   const isSelf = user.maNguoiDung === currentUser?.maNguoiDung;
   const isLandlord = Boolean(user.chuTro || phongChoThue.length > 0);

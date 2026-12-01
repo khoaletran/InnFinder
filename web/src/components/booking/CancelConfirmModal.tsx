@@ -69,9 +69,11 @@ const CancelConfirmModalContent: React.FC<Omit<CancelConfirmModalProps, "isOpen"
     if (!needBankInfo) return;
 
     let isMounted = true;
-    setIsFetchingBanks(true);
-    authUserService
-      .getMyBankAccounts()
+    Promise.resolve()
+      .then(() => {
+        if (isMounted) setIsFetchingBanks(true);
+        return authUserService.getMyBankAccounts();
+      })
       .then((banks) => {
         if (!isMounted) return;
         setIsFetchingBanks(false);

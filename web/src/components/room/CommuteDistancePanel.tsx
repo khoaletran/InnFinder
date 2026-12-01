@@ -67,6 +67,7 @@ export const CommuteDistancePanel: React.FC<CommuteDistancePanelProps> = ({
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const searchBoxRef = useRef<HTMLDivElement>(null);
+  const placeSeqRef = useRef(1);
 
   // Persist places to localStorage
   useEffect(() => {
@@ -92,16 +93,16 @@ export const CommuteDistancePanel: React.FC<CommuteDistancePanelProps> = ({
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < 2) {
-      setSuggestions([]);
-      setShowSuggestions(false);
       return;
     }
 
     const cached = getCachedAddressSuggestions(trimmed, roomCoords);
     if (cached) {
-      setSuggestions(cached);
-      setShowSuggestions(cached.length > 0);
-      return;
+      const id = window.setTimeout(() => {
+        setSuggestions(cached);
+        setShowSuggestions(cached.length > 0);
+      }, 0);
+      return () => window.clearTimeout(id);
     }
 
     const controller = new AbortController();
@@ -171,7 +172,7 @@ export const CommuteDistancePanel: React.FC<CommuteDistancePanelProps> = ({
     }
 
     const newPlace: SavedCommutePlace = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: `place-${placeSeqRef.current++}`,
       title: suggestion.title,
       fullAddress: suggestion.fullAddress,
       lat: suggestion.lat,
@@ -213,7 +214,14 @@ export const CommuteDistancePanel: React.FC<CommuteDistancePanelProps> = ({
             <input
               type="text"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setQuery(next);
+                if (next.trim().length < 2) {
+                  setSuggestions([]);
+                  setShowSuggestions(false);
+                }
+              }}
               onFocus={() => {
                 if (suggestions.length > 0) setShowSuggestions(true);
               }}

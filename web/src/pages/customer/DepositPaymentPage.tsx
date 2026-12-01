@@ -83,11 +83,13 @@ export const DepositPaymentPage: React.FC = () => {
 
   // Khi backend nhận diện đã nộp cọc thành công
   useEffect(() => {
-    if (depositStatus?.daNopCoc) {
+    if (!depositStatus?.daNopCoc) return;
+    const id = window.setTimeout(() => {
       fetchAppointments(true);
       setShowSuccessModal(true);
       toast.success('Hệ thống đã ghi nhận tiền cọc thành công!');
-    }
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [depositStatus?.daNopCoc, fetchAppointments]);
 
   const trangThaiLich = depositStatus?.trangThaiLich || appointmentData?.trangThai;

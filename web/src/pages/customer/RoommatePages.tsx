@@ -37,10 +37,12 @@ import { RoomMap } from '@/components/map/RoomMap';
 import {
   GENDER_LABELS,
   ROOMMATE_CRITERIA_PRESETS,
-  RoommateBookingLink,
-  RoommateCards,
   roommateDate,
   roommatePrice,
+} from '@/components/roommate/roommateHelpers';
+import {
+  RoommateBookingLink,
+  RoommateCards,
 } from '@/components/roommate/RoommateCards';
 import { appointmentService } from '@/services/appointment.service';
 import { roomService } from '@/services/room.service';
@@ -1795,7 +1797,7 @@ export function RoommateDetailPage() {
       if (img.duongDan && !urls.includes(img.duongDan)) urls.push(img.duongDan);
     }
     return urls;
-  }, [post?.anhPhong, roomDetail?.dsHinhAnh, roomDetail?.hinhAnh]);
+  }, [post, roomDetail?.dsHinhAnh, roomDetail?.hinhAnh]);
 
   const [selectedPhotoIdx, setSelectedPhotoIdx] = useState(0);
   const activePhotoUrl = roomImages[selectedPhotoIdx] || roomImages[0] || null;

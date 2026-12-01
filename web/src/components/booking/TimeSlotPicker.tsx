@@ -53,16 +53,18 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
   // State tạm trong modal
   const initialHour = selectedTime ? selectedTime.split(":")[0] : "14";
   const initialMinute = selectedTime ? selectedTime.split(":")[1] : "30";
+  const [prevSelectedTime, setPrevSelectedTime] = useState<string>(selectedTime);
   const [tempHour, setTempHour] = useState<string>(initialHour);
   const [tempMinute, setTempMinute] = useState<string>(initialMinute);
 
-  useEffect(() => {
+  if (prevSelectedTime !== selectedTime) {
+    setPrevSelectedTime(selectedTime);
     if (selectedTime && selectedTime.includes(":")) {
       const [h, m] = selectedTime.split(":");
       setTempHour(h);
       setTempMinute(m);
     }
-  }, [selectedTime]);
+  }
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 60_000);

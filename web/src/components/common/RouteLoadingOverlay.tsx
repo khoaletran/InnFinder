@@ -76,16 +76,18 @@ export const RouteLoadingOverlay: React.FC<RouteLoadingOverlayProps> = ({ messag
       }
     } else {
       initialAppBootSettled = true;
-      setShowColdStart(false);
-      setBarVisible((wasVisible) => {
-        if (!wasVisible) return false;
-        setProgress(100);
-        fadeTimerRef.current = window.setTimeout(() => {
-          setBarVisible(false);
-          setProgress(0);
-        }, COMPLETE_FADE_MS);
-        return true;
-      });
+      delayTimerRef.current = window.setTimeout(() => {
+        setShowColdStart(false);
+        setBarVisible((wasVisible) => {
+          if (!wasVisible) return false;
+          setProgress(100);
+          fadeTimerRef.current = window.setTimeout(() => {
+            setBarVisible(false);
+            setProgress(0);
+          }, COMPLETE_FADE_MS);
+          return true;
+        });
+      }, 0);
     }
 
     return clearTimers;

@@ -22,4 +22,6 @@ backend/secrets/
 
 # Build / scratch / confidential individual peer evaluation
 target/
+.playwright-mcp/
+.vite/
 docs/Phieu_Danh_Gia_Cheo_Thanh_Vien_Nhom.docx

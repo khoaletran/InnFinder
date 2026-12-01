@@ -52,6 +52,7 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
   const location = useLocation();
   const { setAuth } = useAuthStore();
 
+  const [prevInitialMode, setPrevInitialMode] = useState<AuthMode>(initialMode);
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [targetLabel, setTargetLabel] = useState<AuthMode>(initialMode);
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -104,10 +105,11 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
     },
   });
 
-  useEffect(() => {
+  if (prevInitialMode !== initialMode) {
+    setPrevInitialMode(initialMode);
     setMode(initialMode);
     setTargetLabel(initialMode);
-  }, [initialMode]);
+  }
 
   useEffect(() => {
     return () => {
@@ -469,7 +471,7 @@ export const AuthMapPortal: React.FC<AuthMapPortalProps> = ({ initialMode = 'log
           ) : (
             <Card className="w-full border-none shadow-none bg-transparent p-0">
               <Card.Content className="px-0 py-0">
-                <form onSubmit={handleRegisterSubmit(onSubmitRegister)} className="space-y-3.5">
+                <form onSubmit={(e) => void handleRegisterSubmit(onSubmitRegister)(e)} className="space-y-3.5">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Tên đăng nhập
