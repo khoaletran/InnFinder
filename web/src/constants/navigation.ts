@@ -56,10 +56,12 @@ export const LANDLORD_NAV_ITEMS: NavItemConfig[] = [
   { label: 'Thống kê & Tối ưu', path: '/landlord/statistics', icon: BarChart3, group: 'Tài chính & Hiệu quả' },
   { label: 'Đánh giá', path: '/landlord/reviews', icon: Star, group: 'Phản hồi' },
   { label: 'Khiếu nại', path: '/landlord/complaints', icon: AlertTriangle, group: 'Phản hồi' },
+  { label: 'Thông báo', path: '/landlord/notifications', icon: Bell, group: 'Phản hồi' },
 ];
 
 export const ADMIN_NAV_ITEMS: NavItemConfig[] = [
   { label: 'Tổng quan sàn', path: '/admin/dashboard', icon: LayoutDashboard, end: true },
+  { label: 'Thông báo', path: '/admin/notifications', icon: Bell, group: 'Cần xử lý' },
   { label: 'Xử lý khiếu nại', path: '/admin/complaints', icon: AlertTriangle, group: 'Cần xử lý' },
   { label: 'Kiểm duyệt phòng', path: '/admin/posts', icon: Building2, group: 'Cần xử lý' },
   { label: 'Bài đăng ở ghép', path: '/admin/roommates', icon: Users, group: 'Cần xử lý' },

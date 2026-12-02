@@ -4,7 +4,6 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useInfiniteScrollSentinel } from '@/hooks/useInfiniteScrollSentinel';
 import { useSearchParams } from 'react-router-dom';
 import {
-  AlertCircle,
   CheckCircle2,
   FileText,
   HelpCircle,
@@ -20,6 +19,7 @@ import { axiosClient } from '@/api/axiosClient';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageContainer } from '@/components/common/PageContainer';
+import { ReconnectErrorState } from '@/components/common/ReconnectErrorState';
 import { SkeletonList } from '@/components/common/SkeletonList';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { authUserService } from '@/services/authUser.service';
@@ -372,15 +372,13 @@ export const ComplaintsPage: React.FC = () => {
 
             <Card.Content className="p-0">
               {error ? (
-                <div className="p-6 text-center space-y-3">
-                  <AlertCircle className="w-7 h-7 text-red-600 mx-auto" />
-                  <p className="text-sm font-bold text-slate-900">
-                    Không thể tải danh sách khiếu nại
-                  </p>
-                  <AppButton variant="secondary" size="sm" onClick={() => void refetch()}>
-                    Thử lại
-                  </AppButton>
-                </div>
+                <ReconnectErrorState
+                  error={error}
+                  title="Không thể tải danh sách khiếu nại"
+                  onRetry={() => void refetch()}
+                  compact
+                  className="m-4"
+                />
               ) : isLoading ? (
                 <div className="p-4">
                   <SkeletonList variant="rows" count={3} />

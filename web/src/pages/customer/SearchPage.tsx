@@ -1,24 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
-  AlertCircle,
   ArrowUpDown,
   Check,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
+  Loader2,
   Search,
   X,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
+import { ReconnectErrorState } from '@/components/common/ReconnectErrorState';
 import { SkeletonList } from '@/components/common/SkeletonList';
 import { RoomCard } from '@/components/room/RoomCard';
 import {
-  buildCapacityOptions,
-  buildNumericBrackets,
-  formatMillions,
   matchesProvinceAddress,
   ROOM_SORT_OPTIONS,
   resolveRoomSortParams,
@@ -27,6 +23,7 @@ import {
 } from '@/components/room/searchHelpers';
 import { SearchModeTabs } from '@/components/room/SearchModeTabs';
 import { UtilityFilterPopover } from '@/components/room/UtilityFilterPopover';
+import { useRoomImpressionTracking } from '@/hooks/useRoomImpressionTracking';
 import { roomService } from '@/services/room.service';
 import { useRoomFilterStore } from '@/store/useRoomFilterStore';
 
@@ -56,7 +53,6 @@ export const SearchPage: React.FC = () => {
   const isAreaSearch = searchParams.get('mode') === 'area';
 
   const {
-    listCurrentPage: currentPage,
     setListCurrentPage: setCurrentPage,
     listSortBy: sortBy,
     setListSortBy: setSortBy,
@@ -90,42 +86,39 @@ export const SearchPage: React.FC = () => {
     queryFn: roomService.getAmenities,
   });
 
-  const { data: catalogForFilters } = useQuery({
-    queryKey: ['rooms', 'filter-metadata'],
-    queryFn: () => roomService.searchRooms({ page: 0, size: 100 }),
-    staleTime: 5 * 60 * 1000,
-  });
-  const catalogRooms = useMemo(() => catalogForFilters?.content ?? [], [catalogForFilters?.content]);
-
-  const priceOptions = useMemo(
-    () =>
-      buildNumericBrackets(
-        catalogRooms.map((r) => r.giaThue),
-        500_000,
-        'Tất cả mức giá',
-        (n) => `Giá ${formatMillions(n)}`,
-        (n) => `Dưới ${formatMillions(n)}`,
-        (a, b) => `${formatMillions(a)} – ${formatMillions(b)}`,
-        (n) => `Từ ${formatMillions(n)} trở lên`,
-      ),
-    [catalogRooms],
+  const priceOptions = useMemo<Array<{ label: string; min?: number; max?: number }>>(
+    () => [
+      { label: 'Tất cả mức giá' },
+      { label: 'Dưới 2 triệu', max: 2_000_000 },
+      { label: '2 – 3,5 triệu', min: 2_000_000, max: 3_500_000 },
+      { label: '3,5 – 5 triệu', min: 3_500_000, max: 5_000_000 },
+      { label: '5 – 8 triệu', min: 5_000_000, max: 8_000_000 },
+      { label: 'Từ 8 triệu trở lên', min: 8_000_000 },
+    ],
+    [],
   );
 
-  const areaOptions = useMemo(
-    () =>
-      buildNumericBrackets(
-        catalogRooms.map((r) => r.dienTich),
-        5,
-        'Tất cả diện tích',
-        (n) => `${n} m²`,
-        (n) => `Dưới ${n} m²`,
-        (a, b) => `${a} – ${b} m²`,
-        (n) => `Từ ${n} m² trở lên`,
-      ),
-    [catalogRooms],
+  const areaOptions = useMemo<Array<{ label: string; min?: number; max?: number }>>(
+    () => [
+      { label: 'Tất cả diện tích' },
+      { label: 'Dưới 20 m²', max: 20 },
+      { label: '20 – 30 m²', min: 20, max: 30 },
+      { label: '30 – 45 m²', min: 30, max: 45 },
+      { label: 'Từ 45 m² trở lên', min: 45 },
+    ],
+    [],
   );
 
-  const capacityOptions = useMemo(() => buildCapacityOptions(catalogRooms), [catalogRooms]);
+  const capacityOptions = useMemo<Array<{ label: string; value?: number }>>(
+    () => [
+      { label: 'Tất cả sức chứa' },
+      { label: '1 người', value: 1 },
+      { label: '2 người', value: 2 },
+      { label: '3 người', value: 3 },
+      { label: '4 người trở lên', value: 4 },
+    ],
+    [],
+  );
   const [provinceSearch, setProvinceSearch] = useState('');
   const filteredProvinces = useMemo(() => {
     const q = provinceSearch.trim().toLowerCase();
@@ -146,18 +139,22 @@ export const SearchPage: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [searchInputDraft, setFilterKeyword, setCurrentPage, setSearchParams]);
 
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+
   const {
-    data: queryResult,
+    data: infiniteData,
     isLoading,
     isFetching,
-    isPlaceholderData,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
     error,
     refetch,
-  } = useQuery({
-    placeholderData: keepPreviousData,
+  } = useInfiniteQuery({
+    initialPageParam: 0,
     queryKey: [
       'rooms',
-      'search',
+      'search-infinite',
       {
         keyword: submittedKeyword,
         isAreaSearch,
@@ -174,11 +171,10 @@ export const SearchPage: React.FC = () => {
         province: filterStore.province,
         categoryId: filterStore.categoryId,
         selectedAmenities: filterStore.selectedAmenities,
-        currentPage,
         sortBy,
       },
     ],
-    queryFn: async () => {
+    queryFn: async ({ pageParam }) => {
       const trimmed = submittedKeyword.trim();
       const { sortBy: sortField, sortDirection } = resolveRoomSortParams(sortBy);
       return roomService.searchRooms({
@@ -196,41 +192,56 @@ export const SearchPage: React.FC = () => {
         soNguoi: filterStore.capacity,
         maLpt: filterStore.categoryId,
         dsTienIch: filterStore.selectedAmenities,
-        page: currentPage,
-        size: 24,
+        page: pageParam,
+        size: 12,
         sortBy: sortField,
         sortDirection,
       });
     },
+    getNextPageParam: (lastPage) => {
+      if (lastPage.last) return undefined;
+      const next = lastPage.number + 1;
+      return next < lastPage.totalPages ? next : undefined;
+    },
   });
 
+  useEffect(() => {
+    if (!hasNextPage || isFetchingNextPage || isLoading) return;
+    const el = loadMoreRef.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          void fetchNextPage();
+        }
+      },
+      { rootMargin: '0px 0px 300px 0px', threshold: 0 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, isLoading, fetchNextPage]);
+
   const rooms = useMemo(() => {
-    const content = queryResult?.content ?? [];
+    const seen = new Set<string>();
+    const merged = (infiniteData?.pages ?? [])
+      .flatMap((p) => p.content ?? [])
+      .filter((r) => {
+        if (seen.has(r.maPhongTro)) return false;
+        seen.add(r.maPhongTro);
+        return true;
+      });
     const provinceFiltered = filterStore.province
-      ? content.filter((r) => matchesProvinceAddress(r.diaChi, filterStore.province!))
-      : content;
+      ? merged.filter((r) => matchesProvinceAddress(r.diaChi, filterStore.province!))
+      : merged;
     return sortRoomsByOption(provinceFiltered, (r) => r, sortBy);
-  }, [queryResult?.content, filterStore.province, sortBy]);
-  const totalPages = queryResult?.totalPages ?? 1;
-
-  const pageItems = useMemo<Array<number | 'ellipsis'>>(() => {
-    if (totalPages <= 7) {
-      return Array.from({ length: totalPages }, (_, i) => i);
-    }
-    const items: Array<number | 'ellipsis'> = [0];
-    const start = Math.max(1, currentPage - 1);
-    const end = Math.min(totalPages - 2, currentPage + 1);
-    if (start > 1) items.push('ellipsis');
-    for (let i = start; i <= end; i += 1) items.push(i);
-    if (end < totalPages - 2) items.push('ellipsis');
-    items.push(totalPages - 1);
-    return items;
-  }, [currentPage, totalPages]);
-
-  const handlePageChange = (nextPage: number) => {
-    setCurrentPage(nextPage);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, [infiniteData?.pages, filterStore.province, sortBy]);
+  const totalElements = infiniteData?.pages[0]?.totalElements ?? rooms.length;
+  const visibleRoomKeys = useMemo(() => rooms.map((r) => r.maPhongTro).join(','), [rooms]);
+  const { containerRef: searchGridRef, trackClick: trackSearchClick } = useRoomImpressionTracking({
+    source: 'search_list',
+    observeKey: visibleRoomKeys,
+  });
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -755,16 +766,11 @@ export const SearchPage: React.FC = () => {
       <div className="max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 flex-1 flex flex-col gap-5">
 
         {error ? (
-          <div className="bg-white rounded-2xl border border-red-200 p-6 text-center space-y-3 shadow-xs">
-            <AlertCircle className="w-8 h-8 text-red-600 mx-auto" />
-            <p className="text-sm font-bold text-slate-900">Không thể tải danh sách phòng trọ</p>
-            <p className="text-xs text-slate-600">
-              {error instanceof Error ? error.message : 'Vui lòng kiểm tra kết nối mạng.'}
-            </p>
-            <AppButton variant="primary" size="sm" onClick={() => void refetch()}>
-              Thử lại
-            </AppButton>
-          </div>
+          <ReconnectErrorState
+            error={error}
+            title="Không thể tải danh sách phòng trọ"
+            onRetry={() => void refetch()}
+          />
         ) : isLoading ? (
           <SkeletonList
             variant="cards"
@@ -773,12 +779,19 @@ export const SearchPage: React.FC = () => {
           />
         ) : rooms.length > 0 ? (
           <div
+            ref={searchGridRef}
             className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 transition-opacity duration-200 ${
-              isPlaceholderData && isFetching ? 'opacity-60' : 'opacity-100'
+              isFetching && !isFetchingNextPage ? 'opacity-70' : 'opacity-100'
             }`}
           >
             {rooms.map((room) => (
-              <RoomCard key={room.maPhongTro} room={room} layout="vertical" />
+              <div key={room.maPhongTro} data-track-room-id={room.maPhongTro}>
+                <RoomCard
+                  room={room}
+                  layout="vertical"
+                  onSelect={(r) => trackSearchClick(r.maPhongTro)}
+                />
+              </div>
             ))}
           </div>
         ) : (
@@ -802,57 +815,28 @@ export const SearchPage: React.FC = () => {
           />
         )}
 
-        {/* Phân trang */}
-        {rooms.length > 0 && totalPages > 1 && (
-          <nav
-            aria-label="Phân trang"
-            className="pt-2 flex items-center justify-center gap-1.5"
-          >
-            <button
-              type="button"
-              disabled={currentPage === 0}
-              onClick={() => handlePageChange(Math.max(0, currentPage - 1))}
-              aria-label="Trang trước"
-              className="w-9 h-9 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-
-            {pageItems.map((item, idx) =>
-              item === 'ellipsis' ? (
-                <span
-                  key={`ellipsis-${idx}`}
-                  className="w-9 h-9 flex items-center justify-center text-sm text-slate-400 select-none"
-                >
-                  …
-                </span>
-              ) : (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => handlePageChange(item)}
-                  aria-current={currentPage === item ? 'page' : undefined}
-                  className={`w-9 h-9 rounded-full border text-xs font-bold flex items-center justify-center transition-colors cursor-pointer ${
-                    currentPage === item
-                      ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                  }`}
-                >
-                  {item + 1}
-                </button>
-              ),
+        {/* Cuộn liên tục (Infinite Scroll) — chỉ tải thêm khi cuộn gần cuối */}
+        {rooms.length > 0 && (
+          <div ref={loadMoreRef} className="pt-4 pb-2 flex flex-col items-center justify-center gap-2">
+            {isFetchingNextPage ? (
+              <div className="inline-flex items-center gap-2 text-xs font-medium text-slate-500 py-2">
+                <Loader2 className="w-4 h-4 animate-spin text-teal-600" />
+                <span>Đang tải thêm phòng…</span>
+              </div>
+            ) : hasNextPage ? (
+              <button
+                type="button"
+                onClick={() => void fetchNextPage()}
+                className="px-4 py-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer transition-colors"
+              >
+                Tải thêm phòng ({rooms.length} / {totalElements})
+              </button>
+            ) : (
+              <span className="text-xs text-slate-400">
+                Đã hiển thị tất cả {totalElements} phòng phù hợp
+              </span>
             )}
-
-            <button
-              type="button"
-              disabled={currentPage >= totalPages - 1}
-              onClick={() => handlePageChange(Math.min(totalPages - 1, currentPage + 1))}
-              aria-label="Trang tiếp"
-              className="w-9 h-9 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </nav>
+          </div>
         )}
       </div>
     </div>

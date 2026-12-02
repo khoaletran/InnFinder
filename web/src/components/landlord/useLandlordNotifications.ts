@@ -16,12 +16,15 @@ const useReadState = create<ReadState>()(persist((set) => ({
   } })),
 }), { name: 'innfinder_landlord_notification_reads', partialize: (state) => ({ readByUser: state.readByUser }) }));
 
-export function useLandlordNotifications() {
+export function useLandlordNotifications(limit = 20) {
   const user = useAuthStore((state) => state.user?.maNguoiDung ?? '');
   const { readByUser, mark } = useReadState();
   const query = useQuery({
-    queryKey: ['landlord', 'notifications', user],
-    queryFn: () => axiosClient.get<unknown, NotificationItem[]>('/api/landlord/notifications'),
+    queryKey: ['landlord', 'notifications', user, limit],
+    queryFn: () =>
+      axiosClient.get<unknown, NotificationItem[]>('/api/landlord/notifications', {
+        params: { limit },
+      }),
     enabled: !!user, refetchInterval: 30000,
   });
   const read = new Set(readByUser[user] ?? []);

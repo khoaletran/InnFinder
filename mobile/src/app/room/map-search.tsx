@@ -9,6 +9,7 @@ import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useFilterStore } from "../../store/useFilterStore";
+import { useRoomInteractionTracking } from "../../hooks/useRoomInteractionTracking";
 import { roomService } from "../../services/room.service";
 import { RoomSummaryResponse } from "../../types/room.types";
 import { PriceMapMarker } from "../../components/room/PriceMapMarker";
@@ -57,6 +58,19 @@ export default function MapSearchScreen() {
     const coords=getValidCoords(room);
     return coords && (!nearby || !myLocation || getDistanceInKm(coords.lat,coords.lng,myLocation.latitude,myLocation.longitude)<=5);
   });
+  const filteredRoomIdsKey = useMemo(
+    () => filteredRooms.map((r) => r.maPhongTro).join(','),
+    [filteredRooms],
+  );
+  const { trackImpressions, trackClick } = useRoomInteractionTracking({
+    source: "map_search",
+  });
+  useEffect(() => {
+    const ids = filteredRooms.map((r) => r.maPhongTro);
+    if (ids.length > 0) {
+      trackImpressions(ids);
+    }
+  }, [filteredRoomIdsKey, trackImpressions]);
   function fitResults(){
     const points=rooms.flatMap(room=>{const p=getValidCoords(room);return p?[{latitude:p.lat,longitude:p.lng}]:[]});
     if(points.length===1) mapRef.current?.animateToRegion({...points[0],latitudeDelta:0.025,longitudeDelta:0.025},300);
@@ -103,6 +117,7 @@ export default function MapSearchScreen() {
                 zIndex={isSelected ? 99 : 1}
                 onPress={(e) => {
                   e?.stopPropagation?.();
+                  trackClick(room.maPhongTro);
                   setSelectedRoom(room); // Bấm vào cờ phòng hiện ngay Card thông tin!
                 }}
               >
@@ -231,9 +246,10 @@ export default function MapSearchScreen() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onPress={() =>
-                      router.push(`/room/${selectedRoom.maPhongTro}` as any)
-                    }
+                    onPress={() => {
+                      trackClick(selectedRoom.maPhongTro);
+                      router.push(`/room/${selectedRoom.maPhongTro}` as any);
+                    }}
                   >
                     <Button.Label className="text-xs font-bold text-teal-700">
                       Xem chi tiết →

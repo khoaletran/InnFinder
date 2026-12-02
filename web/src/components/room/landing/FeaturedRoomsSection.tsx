@@ -1,13 +1,15 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowRight, ChevronLeft, ChevronRight, Home as HomeIcon } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Home as HomeIcon } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageContainer } from '@/components/common/PageContainer';
+import { ReconnectErrorState } from '@/components/common/ReconnectErrorState';
 import { SkeletonList } from '@/components/common/SkeletonList';
 import { RoomCard } from '@/components/room/RoomCard';
 import { getDistanceInKm } from '@/components/room/searchHelpers';
+import { useRoomImpressionTracking } from '@/hooks/useRoomImpressionTracking';
 import { getRecentRoomIds } from '@/services/recommendationHistory';
 import { recommendationService, roomService } from '@/services/room.service';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -35,8 +37,6 @@ export const FeaturedRoomsSection: React.FC = () => {
   const userLng = useRoomFilterStore((s) => s.userLng);
   const recentIds = useMemo(() => getRecentRoomIds(userId), [userId]);
 
-  const gridRef = useRef<HTMLDivElement>(null);
-  const impressionRef = useRef<Record<string, Promise<string>>>({});
   const tabBarRef = useRef<HTMLDivElement>(null);
   const tabBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({
@@ -144,55 +144,23 @@ export const FeaturedRoomsSection: React.FC = () => {
     [rooms, safePage],
   );
 
-  useEffect(() => {
-    impressionRef.current = {};
-  }, [tab, userId]);
-
   const visibleRoomKeys = visibleRooms.map((room) => room.maPhongTro).join(',');
-  useEffect(() => {
-    if (tab !== 'recommended' || !visibleRoomKeys || !gridRef.current) return;
-    if (typeof IntersectionObserver === 'undefined') return;
+  const trackingSource =
+    tab === 'recommended' ? 'home_personalized' : tab === 'new' ? 'home_new' : 'home_price';
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const ids = entries
-          .filter((entry) => entry.isIntersecting)
-          .map((entry) => (entry.target as HTMLElement).dataset.featuredRoomId)
-          .filter((id): id is string => Boolean(id && !impressionRef.current[id]));
-        if (!ids.length) return;
-        const request = recommendationService.trackImpression(ids, 'home_personalized');
-        ids.forEach((id) => {
-          impressionRef.current[id] = request;
-        });
-        void request.catch(() => undefined);
-        entries
-          .filter((entry) => entry.isIntersecting)
-          .forEach((entry) => observer.unobserve(entry.target));
-      },
-      { threshold: 0.1 },
-    );
+  const { containerRef: gridRef, trackClick } = useRoomImpressionTracking({
+    source: trackingSource,
+    resetKey: userId,
+    observeKey: visibleRoomKeys,
+  });
 
-    gridRef.current
-      .querySelectorAll('[data-featured-room-id]')
-      .forEach((card) => observer.observe(card));
-    return () => observer.disconnect();
-  }, [tab, visibleRoomKeys, userId]);
-
-  const handleRecommendedRoomSelect = useCallback(
+  const handleRoomSelect = useCallback(
     (selectedRoom: RoomSummaryResponse) => {
-      if (tab !== 'recommended') return;
-      const id = selectedRoom.maPhongTro;
-      if (!id) return;
-      let request = impressionRef.current[id];
-      if (!request) {
-        request = recommendationService.trackImpression([id], 'home_personalized');
-        impressionRef.current[id] = request;
+      if (selectedRoom.maPhongTro) {
+        trackClick(selectedRoom.maPhongTro);
       }
-      void request
-        .then((token) => (token ? recommendationService.trackClick(id, token) : undefined))
-        .catch(() => undefined);
     },
-    [tab],
+    [trackClick],
   );
 
   return (
@@ -252,13 +220,11 @@ export const FeaturedRoomsSection: React.FC = () => {
       </div>
 
       {error ? (
-        <div className="bg-surface rounded-[var(--radius-card)] border border-danger-border p-6 text-center space-y-3 shadow-[var(--shadow-card)]">
-          <AlertCircle className="w-7 h-7 text-danger-text mx-auto" />
-          <p className="text-sm font-bold text-text">Không thể tải danh sách phòng mới</p>
-          <AppButton variant="primary" size="sm" onClick={() => void refetch()}>
-            Thử lại
-          </AppButton>
-        </div>
+        <ReconnectErrorState
+          error={error}
+          title="Không thể tải danh sách phòng mới"
+          onRetry={() => void refetch()}
+        />
       ) : isLoading ? (
         <SkeletonList
           variant="cards"
@@ -292,11 +258,11 @@ export const FeaturedRoomsSection: React.FC = () => {
             )}
             <div ref={gridRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {visibleRooms.map((room) => (
-                <div key={room.maPhongTro} data-featured-room-id={room.maPhongTro}>
+                <div key={room.maPhongTro} data-track-room-id={room.maPhongTro}>
                   <RoomCard
                     room={room}
                     layout="vertical"
-                    onSelect={tab === 'recommended' ? handleRecommendedRoomSelect : undefined}
+                    onSelect={handleRoomSelect}
                   />
                 </div>
               ))}

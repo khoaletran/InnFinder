@@ -98,6 +98,7 @@ public class AiTrackingService {
     public static boolean isBehavioralFeature(String feature) {
         if (feature == null) return false;
         return feature.startsWith("RECOMMEND")
+                || feature.startsWith("LISTING_")
                 || "ROOM_VIEW".equals(feature)
                 || "TOUR_360_VIEW".equals(feature);
     }

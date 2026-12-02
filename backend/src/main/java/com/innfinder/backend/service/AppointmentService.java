@@ -488,13 +488,49 @@ public class AppointmentService {
 
     @Transactional(readOnly = true)
     public org.springframework.data.domain.Slice<AppointmentResponse> layLichHenChoChuTroPaged(String username, int page, int size) {
+        return layLichHenChoChuTroPaged(username, page, size, null, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<AppointmentResponse> layLichHenChoChuTroPaged(
+            String username,
+            int page,
+            int size,
+            TrangThaiDatLich status,
+            LocalDate date,
+            String search) {
         NguoiDung chuTro = getNguoiDungByUsername(username);
         org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
                 Math.max(0, page), Math.clamp(size, 1, 50));
-        org.springframework.data.domain.Slice<PhieuDatLich> sliceData = phieuDatLichRepository
-                .findAppointmentsByLandlordIdPaged(chuTro.getMaNguoiDung(), pageable);
-        List<AppointmentResponse> mapped = mapLandlordAppointments(sliceData.getContent());
-        return new org.springframework.data.domain.SliceImpl<>(mapped, pageable, sliceData.hasNext());
+        LocalDateTime startOfDay = date != null ? date.atStartOfDay() : null;
+        LocalDateTime endOfDay = date != null ? date.plusDays(1).atStartOfDay() : null;
+        String cleanSearch = (search != null && !search.isBlank()) ? search.trim() : null;
+
+        org.springframework.data.domain.Page<PhieuDatLich> pageData = phieuDatLichRepository
+                .findLandlordAppointmentsFiltered(
+                        chuTro.getMaNguoiDung(), status, startOfDay, endOfDay, cleanSearch, pageable);
+        List<AppointmentResponse> mapped = mapLandlordAppointments(pageData.getContent());
+        return new org.springframework.data.domain.PageImpl<>(mapped, pageable, pageData.getTotalElements());
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Long> laySoLuongLichHenTheoTrangThaiChuTro(String username) {
+        NguoiDung chuTro = getNguoiDungByUsername(username);
+        java.util.Map<String, Long> counts = new java.util.LinkedHashMap<>();
+        counts.put("ALL", 0L);
+        for (TrangThaiDatLich st : TrangThaiDatLich.values()) {
+            counts.put(st.name(), 0L);
+        }
+        long total = 0L;
+        for (Object[] row : phieuDatLichRepository.countLandlordAppointmentsByStatus(chuTro.getMaNguoiDung())) {
+            if (row[0] instanceof TrangThaiDatLich st && row[1] instanceof Number cnt) {
+                long value = cnt.longValue();
+                counts.put(st.name(), value);
+                total += value;
+            }
+        }
+        counts.put("ALL", total);
+        return counts;
     }
 
     private List<AppointmentResponse> mapLandlordAppointments(List<PhieuDatLich> list) {

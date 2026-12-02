@@ -78,8 +78,13 @@ export const roomService = {
     });
   },
 
-  getRoomDetail: async (roomId: string): Promise<RoomDetailResponse> => {
-    return axiosClient.get<unknown, RoomDetailResponse>(`/api/rooms/${roomId}`);
+  getRoomDetail: async (
+    roomId: string,
+    options?: { trackView?: boolean },
+  ): Promise<RoomDetailResponse> => {
+    return axiosClient.get<unknown, RoomDetailResponse>(`/api/rooms/${roomId}`, {
+      params: options?.trackView === false ? { trackView: false } : undefined,
+    });
   },
 
   // Khớp CategoryController: GET /api/categories/room-types

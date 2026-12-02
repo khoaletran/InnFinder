@@ -88,24 +88,27 @@ export const ReviewsComplaintsPage: React.FC<ReviewsComplaintsPageProps> = ({
   const [rating, setRating] = useState('');
   const [complaintStatus, setComplaintStatus] = useState('');
   const [page, setPage] = useState(1);
-  const [activeTab, setActiveTab] = useState<'reviews' | 'complaints'>(initialTab);
+  const isReviews = initialTab === 'reviews';
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
 
   const { data: reviews = [], isLoading: reviewsLoading, error: reviewsError, refetch: refetchReviews } = useQuery({
     queryKey: ['landlord', 'reviews'],
     queryFn: landlordService.getReviews,
+    enabled: isReviews,
     refetchInterval: 30000,
   });
 
   const { data: myRooms = [] } = useQuery({
-    queryKey: ['landlord', 'rooms'],
-    queryFn: landlordService.getMyRooms,
+    queryKey: ['landlord', 'rooms-lookup'],
+    queryFn: () => landlordService.getMyRoomsPaged(0, 50).then((p) => p.content),
+    enabled: isReviews,
     staleTime: 60000,
   });
 
   const { data: complaints = [], isLoading: complaintsLoading, error: complaintsError, refetch: refetchComplaints } = useQuery({
     queryKey: ['landlord', 'complaints'],
     queryFn: landlordService.getComplaints,
+    enabled: !isReviews,
     refetchInterval: 30000,
   });
 
@@ -206,55 +209,48 @@ export const ReviewsComplaintsPage: React.FC<ReviewsComplaintsPageProps> = ({
         .toLowerCase()
         .includes(keyword),
   );
-  const count = activeTab === 'reviews' ? roomReviewGroups.length : filteredComplaints.length;
+  const count = isReviews ? roomReviewGroups.length : filteredComplaints.length;
   const pageCount = Math.max(1, Math.ceil(count / 10));
   const currentPage = Math.min(page, pageCount);
   const offset = (currentPage - 1) * 10;
-  const loadError = activeTab === 'reviews' ? reviewsError : complaintsError;
+  const loadError = isReviews ? reviewsError : complaintsError;
 
   return (
     <div className="space-y-5">
-      {/* Khối Header + Tabs + Bộ lọc thống nhất (sticky) */}
+      {/* Khối Header + Bộ lọc thống nhất (sticky) */}
       <Card className="bg-surface rounded-xl border border-border overflow-x-clip p-0 sticky top-16 z-30 bg-white/95 backdrop-blur-md">
         <Card.Header className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <Card.Title className="text-base font-bold text-slate-900">
-              Đánh Giá &amp; Khiếu Nại
+              {isReviews ? 'Đánh giá theo phòng' : 'Khiếu nại & Vi phạm'}
             </Card.Title>
             <Card.Description className="text-xs text-slate-500 mt-0.5">
-              Điểm trung bình toàn bộ phòng:{' '}
-              <strong className="text-amber-600">
-                {averageRating}
-                {reviews.length ? ' / 5.0' : ''}
-              </strong>
+              {isReviews ? (
+                <>
+                  Điểm trung bình toàn bộ phòng:{' '}
+                  <strong className="text-amber-600">
+                    {averageRating}
+                    {reviews.length ? ' / 5.0' : ''}
+                  </strong>
+                </>
+              ) : (
+                'Theo dõi phản ánh, vi phạm và kết quả xử lý từ quản trị viên.'
+              )}
             </Card.Description>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl shrink-0">
-            <button
-              type="button"
-              onClick={() => { setActiveTab('reviews'); setPage(1); }}
-              className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer flex items-center gap-1.5 ${
-                activeTab === 'reviews'
-                  ? 'bg-white text-teal-800 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-              <span>Đánh giá theo phòng ({roomReviewGroups.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setActiveTab('complaints'); setPage(1); }}
-              className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-[background-color,border-color,color,box-shadow,transform] cursor-pointer flex items-center gap-1.5 ${
-                activeTab === 'complaints'
-                  ? 'bg-white text-teal-800 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <ShieldAlert className="w-3.5 h-3.5 text-rose-500" />
-              <span>Khiếu nại &amp; Vi phạm ({complaints.length})</span>
-            </button>
+          <div className="inline-flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 shrink-0">
+            {isReviews ? (
+              <>
+                <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                <span>{roomReviewGroups.length} phòng có đánh giá</span>
+              </>
+            ) : (
+              <>
+                <ShieldAlert className="w-3.5 h-3.5 text-rose-500" />
+                <span>{complaints.length} khiếu nại</span>
+              </>
+            )}
           </div>
         </Card.Header>
 
@@ -262,15 +258,15 @@ export const ReviewsComplaintsPage: React.FC<ReviewsComplaintsPageProps> = ({
           <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
-              aria-label="Tìm kiếm đánh giá, phòng hoặc khiếu nại"
-              placeholder="Tìm phòng, người gửi, nội dung…"
+              aria-label={isReviews ? 'Tìm kiếm phòng hoặc đánh giá' : 'Tìm kiếm khiếu nại'}
+              placeholder={isReviews ? 'Tìm phòng, người đánh giá, nội dung…' : 'Tìm mã khiếu nại, người gửi, nội dung…'}
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface-subtle border border-border text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-white focus:border-accent"
             />
           </div>
 
-          {activeTab === 'reviews' ? (
+          {isReviews ? (
             <select
               aria-label="Lọc số sao"
               value={rating}
@@ -313,10 +309,17 @@ export const ReviewsComplaintsPage: React.FC<ReviewsComplaintsPageProps> = ({
         </div>
       </Card>
 
-      {loadError && <LandlordQueryError error={loadError} onRetry={() => { void refetchReviews(); void refetchComplaints(); }} />}
+      {loadError && (
+        <LandlordQueryError
+          error={loadError}
+          onRetry={() => {
+            void (isReviews ? refetchReviews() : refetchComplaints());
+          }}
+        />
+      )}
 
-      {/* Tab 1: Danh sách Card Phòng (sort theo đánh giá mới nhất) */}
-      {activeTab === 'reviews' && (
+      {/* Danh sách Card Phòng (sort theo đánh giá mới nhất) */}
+      {isReviews && (
         <div className="space-y-4">
           {reviewsLoading ? (
             <Card className="bg-white p-12 rounded-2xl border border-slate-200/80 text-center">
@@ -504,8 +507,8 @@ export const ReviewsComplaintsPage: React.FC<ReviewsComplaintsPageProps> = ({
         </div>
       )}
 
-      {/* Tab 2: Complaints */}
-      {activeTab === 'complaints' && (
+      {/* Danh sách Khiếu nại */}
+      {!isReviews && (
         <div className="space-y-4">
           {complaintsLoading ? (
             <Card className="bg-white p-12 rounded-2xl border border-slate-200/80 text-center">

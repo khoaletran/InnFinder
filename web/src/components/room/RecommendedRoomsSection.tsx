@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PageContainer } from '@/components/common/PageContainer';
 import { RoomCard } from '@/components/room/RoomCard';
+import { useRoomImpressionTracking } from '@/hooks/useRoomImpressionTracking';
 import { recommendationService } from '@/services/room.service';
 import { getRecentRoomIds, recordViewedRoom } from '@/services/recommendationHistory';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -28,8 +29,6 @@ export const RecommendedRoomsSection: React.FC<RecommendedRoomsSectionProps> = (
   compact = false,
 }) => {
   const userId = useAuthStore((s) => s.user?.maNguoiDung ?? 'guest');
-  const container = useRef<HTMLDivElement>(null);
-  const impression = useRef<Record<string, Promise<string>>>({});
   const effectiveLimit = limit ?? (roomId ? 6 : 8);
   const recentIds = useMemo(() => (roomId ? [] : getRecentRoomIds(userId)), [roomId, userId]);
   const source = roomId ? 'detail_similar' : 'home_personalized';
@@ -54,46 +53,19 @@ export const RecommendedRoomsSection: React.FC<RecommendedRoomsSectionProps> = (
   });
 
   const roomKeys = rooms.map((room) => room.maPhongTro).join(',');
-  useEffect(() => {
-    impression.current = {};
-    if (!roomKeys || !container.current) return;
-    if (typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const ids = entries
-          .filter((entry) => entry.isIntersecting)
-          .map((entry) => (entry.target as HTMLElement).dataset.roomId)
-          .filter((id): id is string => Boolean(id && !impression.current[id]));
-        if (!ids.length) return;
-        const request = recommendationService.trackImpression(ids, source);
-        ids.forEach((id) => {
-          impression.current[id] = request;
-        });
-        void request.catch(() => undefined);
-        entries
-          .filter((entry) => entry.isIntersecting)
-          .forEach((entry) => observer.unobserve(entry.target));
-      },
-      { threshold: 0.1 },
-    );
-    container.current.querySelectorAll('[data-room-id]').forEach((card) => observer.observe(card));
-    return () => observer.disconnect();
-  }, [roomKeys, source, userId]);
+  const { containerRef: container, trackClick } = useRoomImpressionTracking({
+    source,
+    resetKey: `${userId}:${roomId ?? ''}`,
+    observeKey: roomKeys,
+  });
 
   const handleRoomSelect = useCallback(
     (selectedRoom: RoomSummaryResponse) => {
-      const id = selectedRoom.maPhongTro;
-      if (!id) return;
-      let request = impression.current[id];
-      if (!request) {
-        request = recommendationService.trackImpression([id], source);
-        impression.current[id] = request;
+      if (selectedRoom.maPhongTro) {
+        trackClick(selectedRoom.maPhongTro);
       }
-      void request
-        .then((token) => (token ? recommendationService.trackClick(id, token) : undefined))
-        .catch(() => undefined);
     },
-    [source],
+    [trackClick],
   );
 
   if (!isLoading && rooms.length === 0) {
@@ -146,7 +118,7 @@ export const RecommendedRoomsSection: React.FC<RecommendedRoomsSectionProps> = (
           }
         >
           {rooms.map((room) => (
-            <div key={room.maPhongTro} data-room-id={room.maPhongTro}>
+            <div key={room.maPhongTro} data-track-room-id={room.maPhongTro}>
               <RoomCard room={room} onSelect={handleRoomSelect} />
             </div>
           ))}

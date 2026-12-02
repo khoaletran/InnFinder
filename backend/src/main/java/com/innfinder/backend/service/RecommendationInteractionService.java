@@ -10,9 +10,14 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class RecommendationInteractionService {
+    private static final Set<String> RECOMMEND_SOURCES = Set.of("home_personalized", "detail_similar");
+    private static final Set<String> LISTING_SOURCES = Set.of("home_new", "home_price", "search_list", "search_ai", "map_search");
+    private static final Set<String> ALLOWED_SOURCES = Set.of(
+            "home_personalized", "detail_similar", "home_new", "home_price", "search_list", "search_ai", "map_search");
+
     private final RoomDiscoveryService discovery;
     private final AiTrackingService tracking;
-    private record Ticket(String actor, Set<String> rooms, Set<String> clicks, long expires) {}
+    private record Ticket(String actor, String source, Set<String> rooms, Set<String> clicks, long expires) {}
     private record Window(long start, int count) {}
     private final Map<String, Ticket> tickets = new LinkedHashMap<>();
     private final Map<String, Window> rates = new LinkedHashMap<>();
@@ -27,15 +32,18 @@ public class RecommendationInteractionService {
         if (previous.count >= 30) throw new AppException(ErrorCode.AI_BUSY);
         if (rates.size() >= 2000 && !rates.containsKey(rateKey)) throw new AppException(ErrorCode.AI_BUSY);
         rates.put(rateKey, new Window(previous.start, previous.count + 1));
-        if (ids == null || ids.isEmpty() || ids.size() > 24 || source == null || !Set.of("home_personalized", "detail_similar").contains(source))
+        if (ids == null || ids.isEmpty() || ids.size() > 24 || source == null || !ALLOWED_SOURCES.contains(source))
             throw new AppException(ErrorCode.INVALID_KEY);
         List<String> safe = ids.stream().distinct().filter(id -> id != null && id.matches("PT\\d{10,12}")).toList();
         Set<String> valid = new HashSet<>();
         discovery.findByIds(safe).forEach(d -> valid.add(d.summary().getMaPhongTro()));
         String token = UUID.randomUUID().toString();
         if (tickets.size() >= 2000) tickets.remove(tickets.keySet().iterator().next());
-        tickets.put(token, new Ticket(actor, valid, new HashSet<>(), now + 1800000));
-        valid.forEach(id -> event("RECOMMEND_IMPRESSION", token, id, source, actor));
+        tickets.put(token, new Ticket(actor, source, valid, new HashSet<>(), now + 1800000));
+        boolean isRecommend = RECOMMEND_SOURCES.contains(source);
+        String feature = isRecommend ? "RECOMMEND_IMPRESSION" : "LISTING_IMPRESSION";
+        String model = isRecommend ? "hybrid-recommender" : "innfinder-tracker";
+        valid.forEach(id -> event(feature, model, token, id, source, actor));
         return token;
     }
     public synchronized void click(String token, String room) {
@@ -43,10 +51,15 @@ public class RecommendationInteractionService {
         if (ticket == null || ticket.expires < System.currentTimeMillis()
                 || !Objects.equals(ticket.actor, SecurityUtils.getCurrentUsername()) || !ticket.rooms.contains(room))
             throw new AppException(ErrorCode.INVALID_KEY);
-        if (ticket.clicks.add(room)) event("RECOMMEND_CLICK", token, room, "visible_card", ticket.actor);
+        if (ticket.clicks.add(room)) {
+            boolean isRecommend = RECOMMEND_SOURCES.contains(ticket.source());
+            String feature = isRecommend ? "RECOMMEND_CLICK" : "LISTING_CLICK";
+            String model = isRecommend ? "hybrid-recommender" : "innfinder-tracker";
+            event(feature, model, token, room, ticket.source(), ticket.actor);
+        }
     }
-    private void event(String feature, String trace, String room, String source, String actor) {
-        tracking.recordAsync(AiUsageLog.builder().traceId(trace).feature(feature).model("hybrid-recommender")
+    private void event(String feature, String model, String trace, String room, String source, String actor) {
+        tracking.recordAsync(AiUsageLog.builder().traceId(trace).feature(feature).model(model)
                 .searchMode(source).maNguoiDung(actor).maPhongTro(room).status("SUCCESS").metadataSummary("roomId=" + room).build());
     }
 }

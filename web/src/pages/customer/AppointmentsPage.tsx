@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '@heroui/react';
 import {
-  AlertCircle,
   ArrowUpDown,
   Calendar,
   CheckCircle2,
@@ -22,6 +21,7 @@ import { RefundSuccessModal } from '@/components/booking/RefundSuccessModal';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageContainer } from '@/components/common/PageContainer';
+import { ReconnectErrorState } from '@/components/common/ReconnectErrorState';
 import { SkeletonList } from '@/components/common/SkeletonList';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { RoommateBookingLink } from '@/components/roommate/RoommateCards';
@@ -186,15 +186,12 @@ export const AppointmentsPage: React.FC = () => {
   return (
     <PageContainer width="wide" className="space-y-5">
       {error && (
-        <div className="p-4 bg-red-50 border border-red-200 text-red-800 rounded-xl text-xs flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-            <span>{error}</span>
-          </div>
-          <AppButton variant="secondary" size="sm" onClick={() => fetchAppointments()}>
-            Thử lại
-          </AppButton>
-        </div>
+        <ReconnectErrorState
+          message={error}
+          title="Không thể tải lịch xem phòng"
+          onRetry={() => void fetchAppointments()}
+          compact
+        />
       )}
 
       <Card className="bg-surface rounded-[var(--radius-card)] border border-border overflow-x-clip p-0">

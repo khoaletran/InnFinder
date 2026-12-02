@@ -105,7 +105,7 @@ export default function EditRoomScreen() {
   const loadRoomDetail = async (roomId: string) => {
     try {
       setLoading(true);
-      const data = await roomService.getRoomDetail(roomId);
+      const data = await roomService.getRoomDetail(roomId, { trackView: false });
       setOriginalRoom(data);
 
       setTenPhong((data as any).tenPhong || `Phòng ${data.maPhongTro}`);

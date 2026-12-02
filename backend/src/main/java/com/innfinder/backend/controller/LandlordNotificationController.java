@@ -13,7 +13,8 @@ import java.util.List;
 public class LandlordNotificationController {
     private final LandlordNotificationService service;
     @GetMapping
-    public ApiResponse<List<LandlordNotificationResponse>> getNotifications() {
-        return ApiResponse.ok(service.getCurrentNotifications(), "Lấy thông báo chủ trọ thành công");
+    public ApiResponse<List<LandlordNotificationResponse>> getNotifications(
+            @RequestParam(defaultValue = "60") int limit) {
+        return ApiResponse.ok(service.getCurrentNotifications(limit), "Lấy thông báo chủ trọ thành công");
     }
 }

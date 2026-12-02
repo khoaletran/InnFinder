@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '@heroui/react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import {
-  AlertCircle,
   ArrowRight,
   ArrowUpDown,
   Calendar,
@@ -17,6 +16,7 @@ import { toast } from 'sonner';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageContainer } from '@/components/common/PageContainer';
+import { ReconnectErrorState } from '@/components/common/ReconnectErrorState';
 import {
   buildCapacityOptions,
   buildNumericBrackets,
@@ -145,7 +145,7 @@ export const FavoritesPage: React.FC = () => {
   const roomDetailsMap = useQueries({
     queries: rooms.map((r) => ({
       queryKey: ['rooms', 'detail', r.maPhongTro],
-      queryFn: () => roomService.getRoomDetail(r.maPhongTro),
+      queryFn: () => roomService.getRoomDetail(r.maPhongTro, { trackView: false }),
       staleTime: 5 * 60 * 1000,
       retry: false,
     })),
@@ -850,13 +850,11 @@ export const FavoritesPage: React.FC = () => {
       )}
 
       {error ? (
-        <div className="bg-white rounded-2xl border border-red-200 p-6 text-center space-y-3 shadow-xs">
-          <AlertCircle className="w-7 h-7 text-red-600 mx-auto" />
-          <p className="text-sm font-bold text-slate-900">Không thể đồng bộ danh sách yêu thích</p>
-          <AppButton variant="primary" size="sm" onClick={() => void refetch()}>
-            Thử lại
-          </AppButton>
-        </div>
+        <ReconnectErrorState
+          error={error}
+          title="Không thể đồng bộ danh sách yêu thích"
+          onRetry={() => void refetch()}
+        />
       ) : isLoading ? (
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (

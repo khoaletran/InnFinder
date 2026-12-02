@@ -28,8 +28,24 @@ export const roomService = {
   getRecommendations: (recentIds: string[], roomId?: string) =>
     axiosClient.get<unknown, RoomSummaryResponse[]>(roomId ? "/api/rooms/"+encodeURIComponent(roomId)+"/recommendations" : "/api/rooms/recommendations", {params:{recentIds:recentIds.join(",") || undefined,limit:8}}),
   // 2. Lấy chi tiết một phòng trọ theo ID
-  getRoomDetail: (id: string) => {
-    return axiosClient.get<any, RoomDetailResponse>(`/api/rooms/${id}`);
+  getRoomDetail: (id: string, options?: { trackView?: boolean }) => {
+    return axiosClient.get<any, RoomDetailResponse>(`/api/rooms/${id}`, {
+      params: options?.trackView === false ? { trackView: false } : undefined,
+    });
+  },
+
+  trackImpression: (roomIds: string[], source: string): Promise<string> => {
+    return axiosClient.post<unknown, string>("/api/rooms/recommendations/impressions", {
+      roomIds,
+      source,
+    });
+  },
+
+  trackClick: (roomId: string, impressionId: string) => {
+    return axiosClient.post("/api/rooms/recommendations/click", {
+      roomId,
+      impressionId,
+    });
   },
 
   // 3. Danh mục loại phòng & tiện ích

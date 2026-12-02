@@ -65,11 +65,11 @@ public class DynamicDataSourceConfig {
         if ("LOCAL".equalsIgnoreCase(dbMode)) {
             if (checkCloudReachability("localhost", 3307, 1000)) {
                 log.info("==================================================================");
-                log.info("[InnFinder DB] 🐳 ĐANG CHẠY CHẾ ĐỘ MARIADB DOCKER LOCAL (localhost:3307)");
+                log.info("[InnFinder DB] ĐANG CHẠY CHẾ ĐỘ MARIADB DOCKER LOCAL (localhost:3307)");
                 log.info("==================================================================");
                 return buildLocalDataSource();
             }
-            log.warn("[InnFinder DB] ⚠️ Chế độ LOCAL nhưng localhost:3307 chưa mở (Docker chưa chạy). Đang thử fallback sang Cloud DB...");
+            log.warn("[InnFinder DB] Chế độ LOCAL nhưng localhost:3307 chưa mở (Docker chưa chạy). Đang thử fallback sang Cloud DB...");
         }
 
         boolean hasCloudCreds = cloudUsername != null && !cloudUsername.isBlank()
@@ -98,7 +98,7 @@ public class DynamicDataSourceConfig {
                 );
                 // Thử nghiệm thực tế 1 connection nhẹ để đảm bảo thông suốt
                 try (var conn = cloudDs.getConnection()) {
-                    log.info("[InnFinder DB] 🌐 ĐÃ KẾT NỐI THÀNH CÔNG CLOUD DATABASE!");
+                    log.info("[InnFinder DB] ĐÃ KẾT NỐI THÀNH CÔNG CLOUD DATABASE!");
                     log.info("[InnFinder DB] Host: {}:{}", cloudHost, cloudPort);
                     log.info("[InnFinder DB] Trạng thái: Toàn bộ hệ thống đang dùng chung dữ liệu trên Đám mây.");
                     log.info("==================================================================");
@@ -109,10 +109,10 @@ public class DynamicDataSourceConfig {
                 log.warn("[InnFinder DB] Không thể xác thực với Cloud: {}. Đang chuyển sang Docker Local...", e.getMessage());
             }
         } else {
-            log.warn("[InnFinder DB] ⚠️ MẤT MẠNG HOẶC KHÔNG TÌM THẤY CLOUD ({}:{}).", cloudHost, cloudPort);
+            log.warn("[InnFinder DB] MẤT MẠNG HOẶC KHÔNG TÌM THẤY CLOUD ({}:{}).", cloudHost, cloudPort);
         }
 
-        log.info("[InnFinder DB] 🐳 TỰ ĐỘNG CHUYỂN SANG MARIADB DOCKER LOCAL (localhost:3307)!");
+        log.info("[InnFinder DB] TỰ ĐỘNG CHUYỂN SANG MARIADB DOCKER LOCAL (localhost:3307)!");
         log.info("[InnFinder DB] Trạng thái: Hoạt động ở chế độ Offline nội bộ.");
         log.info("==================================================================");
         return buildLocalDataSource();

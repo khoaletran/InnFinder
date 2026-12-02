@@ -37,12 +37,25 @@ public class LandlordAppointmentController {
     }
 
     @GetMapping("/paged")
-    @Operation(summary = "Chủ trọ xem danh sách khách hẹn có phân trang (mới nhất trước)")
-    public ApiResponse<org.springframework.data.domain.Slice<AppointmentResponse>> layLichHenChoChuTroPaged(
+    @Operation(summary = "Chủ trọ xem danh sách khách hẹn có phân trang và lọc server-side (mới nhất trước)")
+    public ApiResponse<org.springframework.data.domain.Page<AppointmentResponse>> layLichHenChoChuTroPaged(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "15") int size) {
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) com.innfinder.backend.entity.enums.TrangThaiDatLich status,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate date,
+            @RequestParam(required = false) String search) {
         String username = getCurrentUsername();
-        return ApiResponse.ok(appointmentService.layLichHenChoChuTroPaged(username, page, size), "Lấy danh sách lịch hẹn của chủ trọ thành công");
+        return ApiResponse.ok(
+                appointmentService.layLichHenChoChuTroPaged(username, page, size, status, date, search),
+                "Lấy danh sách lịch hẹn của chủ trọ thành công");
+    }
+
+    @GetMapping("/status-counts")
+    @Operation(summary = "Chủ trọ lấy số lượng lịch hẹn theo từng trạng thái")
+    public ApiResponse<java.util.Map<String, Long>> laySoLuongLichHenTheoTrangThai() {
+        return ApiResponse.ok(
+                appointmentService.laySoLuongLichHenTheoTrangThaiChuTro(getCurrentUsername()),
+                "Lấy thống kê trạng thái lịch hẹn thành công");
     }
 
     @PatchMapping("/{id}/confirm")

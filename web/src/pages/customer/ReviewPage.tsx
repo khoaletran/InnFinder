@@ -77,7 +77,7 @@ export const ReviewPage: React.FC = () => {
 
   const { data: roomDetail } = useQuery({
     queryKey: ['rooms', 'detail', roomId],
-    queryFn: () => roomService.getRoomDetail(roomId || ''),
+    queryFn: () => roomService.getRoomDetail(roomId || '', { trackView: false }),
     enabled: !!roomId,
   });
 

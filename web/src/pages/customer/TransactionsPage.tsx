@@ -1,16 +1,23 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import {
-  AlertCircle,
+  ArrowDownLeft,
   ArrowRight,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
   CreditCard,
+  Layers,
   RefreshCw,
+  RotateCcw,
   Search,
+  ShieldCheck,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageContainer } from '@/components/common/PageContainer';
+import { ReconnectErrorState } from '@/components/common/ReconnectErrorState';
 import { SkeletonList } from '@/components/common/SkeletonList';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { useInfiniteScrollSentinel } from '@/hooks/useInfiniteScrollSentinel';
@@ -29,11 +36,39 @@ function extractAppointmentRef(noiDung?: string): string | null {
   return match ? match[1].toUpperCase() : null;
 }
 
+const STATUS_OPTIONS = [
+  { value: 'ALL', label: 'Tất cả trạng thái' },
+  { value: 'THANH_CONG', label: 'Thành công' },
+  { value: 'CHO_THANH_TOAN', label: 'Chờ thanh toán' },
+  { value: 'HOAN_TIEN', label: 'Hoàn tiền' },
+  { value: 'THAT_BAI', label: 'Thất bại' },
+] as const;
+
+const TYPE_TABS = [
+  { key: 'ALL', label: 'Tất cả', icon: Layers },
+  { key: 'COC_XEM_PHONG', label: 'Cọc xem phòng', icon: ShieldCheck },
+  { key: 'HOAN_COC', label: 'Hoàn cọc', icon: RotateCcw },
+  { key: 'CONG_TIEN_COC', label: 'Cộng cọc chủ trọ', icon: ArrowDownLeft },
+  { key: 'RUT_TIEN', label: 'Rút tiền', icon: ArrowUpRight },
+] as const;
+
 export const TransactionsPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [selectedType, setSelectedType] = useState<string>('ALL');
+  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
+  const statusMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (statusMenuRef.current && !statusMenuRef.current.contains(e.target as Node)) {
+        setStatusMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   const {
     data,
@@ -112,6 +147,25 @@ export const TransactionsPage: React.FC = () => {
     setSelectedType('ALL');
   };
 
+  const typeCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      ALL: transactions.length,
+      COC_XEM_PHONG: 0,
+      HOAN_COC: 0,
+      CONG_TIEN_COC: 0,
+      RUT_TIEN: 0,
+    };
+    for (const tx of transactions) {
+      if (tx.loaiGiaoDich && tx.loaiGiaoDich in counts) {
+        counts[tx.loaiGiaoDich]++;
+      }
+    }
+    return counts;
+  }, [transactions]);
+
+  const activeStatusLabel =
+    STATUS_OPTIONS.find((opt) => opt.value === selectedStatus)?.label ?? 'Tất cả trạng thái';
+
   return (
     <PageContainer width="wide" className="space-y-6">
       {/* 1 dải số liệu mỏng thay cho 4 thẻ KPI lớn */}
@@ -140,73 +194,126 @@ export const TransactionsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Bộ lọc tìm kiếm */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-stretch md:items-center gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => {
-              setSearchTerm(e.target.value);
-            }}
-            placeholder="Tìm mã giao dịch, tên phòng hoặc nội dung…"
-            className="w-full h-10 pl-10 pr-4 text-sm border border-slate-200 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-600 bg-slate-50 focus:bg-white text-slate-900 placeholder:text-slate-500"
-          />
+      {/* Bộ lọc tìm kiếm 2 hàng đồng bộ */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-clip">
+        <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+          <div className="relative flex-1 md:max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+              }}
+              placeholder="Tìm mã giao dịch, tên phòng hoặc nội dung…"
+              className="w-full pl-9 pr-4 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:border-teal-600 bg-slate-50 focus:bg-white text-slate-800 placeholder:text-slate-400"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Custom Popover Trạng thái */}
+            <div className="relative" ref={statusMenuRef}>
+              <button
+                type="button"
+                onClick={() => setStatusMenuOpen((o) => !o)}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                  selectedStatus !== 'ALL' || statusMenuOpen
+                    ? 'bg-teal-50 text-teal-800 border-teal-500'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <span>{activeStatusLabel}</span>
+                <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+              </button>
+              {statusMenuOpen && (
+                <div className="absolute left-0 sm:right-0 sm:left-auto mt-1.5 w-48 bg-white rounded-xl border border-slate-200 shadow-lg p-1.5 z-40 space-y-0.5">
+                  {STATUS_OPTIONS.map((opt) => {
+                    const active = selectedStatus === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => {
+                          setSelectedStatus(opt.value);
+                          setStatusMenuOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium cursor-pointer ${
+                          active
+                            ? 'bg-teal-50 text-teal-800 font-semibold'
+                            : 'text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span>{opt.label}</span>
+                        {active && <Check className="w-3.5 h-3.5 text-teal-700" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {(searchTerm || selectedStatus !== 'ALL' || selectedType !== 'ALL') && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-2.5 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors"
+              >
+                Đặt lại
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => refetch()}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-teal-600' : ''}`} />
+              <span>Làm mới</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          <select
-            value={selectedStatus}
-            onChange={(e) => {
-              setSelectedStatus(e.target.value);
-            }}
-            className="h-10 px-3 text-sm border border-slate-200 rounded-xl bg-white text-slate-800 cursor-pointer"
-          >
-            <option value="ALL">Tất cả trạng thái</option>
-            <option value="THANH_CONG">Thành công</option>
-            <option value="CHO_THANH_TOAN">Chờ thanh toán</option>
-            <option value="HOAN_TIEN">Hoàn tiền</option>
-            <option value="THAT_BAI">Thất bại</option>
-          </select>
-
-          <select
-            value={selectedType}
-            onChange={(e) => {
-              setSelectedType(e.target.value);
-            }}
-            className="h-10 px-3 text-sm border border-slate-200 rounded-xl bg-white text-slate-800 cursor-pointer"
-          >
-            <option value="ALL">Tất cả loại</option>
-            <option value="COC_XEM_PHONG">Cọc xem phòng</option>
-            <option value="HOAN_COC">Hoàn cọc</option>
-            <option value="CONG_TIEN_COC">Cộng cọc chủ trọ</option>
-            <option value="RUT_TIEN">Rút tiền</option>
-          </select>
-
-          <AppButton
-            variant="secondary"
-            size="md"
-            onClick={() => refetch()}
-            disabled={isLoading}
-          >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-teal-600' : ''}`} />
-            <span>Làm mới</span>
-          </AppButton>
+        {/* Hàng 2: Thanh tab Loại giao dịch gạch chân chia đều */}
+        <div className="flex items-center border-t border-slate-100 overflow-x-auto bg-white">
+          {TYPE_TABS.map((tab) => {
+            const isActive = selectedType === tab.key;
+            const Icon = tab.icon;
+            const count = typeCounts[tab.key] ?? 0;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setSelectedType(tab.key)}
+                className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 py-3 px-4 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'border-teal-700 text-teal-800'
+                    : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50/70'
+                }`}
+              >
+                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-teal-700' : 'text-slate-400'}`} />
+                <span>{tab.label}</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold leading-none ${
+                    isActive ? 'bg-teal-50 text-teal-800' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Error State */}
       {error instanceof Error && (
-        <div className="p-4 bg-red-50 border border-red-200 text-red-800 rounded-2xl text-sm flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
-            <span>{error.message}</span>
-          </div>
-          <AppButton variant="secondary" size="sm" onClick={() => refetch()}>
-            Thử lại
-          </AppButton>
-        </div>
+        <ReconnectErrorState
+          error={error}
+          title="Không thể tải lịch sử giao dịch"
+          onRetry={() => void refetch()}
+          compact
+        />
       )}
 
       {/* Content: Loading / Empty / Desktop Table + Mobile List */}

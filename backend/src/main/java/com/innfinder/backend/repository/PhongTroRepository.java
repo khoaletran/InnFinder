@@ -120,4 +120,35 @@ public interface PhongTroRepository extends JpaRepository<PhongTro, String>, Jpa
             + "OR u.hoVaTen LIKE CONCAT(:kw, '%') "
             + "ORDER BY p.thoiGianDang DESC")
     List<PhongTro> adminSearchRoomsForReviews(@Param("kw") String kw, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"loaiPhong", "chuPhongTro", "chuPhongTro.nguoiDung"})
+    @Query(
+        value = """
+            SELECT p FROM PhongTro p LEFT JOIN p.loaiPhong lp
+            WHERE p.chuPhongTro.maChuTro = :maChuTro
+              AND (:status IS NULL OR p.trangThai = :status)
+              AND (:search IS NULL OR :search = ''
+                   OR LOWER(p.maPhongTro) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.diaChi, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.moTa, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(lp.tenLoaiPhongTro, '')) LIKE LOWER(CONCAT('%', :search, '%')))
+            ORDER BY p.thoiGianDang DESC
+            """,
+        countQuery = """
+            SELECT COUNT(p) FROM PhongTro p LEFT JOIN p.loaiPhong lp
+            WHERE p.chuPhongTro.maChuTro = :maChuTro
+              AND (:status IS NULL OR p.trangThai = :status)
+              AND (:search IS NULL OR :search = ''
+                   OR LOWER(p.maPhongTro) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.diaChi, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.moTa, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(lp.tenLoaiPhongTro, '')) LIKE LOWER(CONCAT('%', :search, '%')))
+            """
+    )
+    Page<PhongTro> findLandlordRoomsFiltered(
+            @Param("maChuTro") String maChuTro,
+            @Param("status") TrangThaiPhongTro status,
+            @Param("search") String search,
+            Pageable pageable
+    );
 }

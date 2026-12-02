@@ -16,10 +16,10 @@ public interface AiUsageLogRepository extends JpaRepository<AiUsageLog, Long> {
 
     List<AiUsageLog> findByCreatedAtAfterOrderByCreatedAtAsc(LocalDateTime since);
 
-    @Query("SELECT COALESCE(SUM(l.totalTokens), 0L) FROM AiUsageLog l WHERE l.createdAt >= :since AND l.cacheHit = false AND l.feature NOT LIKE 'RECOMMEND%' AND l.feature NOT IN ('ROOM_VIEW', 'TOUR_360_VIEW')")
+    @Query("SELECT COALESCE(SUM(l.totalTokens), 0L) FROM AiUsageLog l WHERE l.createdAt >= :since AND l.cacheHit = false AND l.feature NOT LIKE 'RECOMMEND%' AND l.feature NOT LIKE 'LISTING_%' AND l.feature NOT IN ('ROOM_VIEW', 'TOUR_360_VIEW')")
     Long sumTokensSince(@Param("since") LocalDateTime since);
 
-    @Query("SELECT COUNT(l) FROM AiUsageLog l WHERE l.createdAt >= :since AND l.cacheHit = false AND l.feature NOT LIKE 'RECOMMEND%' AND l.feature NOT IN ('ROOM_VIEW', 'TOUR_360_VIEW')")
+    @Query("SELECT COUNT(l) FROM AiUsageLog l WHERE l.createdAt >= :since AND l.cacheHit = false AND l.feature NOT LIKE 'RECOMMEND%' AND l.feature NOT LIKE 'LISTING_%' AND l.feature NOT IN ('ROOM_VIEW', 'TOUR_360_VIEW')")
     Long countProviderCallsSince(@Param("since") LocalDateTime since);
 
     @Query("""

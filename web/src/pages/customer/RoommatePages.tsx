@@ -1779,7 +1779,7 @@ export function RoommateDetailPage() {
 
   const roomDetailQuery = useQuery({
     queryKey: ['rooms', 'detail', post?.maPhongTro],
-    queryFn: () => roomService.getRoomDetail(post!.maPhongTro),
+    queryFn: () => roomService.getRoomDetail(post!.maPhongTro, { trackView: false }),
     enabled: Boolean(post?.maPhongTro),
     staleTime: 60_000,
     retry: false,

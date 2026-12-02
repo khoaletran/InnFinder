@@ -1,8 +1,7 @@
 import { LandlordQueryError } from '@/components/landlord/LandlordQueryError';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Card, Chip } from '@heroui/react';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useInfiniteScrollSentinel } from '@/hooks/useInfiniteScrollSentinel';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Calendar as CalendarIcon,
   AlertCircle,
@@ -61,6 +60,19 @@ export const AppointmentsPage: React.FC = () => {
   const [filter, setFilter] = useState<StatusFilter>('ALL');
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
+  const [page, setPage] = useState<number>(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [filter, selectedDate, debouncedSearch]);
 
   const [selectedApprove, setSelectedApprove] = useState<LandlordAppointmentItem | null>(null);
   const [selectedCancel, setSelectedCancel] = useState<LandlordAppointmentItem | null>(null);
@@ -79,30 +91,42 @@ export const AppointmentsPage: React.FC = () => {
   const dayAfterTomorrow = useMemo(() => toLocalIsoDate(2), []);
 
   const {
-    data: appointmentsData,
+    data: appointmentsPage,
     isLoading,
+    isFetching,
     error: loadError,
     refetch,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = useInfiniteQuery({
-    queryKey: ['landlord', 'appointments-paged'],
-    initialPageParam: 0,
-    queryFn: ({ pageParam }) => landlordService.getAppointmentsPaged(pageParam, 15),
-    getNextPageParam: (lastPage) => (lastPage.last ? undefined : lastPage.number + 1),
+  } = useQuery({
+    queryKey: ['landlord', 'appointments-paged', page, filter, selectedDate, debouncedSearch],
+    queryFn: () =>
+      landlordService.getAppointmentsPaged(page, 10, {
+        status: filter === 'ALL' ? undefined : filter,
+        date: selectedDate || undefined,
+        search: debouncedSearch || undefined,
+      }),
+    placeholderData: keepPreviousData,
+    retry: 1,
+  });
+
+  const { data: serverStatusCounts } = useQuery({
+    queryKey: ['landlord', 'appointments-status-counts'],
+    queryFn: () => landlordService.getAppointmentStatusCounts(),
+    retry: 1,
+    staleTime: 30_000,
   });
 
   const appointments = useMemo(
-    () => appointmentsData?.pages.flatMap((p) => p.content || []) ?? [],
-    [appointmentsData],
+    () => appointmentsPage?.content ?? [],
+    [appointmentsPage],
   );
-  const totalAppointments = appointmentsData?.pages[0]?.totalElements ?? appointments.length;
+  const totalAppointments = appointmentsPage?.totalElements ?? appointments.length;
+  const totalPages = Math.max(1, appointmentsPage?.totalPages ?? 1);
 
   const invalidateRelated = () => {
     void queryClient.invalidateQueries({ queryKey: ['landlord', 'notifications'] });
     void queryClient.invalidateQueries({ queryKey: ['landlord', 'appointments'] });
     void queryClient.invalidateQueries({ queryKey: ['landlord', 'appointments-paged'] });
+    void queryClient.invalidateQueries({ queryKey: ['landlord', 'appointments-status-counts'] });
     void queryClient.invalidateQueries({ queryKey: ['landlord', 'dashboard-stats'] });
     void queryClient.invalidateQueries({ queryKey: ['landlord', 'wallet'] });
     void queryClient.invalidateQueries({ queryKey: ['landlord', 'transactions'] });
@@ -187,42 +211,27 @@ export const AppointmentsPage: React.FC = () => {
     },
   });
 
-  // Đếm số lượng theo từng trạng thái cho thanh tab Shopee
-  const statusCounts = useMemo(() => {
-    const counts: Record<StatusFilter, number> = {
-      ALL: appointments.length,
+  // Đếm số lượng theo từng trạng thái cho thanh tab Shopee (lấy từ server để chính xác toàn bộ DB)
+  const statusCounts = useMemo<Record<StatusFilter, number>>(() => {
+    if (serverStatusCounts) {
+      return {
+        ALL: serverStatusCounts.ALL ?? 0,
+        CHO_XAC_NHAN: serverStatusCounts.CHO_XAC_NHAN ?? 0,
+        XAC_NHAN: serverStatusCounts.XAC_NHAN ?? 0,
+        HOAN_THANH: serverStatusCounts.HOAN_THANH ?? 0,
+        HUY: serverStatusCounts.HUY ?? 0,
+      };
+    }
+    return {
+      ALL: totalAppointments,
       CHO_XAC_NHAN: 0,
       XAC_NHAN: 0,
       HOAN_THANH: 0,
       HUY: 0,
     };
-    for (const apt of appointments) {
-      if (apt.trangThai && apt.trangThai in counts) {
-        counts[apt.trangThai as StatusFilter]++;
-      }
-    }
-    return counts;
-  }, [appointments]);
+  }, [serverStatusCounts, totalAppointments]);
 
-  const filtered = appointments.filter((a) => {
-    const matchStatus = filter === 'ALL' || a.trangThai === filter;
-    const matchDate = !selectedDate || a.ngayHen === selectedDate;
-    const q = searchTerm.trim().toLowerCase();
-    const matchSearch =
-      !q ||
-      a.khachHangTen.toLowerCase().includes(q) ||
-      a.sdt.includes(q) ||
-      a.phongTen.toLowerCase().includes(q) ||
-      a.id.toLowerCase().includes(q);
-    return matchStatus && matchDate && matchSearch;
-  });
-
-  const { sentinelRef, triggerIndex } = useInfiniteScrollSentinel<HTMLTableRowElement>({
-    hasNextPage: Boolean(hasNextPage),
-    isFetchingNextPage,
-    fetchNextPage,
-    itemCount: filtered.length,
-  });
+  const filtered = appointments;
 
   const agreeCoc = decisionAgreeTarget?.coc ?? 0;
   const agreePhi = decisionAgreeTarget?.phiThu ?? 0;
@@ -386,7 +395,7 @@ export const AppointmentsPage: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((item, idx) => {
+                  filtered.map((item) => {
                     const canDecide =
                       item.trangThai === 'XAC_NHAN' &&
                       (item.daNhanLaiCoc === true || (item.coc ?? 0) === 0) &&
@@ -395,7 +404,6 @@ export const AppointmentsPage: React.FC = () => {
                     return (
                       <tr
                         key={item.id}
-                        ref={idx === triggerIndex ? sentinelRef : undefined}
                         onClick={() => setSelectedDetail(item)}
                         className="hover:bg-slate-50/70 transition-colors cursor-pointer group"
                       >
@@ -677,20 +685,33 @@ export const AppointmentsPage: React.FC = () => {
         </Card.Content>
       </Card>
 
-      {filtered.length > 0 && (
-        <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex items-center justify-between text-xs text-slate-700">
+      {totalAppointments > 0 && (
+        <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-700">
           <span className="font-medium">
-            Đang hiển thị {filtered.length} / {totalAppointments} lịch hẹn (mới nhất trước)
+            Hiển thị {filtered.length} / {totalAppointments} lịch hẹn (Trang {page + 1} / {totalPages})
           </span>
-          {hasNextPage && (
-            <button
-              type="button"
-              onClick={() => void fetchNextPage()}
-              disabled={isFetchingNextPage}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
-            >
-              {isFetchingNextPage ? 'Đang tải thêm…' : 'Tải thêm…'}
-            </button>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                disabled={page === 0 || isFetching}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Trang trước
+              </button>
+              <span className="px-2 font-semibold text-slate-600">
+                {page + 1} / {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((p) => (p + 1 < totalPages ? p + 1 : p))}
+                disabled={page + 1 >= totalPages || isFetching}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Trang sau
+              </button>
+            </div>
           )}
         </div>
       )}

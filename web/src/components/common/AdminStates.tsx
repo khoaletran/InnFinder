@@ -1,5 +1,6 @@
 import React from 'react';
-import { AlertCircle, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
+import { ReconnectErrorState } from '@/components/common/ReconnectErrorState';
 
 interface AdminErrorStateProps {
   title?: string;
@@ -15,27 +16,12 @@ export const AdminErrorState: React.FC<AdminErrorStateProps> = ({
   compact = false,
 }) => {
   return (
-    <div
-      className={`rounded-[var(--radius-card)] border border-danger-border bg-danger-bg text-center flex flex-col items-center justify-center ${
-        compact ? 'p-6' : 'p-10'
-      }`}
-    >
-      <div className="w-10 h-10 rounded-[var(--radius-control)] bg-surface border border-danger-border text-danger-text flex items-center justify-center mb-3">
-        <AlertCircle className="w-5 h-5" />
-      </div>
-      <h4 className="text-sm font-semibold text-danger-text">{title}</h4>
-      <p className="text-xs text-text-secondary mt-1 max-w-md leading-relaxed">{message}</p>
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-4 px-4 py-2 rounded-[var(--radius-control)] bg-surface hover:bg-bg border border-danger-border text-danger-text text-xs font-medium inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          Thử lại
-        </button>
-      )}
-    </div>
+    <ReconnectErrorState
+      title={title}
+      message={message}
+      onRetry={onRetry}
+      compact={compact}
+    />
   );
 };
 

@@ -247,10 +247,15 @@ public class RoomService {
     }
     @Transactional(readOnly = true)
     public RoomDetailResponse getRoomDetail(String maPhongTro) {
+        return getRoomDetail(maPhongTro, true);
+    }
+
+    @Transactional(readOnly = true)
+    public RoomDetailResponse getRoomDetail(String maPhongTro, boolean trackView) {
         PhongTro room = phongTroRepository.findByMaPhongTro(maPhongTro)
                 .orElseThrow(() -> new AppException(ErrorCode.ROOM_NOT_FOUND));
         roomAccessService.requireViewAccess(room);
-        if (aiTrackingService != null) {
+        if (trackView && aiTrackingService != null) {
             aiTrackingService.recordRoomBehavior("ROOM_VIEW", room.getMaPhongTro(), SecurityUtils.getCurrentUsername());
         }
         return RoomDetailResponse.fromEntity(room);
@@ -531,10 +536,16 @@ public class RoomService {
 
     @Transactional(readOnly = true)
     public Page<RoomSummaryResponse> getMyRoomsPaged(int page, int size) {
+        return getMyRoomsPaged(page, size, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<RoomSummaryResponse> getMyRoomsPaged(int page, int size, TrangThaiPhongTro status, String search) {
         ChuTro currentLandlord = getAuthenticatedLandlord();
         Pageable pageable = PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 50));
+        String cleanSearch = (search != null && !search.isBlank()) ? search.trim() : null;
         Page<PhongTro> roomPage = phongTroRepository
-                .findByChuPhongTro_MaChuTroOrderByThoiGianDangDesc(currentLandlord.getMaChuTro(), pageable);
+                .findLandlordRoomsFiltered(currentLandlord.getMaChuTro(), status, cleanSearch, pageable);
         return mapRoomPageWithCovers(roomPage);
     }
     /* ==============================================================

@@ -1,11 +1,11 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Text, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery } from '@tanstack/react-query';
 import { roomService } from '../../services/room.service';
-import { axiosClient } from '../../api/axiosClient';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useRoomInteractionTracking } from '../../hooks/useRoomInteractionTracking';
 import { RoomCard } from './RoomCard';
 import type { RoomSummaryResponse } from '../../types/room.types';
 
@@ -36,22 +36,18 @@ function Shelf({owner,roomId}:{owner:string;roomId?:string}){
     if(tab==='Giá tốt')return roomService.getBestValueRooms(8);
     return (await roomService.searchRooms({page:0,size:8,minGia:1,sortBy:'thoiGianDang',sortDirection:'DESC'})).content;
   }});
+  const source = personalized
+    ? (roomId ? 'detail_similar' : 'home_personalized')
+    : tab === 'Giá tốt'
+      ? 'home_price'
+      : 'home_new';
   return <View className="my-3 px-4"><Text className="text-lg font-bold">{roomId?'Phòng tương tự':'Khám phá phòng'}</Text>
     {!roomId && <View className="flex-row flex-wrap gap-2">{['Dành cho bạn','Mới nhất','Giá tốt'].map(t=><Text key={t} onPress={()=>setTab(t)} style={{padding:8,color:t===tab?'#0f766e':'#475569',fontWeight:t===tab?'bold':'normal'}}>{t}</Text>)}</View>}
-    {query.isPending?<ActivityIndicator/>:query.isError?<Text onPress={()=>void query.refetch()}>Tải lại gợi ý</Text>:<ShelfList key={tab} rooms={query.data} width={Math.min(width-54,340)} source={personalized?(roomId?'detail_similar':'home_personalized'):undefined}/>}
+    {query.isPending?<ActivityIndicator/>:query.isError?<Text onPress={()=>void query.refetch()}>Tải lại gợi ý</Text>:<ShelfList key={tab} rooms={query.data} width={Math.min(width-54,340)} source={source}/>}
   </View>;
 }
-function ShelfList({rooms,width,source}:{rooms:RoomSummaryResponse[];width:number;source?:string}){
-  const impressions=useRef(new Map<string,Promise<string>>());
-  const onVisible=useCallback(({viewableItems}:{viewableItems:{ item: RoomSummaryResponse; isViewable: boolean | null }[]})=>{
-    if(!source)return;
-    const ids=viewableItems.filter(v=>v.isViewable).map(v=>v.item.maPhongTro).filter(id=>!impressions.current.has(id));
-    if(!ids.length)return;
-    const token=axiosClient.post<unknown,string>('/api/rooms/recommendations/impressions',{roomIds:ids,source}).catch(()=>'');
-    ids.forEach(id=>impressions.current.set(id,token));
-  },[source]);
-  return <FlatList horizontal data={rooms} keyExtractor={r=>r.maPhongTro} showsHorizontalScrollIndicator={false} onViewableItemsChanged={onVisible} ListEmptyComponent={<Text>Chưa có phòng phù hợp.</Text>}
-    renderItem={({item})=><View style={{width,paddingRight:10}}><RoomCard room={item} onOpen={()=>{
-      void impressions.current.get(item.maPhongTro)?.then(async impressionId=>{ if(impressionId) await axiosClient.post('/api/rooms/recommendations/click',{impressionId,roomId:item.maPhongTro}); }).catch(()=>{});
-    }}/></View>}/>;
+function ShelfList({rooms,width,source}:{rooms:RoomSummaryResponse[];width:number;source:string}){
+  const { onViewableItemsChanged, trackClick } = useRoomInteractionTracking({ source });
+  return <FlatList horizontal data={rooms} keyExtractor={r=>r.maPhongTro} showsHorizontalScrollIndicator={false} onViewableItemsChanged={onViewableItemsChanged} ListEmptyComponent={<Text>Chưa có phòng phù hợp.</Text>}
+    renderItem={({item})=><View style={{width,paddingRight:10}}><RoomCard room={item} onOpen={()=>trackClick(item.maPhongTro)}/></View>}/>;
 }

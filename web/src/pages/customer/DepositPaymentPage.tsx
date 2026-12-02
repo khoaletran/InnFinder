@@ -63,7 +63,7 @@ export const DepositPaymentPage: React.FC = () => {
 
   const { data: roomData } = useQuery({
     queryKey: ['rooms', 'detail', targetRoomId],
-    queryFn: () => roomService.getRoomDetail(targetRoomId),
+    queryFn: () => roomService.getRoomDetail(targetRoomId, { trackView: false }),
     enabled: !!targetRoomId,
   });
 

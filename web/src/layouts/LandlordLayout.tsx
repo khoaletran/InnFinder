@@ -31,6 +31,9 @@ const LandlordContent: React.FC = () => {
     if (pathname.includes('/complaints')) {
       return { title: 'Khiếu nại & Tranh chấp' };
     }
+    if (pathname.includes('/notifications')) {
+      return { title: 'Thông báo Chủ trọ' };
+    }
     if (pathname.includes('/profile')) {
       return { title: 'Hồ sơ Chủ trọ' };
     }

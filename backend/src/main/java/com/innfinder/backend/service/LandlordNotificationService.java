@@ -21,6 +21,12 @@ public class LandlordNotificationService {
 
     @Transactional(readOnly = true)
     public List<LandlordNotificationResponse> getCurrentNotifications() {
+        return getCurrentNotifications(60);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LandlordNotificationResponse> getCurrentNotifications(int limit) {
+        int safeLimit = Math.clamp(limit, 1, 100);
         String owner = landlords.findByNguoiDung_TenDangNhap(SecurityUtils.getCurrentUsername())
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_A_LANDLORD)).getMaChuTro();
         List<LandlordNotificationResponse> result = new ArrayList<>();
@@ -60,6 +66,6 @@ public class LandlordNotificationService {
                 result.add(new LandlordNotificationResponse("complaint-" + c.getMaKhieuNai() + "-" + c.getTrangThai(),
                         "Cập nhật khiếu nại", c.getVanDe(), "COMPLAINT", c.getNgayGui(), "/landlord/reviews")));
         return result.stream().sorted(Comparator.comparing(LandlordNotificationResponse::createdAt,
-                Comparator.nullsLast(Comparator.reverseOrder()))).limit(60).toList();
+                Comparator.nullsLast(Comparator.reverseOrder()))).limit(safeLimit).toList();
     }
 }

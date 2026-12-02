@@ -5,6 +5,7 @@ import { useQuery, useQueryClient, useIsFetching } from '@tanstack/react-query';
 import { InnFinderLogo } from '@/components/common/InnFinderLogo';
 import { RouteLoadingOverlay } from '@/components/common/RouteLoadingOverlay';
 import { AdminNotificationBell } from '@/components/admin/AdminNotificationBell';
+import { useAdminNotifications } from '@/components/admin/useAdminNotifications';
 import { AdminRefreshButton } from '@/components/common/AdminStates';
 import { ADMIN_NAV_ITEMS } from '@/constants/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -32,7 +33,9 @@ export const AdminLayout: React.FC = () => {
     queryKey: ['admin', 'transactions', 'counts', '', 'ALL'],
     queryFn: () => adminService.getTransactionStatusCounts({ filterType: 'ALL' }),
   });
+  const { unreadCount: unreadNotifCount } = useAdminNotifications(5);
   const pendingByPath: Record<string, number> = {
+    '/admin/notifications': unreadNotifCount,
     '/admin/users': dashboard?.hangDoi.xacMinhChuTro ?? 0,
     '/admin/posts': dashboard?.hangDoi.tinMoi ?? 0,
     '/admin/transactions': txCounts?.CHO_THANH_TOAN ?? treasury?.soLenhRutChoDuyet ?? 0,
@@ -271,7 +274,7 @@ export const AdminLayout: React.FC = () => {
       {/* Main Content Pane */}
       <div className="flex-1 min-w-0 flex flex-col min-h-screen md:ml-64">
         {/* Top Header Bar */}
-        <header className="h-14 bg-surface border-b border-border flex items-center justify-between sticky top-0 z-20 gap-2 px-4 md:px-6">
+        <header className="h-14 bg-surface border-b border-border flex items-center justify-between sticky top-0 z-[35] gap-2 px-4 md:px-6">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"

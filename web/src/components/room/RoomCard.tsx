@@ -63,7 +63,7 @@ export const RoomCard: React.FC<RoomCardProps> = ({
   const prefetchRoomDetail = () => {
     void queryClient.prefetchQuery({
       queryKey: ['rooms', 'detail', room.maPhongTro],
-      queryFn: () => roomService.getRoomDetail(room.maPhongTro),
+      queryFn: () => roomService.getRoomDetail(room.maPhongTro, { trackView: false }),
       staleTime: 1000 * 60,
     });
   };

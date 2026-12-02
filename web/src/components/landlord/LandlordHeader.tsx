@@ -56,7 +56,7 @@ export const LandlordHeader: React.FC<LandlordHeaderProps> = ({
   const diemUyTin = walletInfo?.diemUyTin ?? 100;
 
   return (
-    <header className="h-16 bg-surface border-b border-border sticky top-0 z-20 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 shadow-[var(--shadow-card)]">
+    <header className="h-16 bg-surface border-b border-border sticky top-0 z-[35] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 shadow-[var(--shadow-card)]">
       <div className="flex items-center gap-2.5 min-w-0">
         {onOpenMenu && (
           <button

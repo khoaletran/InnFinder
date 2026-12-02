@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  AlertCircle,
   ArrowLeft,
   ArrowUpDown,
   Check,
@@ -19,6 +18,7 @@ import { toast } from 'sonner';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { MapJourneyLoader } from '@/components/common/MapJourneyLoader';
+import { ReconnectErrorState } from '@/components/common/ReconnectErrorState';
 import { SkeletonList } from '@/components/common/SkeletonList';
 import { RoomMap, type MapBounds } from '@/components/map/RoomMap';
 import { MapRoomDetailCard } from '@/components/room/MapRoomDetailCard';
@@ -33,6 +33,7 @@ import {
 } from '@/components/room/searchHelpers';
 import { SearchModeTabs } from '@/components/room/SearchModeTabs';
 import { UtilityFilterPopover } from '@/components/room/UtilityFilterPopover';
+import { useRoomImpressionTracking } from '@/hooks/useRoomImpressionTracking';
 import { roomService } from '@/services/room.service';
 import { useRoomFilterStore } from '@/store/useRoomFilterStore';
 import type { RoomSummaryResponse } from '@/types/room.types';
@@ -363,6 +364,19 @@ export const MapSearchPage: React.FC = () => {
   }, [roomsWithDistance, mapBounds, sortBy]);
 
   const scannedRooms = useMemo(() => filteredRooms.map((item) => item.room), [filteredRooms]);
+  const scannedRoomIds = useMemo(() => scannedRooms.map((r) => r.maPhongTro), [scannedRooms]);
+  const scannedRoomKeys = useMemo(() => scannedRoomIds.join(','), [scannedRoomIds]);
+
+  const { trackVisibleIds: trackMapImpressions, trackClick: trackMapClick } =
+    useRoomImpressionTracking({
+      source: 'map_search',
+    });
+
+  useEffect(() => {
+    if (scannedRoomIds.length > 0) {
+      trackMapImpressions(scannedRoomIds);
+    }
+  }, [scannedRoomKeys, scannedRoomIds, trackMapImpressions]);
 
   const activeSelectedEntry = useMemo(() => {
     if (!selectedRoomId) return null;
@@ -373,16 +387,17 @@ export const MapSearchPage: React.FC = () => {
 
   const { data: selectedRoomDetail, isLoading: isSelectedDetailLoading } = useQuery({
     queryKey: ['room', 'detail', activeSelectedRoom?.maPhongTro],
-    queryFn: () => roomService.getRoomDetail(activeSelectedRoom!.maPhongTro),
+    queryFn: () => roomService.getRoomDetail(activeSelectedRoom!.maPhongTro, { trackView: false }),
     enabled: Boolean(activeSelectedRoom?.maPhongTro),
     staleTime: 5 * 60 * 1000,
   });
 
   const handleSelectRoom = useCallback(
     (room: RoomSummaryResponse) => {
+      trackMapClick(room.maPhongTro);
       setSelectedRoomId(room.maPhongTro);
     },
-    [setSelectedRoomId],
+    [setSelectedRoomId, trackMapClick],
   );
 
   const handleClearSelectedRoom = useCallback(() => {
@@ -915,18 +930,12 @@ export const MapSearchPage: React.FC = () => {
 
             <div className="flex-1 min-h-0 overflow-y-auto p-4 overscroll-contain">
               {error ? (
-                <div className="bg-white rounded-2xl border border-red-200 p-6 text-center space-y-3 shadow-xs">
-                  <AlertCircle className="w-8 h-8 text-red-600 mx-auto" />
-                  <p className="text-sm font-bold text-slate-900">
-                    Không thể tải danh sách phòng trọ
-                  </p>
-                  <p className="text-xs text-slate-600">
-                    {error instanceof Error ? error.message : 'Vui lòng kiểm tra kết nối mạng.'}
-                  </p>
-                  <AppButton variant="primary" size="sm" onClick={() => void refetch()}>
-                    Thử lại
-                  </AppButton>
-                </div>
+                <ReconnectErrorState
+                  error={error}
+                  title="Không thể tải danh sách phòng trọ"
+                  onRetry={() => void refetch()}
+                  compact
+                />
               ) : isLoading ? (
                 <SkeletonList variant="cards" count={3} columnsClassName="grid-cols-1" />
               ) : activeSelectedEntry ? (
@@ -1003,6 +1012,7 @@ export const MapSearchPage: React.FC = () => {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
+                            trackMapClick(room.maPhongTro);
                             navigate(`/room/${room.maPhongTro}`);
                           }}
                           title="Xem trang chi tiết"

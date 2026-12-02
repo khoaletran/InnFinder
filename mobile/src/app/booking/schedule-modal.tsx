@@ -96,7 +96,7 @@ export default function ScheduleModalScreen() {
   useEffect(() => {
     if (roomId) {
       roomService
-        .getRoomDetail(roomId)
+        .getRoomDetail(roomId, { trackView: false })
         .then((data) => setRoomData(data))
         .catch(() => {});
     }

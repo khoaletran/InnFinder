@@ -74,8 +74,12 @@ public class RoomController {
 
     @Operation(summary = "Xem chi tiết một phòng trọ", description = "Lấy đầy đủ hình ảnh thực tế, tiện ích, vị trí tọa độ bản đồ, thông tin chủ trọ và đánh giá.")
     @GetMapping("/{id}")
-    public ApiResponse<RoomDetailResponse> getRoomDetail(@PathVariable("id") String id) {
-        RoomDetailResponse data = roomService.getRoomDetail(id);
+    public ApiResponse<RoomDetailResponse> getRoomDetail(
+            @PathVariable("id") String id,
+            @RequestParam(value = "trackView", defaultValue = "true") boolean trackView) {
+        RoomDetailResponse data = trackView
+                ? roomService.getRoomDetail(id)
+                : roomService.getRoomDetail(id, false);
         return ApiResponse.ok(data, "Lấy thông tin chi tiết phòng trọ thành công");
     }
 }

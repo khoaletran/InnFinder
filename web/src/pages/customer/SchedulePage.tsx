@@ -64,7 +64,7 @@ export const SchedulePage: React.FC = () => {
 
   const { data: roomData } = useQuery({
     queryKey: ['rooms', 'detail', roomId],
-    queryFn: () => roomService.getRoomDetail(roomId),
+    queryFn: () => roomService.getRoomDetail(roomId, { trackView: false }),
     enabled: !!roomId,
   });
 

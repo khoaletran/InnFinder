@@ -1,20 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Card } from '@heroui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
+  Coins,
   Landmark,
+  Layers,
   Plus,
   RefreshCw,
+  RotateCcw,
+  Search,
+  ShieldCheck,
   Star,
   Trash2,
   Wallet as WalletIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { DateRangePicker } from '@/components/common/DateRangePicker';
 import { Modal } from '@/components/common/Modal';
+import { ReconnectErrorState } from '@/components/common/ReconnectErrorState';
 import { AddBankAccountModal } from '@/components/landlord/AddBankAccountModal';
 import { ConfirmWithdrawModal } from '@/components/landlord/ConfirmWithdrawModal';
 import { TransactionReceiptModal } from '@/components/landlord/TransactionReceiptModal';
@@ -24,10 +33,17 @@ import { landlordService } from '@/services/landlord.service';
 import type { BankAccountItem } from '@/types/landlord.types';
 import { formatDateTime, formatVND, sanitizeTransactionNote } from '@/utils/formatters';
 
-const inputClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm';
 const buttonClass = 'rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 cursor-pointer';
 const PAGE_SIZE = 10;
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Không thể xử lý yêu cầu';
+
+const TX_TYPE_TABS = [
+  { key: '', label: 'Tất cả', icon: Layers },
+  { key: 'COC', label: 'Cọc giữ chân', icon: ShieldCheck },
+  { key: 'FEE', label: 'Hoa hồng sàn', icon: Coins },
+  { key: 'WITHDRAW', label: 'Rút tiền', icon: ArrowUpRight },
+  { key: 'REFUND', label: 'Hoàn tiền', icon: RotateCcw },
+] as const;
 
 export function WalletPage() {
   const queryClient = useQueryClient();
@@ -39,9 +55,21 @@ export function WalletPage() {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   const [status, setStatus] = useState('');
+  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
+  const statusMenuRef = useRef<HTMLDivElement | null>(null);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (statusMenuRef.current && !statusMenuRef.current.contains(e.target as Node)) {
+        setStatusMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   const walletQuery = useQuery({ queryKey: ['landlord', 'wallet'], queryFn: landlordService.getWalletInfo, refetchInterval: 30000 });
   const dateInvalid = !!fromDate && !!toDate && fromDate > toDate;
@@ -106,9 +134,14 @@ export function WalletPage() {
   };
 
   return <div className="space-y-6">
-    {walletQuery.isError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-      Không tải được dữ liệu ví: {errorMessage(walletQuery.error)}. <button className="underline" onClick={() => void refresh()}>Thử lại</button>
-    </div>}
+    {walletQuery.isError && (
+      <ReconnectErrorState
+        error={walletQuery.error}
+        title="Không tải được dữ liệu ví"
+        onRetry={() => void walletQuery.refetch()}
+        compact
+      />
+    )}
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
       {/* Thẻ 1: Số Dư Khả Dụng */}
       <Card className="p-5 rounded-[var(--radius-card)] bg-teal-50/35 border border-teal-200/80 shadow-[var(--shadow-card)] flex flex-col justify-between">
@@ -228,27 +261,154 @@ export function WalletPage() {
       </Card.Content>
     </Card>
 
-    <Card className="p-0 rounded-2xl bg-white border border-slate-200 overflow-hidden">
-      <Card.Header className="p-5 flex flex-row items-center justify-between gap-3">
-        <div><Card.Title>Lịch sử giao dịch</Card.Title></div>
-        <button title="Làm mới" aria-label="Làm mới ví và giao dịch" className={buttonClass} disabled={walletQuery.isFetching || txQuery.isFetching} onClick={() => void refresh()}><RefreshCw className="h-4 w-4" /></button>
+    <Card className="p-0 rounded-xl bg-white border border-slate-200 overflow-x-clip">
+      <Card.Header className="p-0 border-b border-slate-200 bg-white rounded-t-xl">
+        {/* Hàng 1: Tìm kiếm + Trạng thái + Khoảng ngày + Đặt lại + Làm mới */}
+        <div className="p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+          <div className="relative w-full xl:w-72">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Tìm mã giao dịch, phòng, nội dung…"
+              className="w-full pl-9 pr-4 py-2 text-xs rounded-lg bg-slate-50 border border-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/30 focus:bg-white focus:border-teal-600 text-slate-800 placeholder-slate-400"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Custom Dropdown Trạng thái */}
+            <div className="relative" ref={statusMenuRef}>
+              <button
+                type="button"
+                onClick={() => setStatusMenuOpen((o) => !o)}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                  status || statusMenuOpen
+                    ? 'bg-teal-50 text-teal-800 border-teal-500'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <span>{status ? TRANSACTION_STATUSES[status] ?? status : 'Tất cả trạng thái'}</span>
+                <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+              </button>
+              {statusMenuOpen && (
+                <div className="absolute left-0 sm:right-0 sm:left-auto mt-1.5 w-48 bg-white rounded-xl border border-slate-200 shadow-lg p-1.5 z-40 space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatus('');
+                      setPage(1);
+                      setStatusMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium cursor-pointer ${
+                      !status ? 'bg-teal-50 text-teal-800 font-semibold' : 'text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>Tất cả trạng thái</span>
+                    {!status && <Check className="w-3.5 h-3.5 text-teal-700" />}
+                  </button>
+                  {Object.entries(TRANSACTION_STATUSES).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => {
+                        setStatus(value);
+                        setPage(1);
+                        setStatusMenuOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium cursor-pointer ${
+                        status === value ? 'bg-teal-50 text-teal-800 font-semibold' : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span>{label}</span>
+                      {status === value && <Check className="w-3.5 h-3.5 text-teal-700" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Chọn khoảng ngày kiểu Agoda */}
+            <DateRangePicker
+              fromDate={fromDate}
+              toDate={toDate}
+              onChange={(from, to) => {
+                setFromDate(from);
+                setToDate(to);
+                setPage(1);
+              }}
+            />
+
+            {(search || type || status || fromDate || toDate) && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-2.5 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors"
+              >
+                Đặt lại
+              </button>
+            )}
+
+            <button
+              type="button"
+              title="Làm mới"
+              aria-label="Làm mới ví và giao dịch"
+              disabled={walletQuery.isFetching || txQuery.isFetching}
+              onClick={() => void refresh()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${walletQuery.isFetching || txQuery.isFetching ? 'animate-spin text-teal-600' : ''}`} />
+              <span>Làm mới</span>
+            </button>
+          </div>
+        </div>
+
+        {dateInvalid && (
+          <p role="alert" className="px-4 pb-2.5 text-xs font-medium text-red-600">
+            Ngày kết thúc phải từ ngày bắt đầu trở đi.
+          </p>
+        )}
+
+        {/* Hàng 2: Thanh tab Loại giao dịch gạch chân chia đều */}
+        <div className="flex items-center border-t border-slate-100 overflow-x-auto bg-white">
+          {TX_TYPE_TABS.map((tab) => {
+            const isActive = type === tab.key;
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.key || 'ALL'}
+                type="button"
+                onClick={() => {
+                  setType(tab.key);
+                  setPage(1);
+                }}
+                className={`flex-1 min-w-[125px] flex items-center justify-center gap-2 py-3 px-4 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'border-teal-700 text-teal-800'
+                    : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50/70'
+                }`}
+              >
+                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-teal-700' : 'text-slate-400'}`} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </Card.Header>
       <Card.Content className="p-0">
-        <div className="p-5 border-y border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
-          <label className="text-xs space-y-1 lg:col-span-3">Tìm kiếm<input className={inputClass} value={search} placeholder="Mã giao dịch, phòng, nội dung…" onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></label>
-          <label className="text-xs space-y-1 lg:col-span-2">Loại giao dịch<select className={inputClass} value={type} onChange={(e) => { setType(e.target.value); setPage(1); }}>
-            <option value="">Tất cả loại</option><option value="COC">Cọc giữ chân / Thế chân</option><option value="FEE">Hoa hồng sàn</option><option value="WITHDRAW">Rút tiền</option><option value="REFUND">Hoàn tiền</option>
-          </select></label>
-          <label className="text-xs space-y-1 lg:col-span-2">Trạng thái<select className={inputClass} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-            <option value="">Tất cả trạng thái</option>{Object.entries(TRANSACTION_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select></label>
-          <label className="text-xs space-y-1 lg:col-span-2">Từ ngày<input type="date" className={inputClass} value={fromDate} onChange={(e) => { setFromDate(e.target.value); setPage(1); }} /></label>
-          <label className="text-xs space-y-1 lg:col-span-2">Đến ngày<input type="date" className={inputClass} value={toDate} onChange={(e) => { setToDate(e.target.value); setPage(1); }} /></label>
-          <button className={`${buttonClass} self-end lg:col-span-1`} onClick={resetFilters}>Đặt lại</button>
-          {dateInvalid && <p role="alert" className="text-xs text-red-600 lg:col-span-12">Ngày kết thúc phải từ ngày bắt đầu trở đi.</p>}
-        </div>
         {type === 'FEE' && <p className="px-5 pt-4 text-xs text-slate-500">Bao gồm khoản nhận cọc đã khấu trừ hoa hồng; số tiền trong bảng là tiền ghi nhận vào ví. Xem biên nhận để biết phí đã trừ.</p>}
-        {txQuery.isError && <p role="alert" className="p-5 text-sm text-red-600">Không tải được giao dịch: {errorMessage(txQuery.error)}. <button className="underline" onClick={() => void refresh()}>Thử lại</button></p>}
+        {txQuery.isError && (
+          <ReconnectErrorState
+            error={txQuery.error}
+            title="Không tải được danh sách giao dịch"
+            onRetry={() => void txQuery.refetch()}
+            compact
+            className="m-4"
+          />
+        )}
         {txQuery.isLoading ? <p className="p-8 text-center text-sm text-slate-500">Đang tải giao dịch…</p> : !txQuery.isError && totalElements === 0 ? <p className="p-8 text-center text-sm text-slate-500">{search || type || status || fromDate || toDate ? 'Không có giao dịch phù hợp bộ lọc.' : 'Chưa phát sinh giao dịch.'}</p> :
           <div className="overflow-x-auto"><table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500"><tr>{['Giao dịch', 'Loại', 'Số tiền', 'Trạng thái', 'Thời gian'].map((label) => <th key={label} className="px-5 py-3">{label}</th>)}</tr></thead>
@@ -278,7 +438,14 @@ export function WalletPage() {
       onAddAccount={async (number, bank, holder) => { await addBankMutation.mutateAsync({ number, bank, holder }); }} loading={addBankMutation.isPending} />
     <ConfirmWithdrawModal isOpen={!!withdrawal} onClose={() => { if (!withdrawMutation.isPending) setWithdrawal(null); }} onConfirm={() => { if (withdrawal && !withdrawMutation.isPending) withdrawMutation.mutate(withdrawal); }} amount={withdrawal?.amount ?? 0} account={withdrawal?.account ?? null} loading={withdrawMutation.isPending} />
     {receiptId && receiptQuery.isLoading && <p role="status" className="text-sm">Đang tải biên nhận…</p>}
-    {receiptId && receiptQuery.error && <p role="alert" className="text-sm text-red-600">Không tải được biên nhận. <button onClick={() => void receiptQuery.refetch()}>Thử lại</button></p>}
+    {receiptId && receiptQuery.error && (
+      <ReconnectErrorState
+        error={receiptQuery.error}
+        title="Không tải được biên nhận"
+        onRetry={() => void receiptQuery.refetch()}
+        compact
+      />
+    )}
     <TransactionReceiptModal transaction={receiptQuery.data ?? null} onClose={() => setReceiptId(null)} />
     {deleteAccount && <Modal isOpen onClose={() => { if (!deleteMutation.isPending) setDeleteAccount(null); }} title="Hủy liên kết ngân hàng" footer={<button className={`${buttonClass} text-red-600`} disabled={deleteMutation.isPending || !deleteAccount.id} onClick={() => deleteMutation.mutate(deleteAccount.id!)}>{deleteMutation.isPending ? 'Đang xử lý…' : 'Xác nhận hủy liên kết'}</button>}>
       <p className="text-sm">Hủy liên kết {deleteAccount.tenNganHang} · {deleteAccount.soTaiKhoan}?</p>

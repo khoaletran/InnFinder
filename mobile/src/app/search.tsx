@@ -14,6 +14,7 @@ import { Chip, Tabs } from "heroui-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useFilterStore } from "../store/useFilterStore";
+import { useRoomInteractionTracking } from "../hooks/useRoomInteractionTracking";
 import { roomService } from "../services/room.service";
 import { CategoryResponse, RoomSummaryResponse } from "../types/room.types";
 import { RoomCard } from "../components/room/RoomCard";
@@ -23,6 +24,10 @@ export default function SearchScreen() {
   const { filter, setFilter, resetFilter, getActiveFilterCount } =
     useFilterStore();
   const {rooms, totalElements, isPending: loading, isError, refetch, hasNextPage, fetchNextPage, isFetchingNextPage} = useDiscoveryResults();
+  const { onViewableItemsChanged, trackClick } = useRoomInteractionTracking({
+    source: "search_list",
+    resetKey: JSON.stringify(filter),
+  });
   const [categories, setCategories] = useState<CategoryResponse[]>([]);
   const [keywordInput, setKeywordInput] = useState<string>(
     filter.keyword || "",
@@ -312,10 +317,17 @@ export default function SearchScreen() {
       ) : (
         <FlatList
           data={rooms}
+          onViewableItemsChanged={onViewableItemsChanged}
           onEndReached={() => { if(hasNextPage && !isFetchingNextPage) void fetchNextPage(); }}
           ListFooterComponent={isFetchingNextPage ? <ActivityIndicator/> : undefined}
           keyExtractor={(item) => item.maPhongTro}
-          renderItem={({ item }) => <RoomCard room={item} variant="vertical" />}
+          renderItem={({ item }) => (
+            <RoomCard
+              room={item}
+              variant="vertical"
+              onOpen={() => trackClick(item.maPhongTro)}
+            />
+          )}
           contentContainerStyle={{ padding: 16 }}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={

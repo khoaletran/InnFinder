@@ -54,6 +54,7 @@ export const RoomDetailPage: React.FC = () => {
     queryKey: ['rooms', 'detail', id],
     queryFn: () => roomService.getRoomDetail(id || ''),
     enabled: !!id,
+    refetchOnMount: 'always',
   });
 
   const { data: reviews = [] } = useQuery({

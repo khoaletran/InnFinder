@@ -3,7 +3,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Card } from '@heroui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   Camera,
   CreditCard,
   KeyRound,
@@ -20,6 +19,7 @@ import { toast } from 'sonner';
 import { AppButton } from '@/components/common/AppButton';
 import { BankSelect } from '@/components/common/BankSelect';
 import { EmptyState } from '@/components/common/EmptyState';
+import { ReconnectErrorState } from '@/components/common/ReconnectErrorState';
 import { SkeletonList } from '@/components/common/SkeletonList';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { VIETNAM_BANKS } from '@/constants/banks';
@@ -367,15 +367,12 @@ export const ProfilePage: React.FC = () => {
           </div>
 
           {banksError ? (
-            <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-800 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-red-600" />
-                <span>Không thể tải danh sách tài khoản ngân hàng</span>
-              </div>
-              <AppButton variant="secondary" size="sm" onClick={() => void refetchBanks()}>
-                Thử lại
-              </AppButton>
-            </div>
+            <ReconnectErrorState
+              error={banksError}
+              title="Không thể tải danh sách tài khoản ngân hàng"
+              onRetry={() => void refetchBanks()}
+              compact
+            />
           ) : isLoadingBanks ? (
             <SkeletonList variant="rows" count={2} />
           ) : bankAccounts.length > 0 ? (

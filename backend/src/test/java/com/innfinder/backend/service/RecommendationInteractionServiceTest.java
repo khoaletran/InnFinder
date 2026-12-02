@@ -70,4 +70,44 @@ class RecommendationInteractionServiceTest {
         assertEquals(List.of("RECOMMEND_IMPRESSION", "RECOMMEND_CLICK"),
                 events.getAllValues().stream().map(AiUsageLog::getFeature).toList());
     }
+
+    @Test void recordsListingImpressionsAndClicksWithOriginalSource() {
+        var discovery = mock(RoomDiscoveryService.class);
+        var tracking = mock(AiTrackingService.class);
+        String room = "PT251126120001";
+        when(discovery.findByIds(List.of(room))).thenReturn(List.of(new RoomDiscoveryService.Document(
+                RoomSummaryResponse.builder().maPhongTro(room).build(), null, "room")));
+        var service = new RecommendationInteractionService(discovery, tracking);
+
+        for (String source : List.of("home_new", "home_price", "search_list", "search_ai", "map_search")) {
+            String ticket = service.impression(List.of(room), source, "127.0.0.1");
+            service.click(ticket, room);
+        }
+
+        var events = ArgumentCaptor.forClass(AiUsageLog.class);
+        verify(tracking, times(10)).recordAsync(events.capture());
+        var logs = events.getAllValues();
+        for (int i = 0; i < 5; i++) {
+            assertEquals("LISTING_IMPRESSION", logs.get(i * 2).getFeature());
+            assertEquals("LISTING_CLICK", logs.get(i * 2 + 1).getFeature());
+            assertEquals(logs.get(i * 2).getSearchMode(), logs.get(i * 2 + 1).getSearchMode());
+        }
+    }
+
+    @Test void preservesRecommendSourceOnClickAndRejectsUnknownSource() {
+        var discovery = mock(RoomDiscoveryService.class);
+        var tracking = mock(AiTrackingService.class);
+        String room = "PT251126120001";
+        when(discovery.findByIds(List.of(room))).thenReturn(List.of(new RoomDiscoveryService.Document(
+                RoomSummaryResponse.builder().maPhongTro(room).build(), null, "room")));
+        var service = new RecommendationInteractionService(discovery, tracking);
+
+        String ticket = service.impression(List.of(room), "detail_similar", "127.0.0.1");
+        service.click(ticket, room);
+
+        var events = ArgumentCaptor.forClass(AiUsageLog.class);
+        verify(tracking, times(2)).recordAsync(events.capture());
+        assertEquals("detail_similar", events.getAllValues().get(1).getSearchMode());
+        assertThrows(AppException.class, () -> service.impression(List.of(room), "unknown_source", "127.0.0.1"));
+    }
 }

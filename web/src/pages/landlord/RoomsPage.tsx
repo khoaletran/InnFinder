@@ -1,8 +1,7 @@
 import { LandlordQueryError } from '@/components/landlord/LandlordQueryError';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Card, Chip } from '@heroui/react';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useInfiniteScrollSentinel } from '@/hooks/useInfiniteScrollSentinel';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
   CheckCircle2,
@@ -102,27 +101,43 @@ export const RoomsPage: React.FC = () => {
     room: LandlordRoomItem;
   } | null>(null);
 
+  const [page, setPage] = useState(0);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [filterStatus, debouncedSearch]);
+
   const {
-    data: roomsData,
+    data: roomsPage,
     isLoading,
+    isFetching,
     error: loadError,
     refetch,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = useInfiniteQuery({
-    queryKey: ['landlord', 'rooms-paged'],
-    initialPageParam: 0,
-    queryFn: ({ pageParam }) => landlordService.getMyRoomsPaged(pageParam, 12),
-    getNextPageParam: (lastPage) => (lastPage.last ? undefined : lastPage.number + 1),
-    refetchInterval: 15000,
+  } = useQuery({
+    queryKey: ['landlord', 'rooms-paged', page, filterStatus, debouncedSearch],
+    queryFn: () =>
+      landlordService.getMyRoomsPaged(page, 12, {
+        status: filterStatus === 'ALL' ? undefined : filterStatus,
+        search: debouncedSearch || undefined,
+      }),
+    placeholderData: keepPreviousData,
+    retry: 1,
   });
 
   const rooms = useMemo(
-    () => roomsData?.pages.flatMap((p) => p.content || []) ?? [],
-    [roomsData],
+    () => roomsPage?.content ?? [],
+    [roomsPage],
   );
-  const totalRooms = roomsData?.pages[0]?.totalElements ?? rooms.length;
+  const totalRooms = roomsPage?.totalElements ?? rooms.length;
+  const totalPages = Math.max(1, roomsPage?.totalPages ?? 1);
 
   const toggleStatusMutation = useMutation({
     mutationFn: ({
@@ -227,23 +242,7 @@ export const RoomsPage: React.FC = () => {
     return counts;
   }, [rooms]);
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const filteredRooms = rooms.filter((r) => {
-    const matchStatus = filterStatus === 'ALL' || r.trangThai === filterStatus;
-    const matchSearch =
-      !normalizedQuery ||
-      r.tenPhong.toLowerCase().includes(normalizedQuery) ||
-      r.diaChi.toLowerCase().includes(normalizedQuery) ||
-      r.maPhongTro.toLowerCase().includes(normalizedQuery);
-    return matchStatus && matchSearch;
-  });
-
-  const { sentinelRef, triggerIndex } = useInfiniteScrollSentinel<HTMLTableRowElement>({
-    hasNextPage: Boolean(hasNextPage),
-    isFetchingNextPage,
-    fetchNextPage,
-    itemCount: filteredRooms.length,
-  });
+  const filteredRooms = rooms;
 
   if (loadError) return <LandlordQueryError error={loadError} onRetry={() => void refetch()} />;
 
@@ -354,7 +353,7 @@ export const RoomsPage: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  filteredRooms.map((room, idx) => {
+                  filteredRooms.map((room) => {
                     const canToggleRent =
                       room.trangThai === 'DA_DUYET' || room.trangThai === 'HOAN_THANH';
                     const isRented = room.trangThai === 'HOAN_THANH';
@@ -362,7 +361,6 @@ export const RoomsPage: React.FC = () => {
                     return (
                       <tr
                         key={room.id}
-                        ref={idx === triggerIndex ? sentinelRef : undefined}
                         className="hover:bg-slate-50/60 transition-colors"
                       >
                         <td className="py-3 px-4">
@@ -500,20 +498,33 @@ export const RoomsPage: React.FC = () => {
         </Card.Content>
       </Card>
 
-      {filteredRooms.length > 0 && (
-        <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex items-center justify-between text-xs text-slate-700">
+      {totalRooms > 0 && (
+        <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-700">
           <span className="font-medium">
-            Đang hiển thị {filteredRooms.length} / {totalRooms} phòng trọ (mới nhất trước)
+            Hiển thị {filteredRooms.length} / {totalRooms} phòng trọ (Trang {page + 1} / {totalPages})
           </span>
-          {hasNextPage && (
-            <button
-              type="button"
-              onClick={() => void fetchNextPage()}
-              disabled={isFetchingNextPage}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
-            >
-              {isFetchingNextPage ? 'Đang tải thêm…' : 'Tải thêm…'}
-            </button>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                disabled={page === 0 || isFetching}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Trang trước
+              </button>
+              <span className="px-2 font-semibold text-slate-600">
+                {page + 1} / {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((p) => (p + 1 < totalPages ? p + 1 : p))}
+                disabled={page + 1 >= totalPages || isFetching}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Trang sau
+              </button>
+            </div>
           )}
         </div>
       )}

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Building2, MapPin, Search } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PageContainer } from '@/components/common/PageContainer';
+import { ReconnectErrorState } from '@/components/common/ReconnectErrorState';
 import { PopularAreaCard } from '@/components/room/PopularAreaCard';
 import { DepositMechanismSection } from '@/components/room/landing/DepositMechanismSection';
 import { FaqSection } from '@/components/room/landing/FaqSection';
@@ -89,19 +90,12 @@ export const HomePage: React.FC = () => {
             ))}
           </div>
         ) : areasError ? (
-          <div
-            role="alert"
-            className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-sm text-text-secondary"
-          >
-            <p>Chưa tải được khu vực phổ biến.</p>
-            <button
-              type="button"
-              onClick={() => void refetchAreas()}
-              className="mt-2 font-semibold text-accent hover:underline cursor-pointer"
-            >
-              Thử lại
-            </button>
-          </div>
+          <ReconnectErrorState
+            error={areasError}
+            title="Chưa tải được khu vực phổ biến"
+            onRetry={() => void refetchAreas()}
+            compact
+          />
         ) : popularAreas.length === 0 ? (
           <p className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-sm text-text-secondary">
             Chưa có khu vực đủ thông tin để hiển thị. Bạn có thể xem các phòng đang đăng trên bản đồ.

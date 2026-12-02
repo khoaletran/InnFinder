@@ -1,11 +1,12 @@
 import React, { useId, useState } from 'react';
 import { Card } from '@heroui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, CreditCard, Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
+import { CreditCard, Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppButton } from '@/components/common/AppButton';
 import { LinkBankAccountModal } from '@/components/common/LinkBankAccountModal';
 import { EmptyState } from '@/components/common/EmptyState';
+import { ReconnectErrorState } from '@/components/common/ReconnectErrorState';
 import { SkeletonList } from '@/components/common/SkeletonList';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { VIETNAM_BANKS } from '@/constants/banks';
@@ -107,23 +108,12 @@ const ProfileBankTab: React.FC = () => {
         </div>
 
         {banksError ? (
-          <div
-            role="alert"
-            className="p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          >
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-              <span>Không thể tải danh sách tài khoản ngân hàng</span>
-            </div>
-            <AppButton
-              variant="secondary"
-              size="sm"
-              onClick={() => void refetchBanks()}
-              className="min-h-[44px]"
-            >
-              Thử lại
-            </AppButton>
-          </div>
+          <ReconnectErrorState
+            error={banksError}
+            title="Không thể tải danh sách tài khoản ngân hàng"
+            onRetry={() => void refetchBanks()}
+            compact
+          />
         ) : isLoadingBanks ? (
           <SkeletonList variant="rows" count={2} />
         ) : bankAccounts.length > 0 ? (

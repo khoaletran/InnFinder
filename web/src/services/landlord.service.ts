@@ -2,7 +2,7 @@ import { axiosClient } from '@/api/axiosClient';
 import { matchesTransactionType, TRANSACTION_TYPES } from '@/components/landlord/walletTransactions';
 import { uploadService } from '@/services/upload.service';
 import type { ComplaintResponseDTO } from '@/types/auth-user.types';
-import type { AppointmentResponse } from '@/types/booking.types';
+import type { AppointmentResponse, TrangThaiDatLich } from '@/types/booking.types';
 import type {
   AmenityItem,
   BankAccountItem,
@@ -190,10 +190,17 @@ export const landlordService = {
     return list.map(mapRoomSummaryToLandlordItem);
   },
 
-  getMyRoomsPaged: async (page = 0, size = 12): Promise<import('@/types/api.types').PageResponse<LandlordRoomItem>> => {
+  getMyRoomsPaged: async (
+    page = 0,
+    size = 12,
+    filters?: { status?: TrangThaiPhongTro; search?: string },
+  ): Promise<import('@/types/api.types').PageResponse<LandlordRoomItem>> => {
+    const params: Record<string, string | number> = { page, size };
+    if (filters?.status) params.status = filters.status;
+    if (filters?.search?.trim()) params.search = filters.search.trim();
     const res = await axiosClient.get<unknown, import('@/types/api.types').PageResponse<RoomSummaryResponse & { cocPhong?: number; tamAn?: boolean }>>(
       '/api/landlord/rooms/my-rooms/paged',
-      { params: { page, size } },
+      { params },
     );
     return {
       ...res,
@@ -261,15 +268,27 @@ export const landlordService = {
     return list.map(mapAppointmentToLandlordItem);
   },
 
-  getAppointmentsPaged: async (page = 0, size = 15): Promise<import('@/types/api.types').PageResponse<LandlordAppointmentItem>> => {
+  getAppointmentsPaged: async (
+    page = 0,
+    size = 10,
+    filters?: { status?: TrangThaiDatLich; date?: string; search?: string },
+  ): Promise<import('@/types/api.types').PageResponse<LandlordAppointmentItem>> => {
+    const params: Record<string, string | number> = { page, size };
+    if (filters?.status) params.status = filters.status;
+    if (filters?.date) params.date = filters.date;
+    if (filters?.search?.trim()) params.search = filters.search.trim();
     const res = await axiosClient.get<unknown, import('@/types/api.types').PageResponse<AppointmentResponse>>(
       '/api/landlord/appointments/paged',
-      { params: { page, size } },
+      { params },
     );
     return {
       ...res,
       content: (res.content || []).map(mapAppointmentToLandlordItem),
     };
+  },
+
+  getAppointmentStatusCounts: async (): Promise<Record<string, number>> => {
+    return axiosClient.get<unknown, Record<string, number>>('/api/landlord/appointments/status-counts');
   },
 
   approveAppointment: async (id: string): Promise<boolean> => {

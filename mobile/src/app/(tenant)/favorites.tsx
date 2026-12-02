@@ -22,7 +22,7 @@ export default function TenantFavoritesScreen() {
   const details=useQueries({queries:localFavoriteRooms.map(room=>({
     queryKey:['favorite-room-detail',room.maPhongTro],
     enabled:amenities.length>0,staleTime:300000,
-    queryFn:()=>roomService.getRoomDetail(room.maPhongTro)
+    queryFn:()=>roomService.getRoomDetail(room.maPhongTro,{trackView:false})
   }))});
   const normalize=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
   const displayFavorites=localFavoriteRooms.filter((r,i)=>

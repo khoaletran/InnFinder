@@ -17,6 +17,7 @@ import { AuthDialog } from '@/components/auth/AuthDialog';
 import { AdminProfileInfoTab } from '@/components/admin/AdminProfileInfoTab';
 import { AdminProfilePage } from '@/pages/admin/AdminProfilePage';
 import { CategoriesPage } from '@/pages/admin/CategoriesPage';
+import { NotificationsPage as AdminNotificationsPage } from '@/pages/admin/NotificationsPage';
 import { ComplaintsAdminPage } from '@/pages/admin/ComplaintsAdminPage';
 import { DashboardPage } from '@/pages/admin/DashboardPage';
 import { PostsPage } from '@/pages/admin/PostsPage';
@@ -71,6 +72,7 @@ import { LandlordAppointmentDetailPage } from '@/pages/landlord/AppointmentDetai
 import { LandlordChatPage } from '@/pages/landlord/ChatPage';
 import { CreateRoomPage } from '@/pages/landlord/CreateRoomPage';
 import { DashboardPage as LandlordDashboardPage } from '@/pages/landlord/DashboardPage';
+import { NotificationsPage as LandlordNotificationsPage } from '@/pages/landlord/NotificationsPage';
 import { ProfilePage as LandlordProfilePage } from '@/pages/landlord/ProfilePage';
 import { ReviewsComplaintsPage } from '@/pages/landlord/ReviewsComplaintsPage';
 import { LandlordRoomDetailPage } from '@/pages/landlord/RoomDetailPage';
@@ -215,6 +217,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="wallet" element={<LandlordWalletPage />} />
         <Route path="reviews" element={<ReviewsComplaintsPage key="reviews" initialTab="reviews" />} />
         <Route path="complaints" element={<ReviewsComplaintsPage key="complaints" initialTab="complaints" />} />
+        <Route path="notifications" element={<LandlordNotificationsPage />} />
         <Route path="profile" element={<LandlordProfilePage />} />
       </Route>
 
@@ -229,6 +232,7 @@ export const AppRoutes: React.FC = () => {
       >
         <Route index element={<Navigate to="/admin/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="notifications" element={<AdminNotificationsPage />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="users/:id" element={<UserDetailPage />} />
         <Route path="posts" element={<PostsPage />} />

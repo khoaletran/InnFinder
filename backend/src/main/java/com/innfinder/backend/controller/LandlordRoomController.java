@@ -93,7 +93,9 @@ public class LandlordRoomController {
     @GetMapping("/my-rooms/paged")
     public ApiResponse<org.springframework.data.domain.Page<RoomSummaryResponse>> getMyRoomsPaged(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "12") int size) {
-        return ApiResponse.ok(roomService.getMyRoomsPaged(page, size), "Lấy danh sách phòng trọ của tôi thành công");
+            @RequestParam(defaultValue = "12") int size,
+            @RequestParam(required = false) com.innfinder.backend.entity.enums.TrangThaiPhongTro status,
+            @RequestParam(required = false) String search) {
+        return ApiResponse.ok(roomService.getMyRoomsPaged(page, size, status, search), "Lấy danh sách phòng trọ của tôi thành công");
     }
 }

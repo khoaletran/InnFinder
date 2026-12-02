@@ -234,4 +234,92 @@ public interface PhieuDatLichRepository extends JpaRepository<PhieuDatLich, Stri
            "p.daNhanLaiCoc, p.khachHangDongY, p.chuTroDongY, p.liDoHuy, lp.tenLoaiPhongTro " +
            "FROM PhieuDatLich p LEFT JOIN p.phongTro pt LEFT JOIN pt.loaiPhong lp")
     List<Object[]> findAppointmentStatsRows();
+
+    @EntityGraph(attributePaths = {"khachHang", "phongTro", "phongTro.loaiPhong", "phongTro.chuPhongTro", "phongTro.chuPhongTro.nguoiDung"})
+    @Query(
+        value = """
+            SELECT p FROM PhieuDatLich p
+            WHERE p.phongTro.chuPhongTro.maChuTro = :maChuTro
+              AND (:status IS NULL OR p.trangThai = :status)
+              AND (:startOfDay IS NULL OR p.ngayHen >= :startOfDay)
+              AND (:endOfDay IS NULL OR p.ngayHen < :endOfDay)
+              AND (:search IS NULL OR :search = ''
+                   OR LOWER(p.maDatLich) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.khachHang.hoVaTen, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(p.khachHang.tenDangNhap) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.khachHang.sdt, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.phongTro.diaChi, '')) LIKE LOWER(CONCAT('%', :search, '%')))
+              AND (
+                  p.coc IS NULL OR p.coc <= 0
+                  OR p.trangThai NOT IN (
+                      com.innfinder.backend.entity.enums.TrangThaiDatLich.CHO_XAC_NHAN,
+                      com.innfinder.backend.entity.enums.TrangThaiDatLich.HUY
+                  )
+                  OR EXISTS (
+                      SELECT 1 FROM GiaoDich g
+                      WHERE g.nguoiDung = p.khachHang
+                        AND g.loaiGiaoDich = 'COC_XEM_PHONG'
+                        AND g.trangThai = com.innfinder.backend.entity.enums.TrangThaiGD.THANH_CONG
+                        AND (g.phieuDatLich.maDatLich = p.maDatLich OR g.noiDung LIKE CONCAT('%', p.maDatLich, '%'))
+                  )
+              )
+            ORDER BY p.thoiGianDat DESC
+            """,
+        countQuery = """
+            SELECT COUNT(p) FROM PhieuDatLich p
+            WHERE p.phongTro.chuPhongTro.maChuTro = :maChuTro
+              AND (:status IS NULL OR p.trangThai = :status)
+              AND (:startOfDay IS NULL OR p.ngayHen >= :startOfDay)
+              AND (:endOfDay IS NULL OR p.ngayHen < :endOfDay)
+              AND (:search IS NULL OR :search = ''
+                   OR LOWER(p.maDatLich) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.khachHang.hoVaTen, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(p.khachHang.tenDangNhap) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.khachHang.sdt, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.phongTro.diaChi, '')) LIKE LOWER(CONCAT('%', :search, '%')))
+              AND (
+                  p.coc IS NULL OR p.coc <= 0
+                  OR p.trangThai NOT IN (
+                      com.innfinder.backend.entity.enums.TrangThaiDatLich.CHO_XAC_NHAN,
+                      com.innfinder.backend.entity.enums.TrangThaiDatLich.HUY
+                  )
+                  OR EXISTS (
+                      SELECT 1 FROM GiaoDich g
+                      WHERE g.nguoiDung = p.khachHang
+                        AND g.loaiGiaoDich = 'COC_XEM_PHONG'
+                        AND g.trangThai = com.innfinder.backend.entity.enums.TrangThaiGD.THANH_CONG
+                        AND (g.phieuDatLich.maDatLich = p.maDatLich OR g.noiDung LIKE CONCAT('%', p.maDatLich, '%'))
+                  )
+              )
+            """
+    )
+    Page<PhieuDatLich> findLandlordAppointmentsFiltered(
+            @Param("maChuTro") String maChuTro,
+            @Param("status") TrangThaiDatLich status,
+            @Param("startOfDay") LocalDateTime startOfDay,
+            @Param("endOfDay") LocalDateTime endOfDay,
+            @Param("search") String search,
+            Pageable pageable
+    );
+
+    @Query("""
+        SELECT p.trangThai, COUNT(p) FROM PhieuDatLich p
+        WHERE p.phongTro.chuPhongTro.maChuTro = :maChuTro
+          AND (
+              p.coc IS NULL OR p.coc <= 0
+              OR p.trangThai NOT IN (
+                  com.innfinder.backend.entity.enums.TrangThaiDatLich.CHO_XAC_NHAN,
+                  com.innfinder.backend.entity.enums.TrangThaiDatLich.HUY
+              )
+              OR EXISTS (
+                  SELECT 1 FROM GiaoDich g
+                  WHERE g.nguoiDung = p.khachHang
+                    AND g.loaiGiaoDich = 'COC_XEM_PHONG'
+                    AND g.trangThai = com.innfinder.backend.entity.enums.TrangThaiGD.THANH_CONG
+                    AND (g.phieuDatLich.maDatLich = p.maDatLich OR g.noiDung LIKE CONCAT('%', p.maDatLich, '%'))
+              )
+          )
+        GROUP BY p.trangThai
+    """)
+    List<Object[]> countLandlordAppointmentsByStatus(@Param("maChuTro") String maChuTro);
 }

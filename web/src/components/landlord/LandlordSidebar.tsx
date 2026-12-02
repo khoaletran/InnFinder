@@ -5,6 +5,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { InnFinderLogo } from '@/components/common/InnFinderLogo';
 import { LANDLORD_NAV_ITEMS } from '@/constants/navigation';
+import { useLandlordNotifications } from '@/components/landlord/useLandlordNotifications';
 import { directChatService, type ChatConversationSummary } from '@/services/directChat.service';
 import { landlordService } from '@/services/landlord.service';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -74,10 +75,13 @@ export const LandlordSidebar: React.FC<LandlordSidebarProps> = ({
     (c) => c.trangThai === 'CHO_DUYET' || c.trangThai === 'DANG_XU_LY',
   ).length;
 
+  const { unreadCount: unreadNotifCount } = useLandlordNotifications(20);
+
   const badgeByPath: Record<string, number> = {
     '/landlord/chat': unreadChatCount,
     '/landlord/appointments': pendingAppointmentCount,
     '/landlord/complaints': pendingComplaintCount,
+    '/landlord/notifications': unreadNotifCount,
   };
 
   useEffect(() => {
