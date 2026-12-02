@@ -422,17 +422,21 @@ export const AppointmentsPage: React.FC = () => {
                             </button>
                           )}
                           {item.trangThai === 'HOAN_THANH' && (
-                            <>
-                              <RoommateBookingLink id={item.maDatLich} />
-                              <button
-                                type="button"
-                                onClick={() => navigate(reviewRoute)}
-                                className="px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <Star className="w-3 h-3" />
-                                Đánh giá
-                              </button>
-                            </>
+                            <RoommateBookingLink id={item.maDatLich} />
+                          )}
+                          {(item.trangThai === 'HOAN_THANH' ||
+                            ((item.trangThai === 'XAC_NHAN' || item.trangThai === 'HUY') &&
+                              (item.daNhanLaiCoc === true ||
+                                item.khachHangDongY != null ||
+                                item.chuTroDongY != null))) && (
+                            <button
+                              type="button"
+                              onClick={() => navigate(reviewRoute)}
+                              className="px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Star className="w-3 h-3" />
+                              Đánh giá
+                            </button>
                           )}
                           {canCancel && (
                             <button

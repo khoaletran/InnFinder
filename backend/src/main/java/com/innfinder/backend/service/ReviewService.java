@@ -51,12 +51,23 @@ public class ReviewService {
             throw new AppException(ErrorCode.INVALID_RATING);
         }
 
-        // 1. KIỂM TRA ĐIỀU KIỆN TIÊN QUYẾT: Khách hàng phải có lịch hẹn xem phòng (XAC_NHAN hoặc HOAN_THANH) đối với phòng này
+        // 1. KIỂM TRA ĐIỀU KIỆN TIÊN QUYẾT: Khách hàng phải đã hoàn tất thuê (HOAN_THANH)
+        //    hoặc đã tới xem phòng thực tế (daNhanLaiCoc / đã ra quyết định) đối với phòng này (kể cả sau đó hủy không thuê)
         boolean daXemHoacThue = phieuDatLichRepository.findByKhachHang_MaNguoiDungOrderByThoiGianDatDesc(nguoiDung.getMaNguoiDung())
                 .stream()
-                .anyMatch(p -> p.getPhongTro() != null &&
-                        p.getPhongTro().getMaPhongTro().equals(roomId) &&
-                        (p.getTrangThai() == TrangThaiDatLich.XAC_NHAN || p.getTrangThai() == TrangThaiDatLich.HOAN_THANH));
+                .anyMatch(p -> {
+                    if (p.getPhongTro() == null || !p.getPhongTro().getMaPhongTro().equals(roomId)) {
+                        return false;
+                    }
+                    if (p.getTrangThai() == TrangThaiDatLich.HOAN_THANH) {
+                        return true;
+                    }
+                    boolean daXemThucTe = Boolean.TRUE.equals(p.getDaNhanLaiCoc())
+                            || p.getKhachHangDongY() != null
+                            || p.getChuTroDongY() != null;
+                    return (p.getTrangThai() == TrangThaiDatLich.XAC_NHAN
+                            || p.getTrangThai() == TrangThaiDatLich.HUY) && daXemThucTe;
+                });
 
         if (!daXemHoacThue) {
             throw new AppException(ErrorCode.REVIEW_NOT_ALLOWED);

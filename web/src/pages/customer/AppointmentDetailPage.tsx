@@ -840,12 +840,28 @@ export const AppointmentDetailPage: React.FC = () => {
                     Lịch hẹn này đã kết thúc. Bạn có thể tiếp tục tìm kiếm các phòng trọ phù hợp khác trên InnFinder.
                   </p>
                 )}
-                <Link
-                  to="/search"
-                  className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition-colors text-center block shadow-xs"
-                >
-                  Tìm phòng trọ khác
-                </Link>
+                <div className="grid gap-2">
+                  {(item.daNhanLaiCoc === true ||
+                    item.khachHangDongY != null ||
+                    item.chuTroDongY != null) && (
+                    <Link
+                      to={`/reviews/create/${item.maPhongTro}?roomTitle=${encodeURIComponent(
+                        item.tieuDePhong || '',
+                      )}&roomAddress=${encodeURIComponent(
+                        item.diaChiPhong || '',
+                      )}&roomImage=${encodeURIComponent(item.hinhAnh || '')}`}
+                      className="w-full py-2.5 px-4 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-xl transition-colors text-center block"
+                    >
+                      {isReviewed ? 'Xem / Cập nhật đánh giá' : 'Đánh giá phòng đã xem'}
+                    </Link>
+                  )}
+                  <Link
+                    to="/search"
+                    className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition-colors text-center block shadow-xs"
+                  >
+                    Tìm phòng trọ khác
+                  </Link>
+                </div>
               </div>
             )}
           </Card>
