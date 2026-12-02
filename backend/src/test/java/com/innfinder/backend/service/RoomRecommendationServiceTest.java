@@ -56,4 +56,63 @@ class RoomRecommendationServiceTest {
         result = ReflectionTestUtils.invokeMethod(service, "loadValidVectors", List.of(doc));
         assertTrue(result.isEmpty());
     }
+
+    @Test void lowReputationAndNonPositivePriceAreExcludedFromPersonalized() {
+        var discovery = mock(RoomDiscoveryService.class);
+        var service = new RoomRecommendationService(
+                discovery,
+                mock(PhongTroVectorRepository.class),
+                mock(AiEmbeddingService.class),
+                mock(NguoiDungRepository.class),
+                mock(PhieuDatLichRepository.class),
+                new ObjectMapper());
+        var docValid = new RoomDiscoveryService.Document(
+                RoomSummaryResponse.builder().maPhongTro("PT251126120001").giaThue(2500000L).diemUyTinChuTro(81).build(),
+                null, "valid");
+        var docLowRep = new RoomDiscoveryService.Document(
+                RoomSummaryResponse.builder().maPhongTro("PT251126120002").giaThue(2000000L).diemUyTinChuTro(80).build(),
+                null, "lowRep");
+        var docZeroPrice = new RoomDiscoveryService.Document(
+                RoomSummaryResponse.builder().maPhongTro("PT251126120003").giaThue(0L).diemUyTinChuTro(95).build(),
+                null, "zeroPrice");
+        when(discovery.findRecommendationCandidates()).thenReturn(List.of(docValid, docLowRep, docZeroPrice));
+
+        List<RoomSummaryResponse> results = service.getPersonalizedRecommendations(List.of(), 8);
+        assertEquals(1, results.size());
+        assertEquals("PT251126120001", results.getFirst().getMaPhongTro());
+    }
+
+    @Test void userCoordinatesPrioritizeCloserRoomWhenOtherFactorsEqual() {
+        var discovery = mock(RoomDiscoveryService.class);
+        var service = new RoomRecommendationService(
+                discovery,
+                mock(PhongTroVectorRepository.class),
+                mock(AiEmbeddingService.class),
+                mock(NguoiDungRepository.class),
+                mock(PhieuDatLichRepository.class),
+                new ObjectMapper());
+        var farRoom = new RoomDiscoveryService.Document(
+                RoomSummaryResponse.builder()
+                        .maPhongTro("PT251126120001")
+                        .giaThue(3000000L)
+                        .diemUyTinChuTro(90)
+                        .viDo("10.9000")
+                        .kinhDo("106.8000")
+                        .build(),
+                null, "far");
+        var nearRoom = new RoomDiscoveryService.Document(
+                RoomSummaryResponse.builder()
+                        .maPhongTro("PT251126120002")
+                        .giaThue(3000000L)
+                        .diemUyTinChuTro(90)
+                        .viDo("10.7769")
+                        .kinhDo("106.7009")
+                        .build(),
+                null, "near");
+        when(discovery.findRecommendationCandidates()).thenReturn(List.of(farRoom, nearRoom));
+
+        List<RoomSummaryResponse> results = service.getPersonalizedRecommendations(List.of(), 8, 10.7769, 106.7009);
+        assertEquals(2, results.size());
+        assertEquals("PT251126120002", results.getFirst().getMaPhongTro());
+    }
 }

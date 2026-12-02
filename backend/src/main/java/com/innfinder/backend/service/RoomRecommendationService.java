@@ -81,10 +81,21 @@ public class RoomRecommendationService {
 
     @Transactional(readOnly = true)
     public List<RoomSummaryResponse> getPersonalizedRecommendations(List<String> recentIds, int limit) {
+        return getPersonalizedRecommendations(recentIds, limit, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RoomSummaryResponse> getPersonalizedRecommendations(
+            List<String> recentIds, int limit, Double userLat, Double userLng) {
         long start = System.nanoTime();
         int safeLimit = Math.clamp(limit, 1, 32);
         List<RoomDiscoveryService.Document> allDocs = discovery.findRecommendationCandidates();
         if (allDocs.isEmpty()) return List.of();
+
+        List<RoomDiscoveryService.Document> eligibleDocs = allDocs.stream()
+                .filter(d -> isEligibleForRecommendation(d.summary()))
+                .toList();
+        if (eligibleDocs.isEmpty()) return List.of();
 
         Map<String, RoomSummaryResponse> roomById = allDocs.stream()
                 .map(RoomDiscoveryService.Document::summary)
@@ -123,14 +134,14 @@ public class RoomRecommendationService {
         }
 
         if (seedWeights.isEmpty()) {
-            List<RoomSummaryResponse> coldStart = getTopQualityRooms(allDocs, Set.of(), safeLimit);
+            List<RoomSummaryResponse> coldStart = getTopQualityRooms(eligibleDocs, Set.of(), safeLimit, userLat, userLng);
             recordEvent("RECOMMENDATION", "COLD_START", "personalized;count=" + coldStart.size(), start);
             return coldStart;
         }
 
         List<RoomDiscoveryService.Document> seedDocs = discovery.findPreferenceSeeds(new ArrayList<>(seedWeights.keySet()));
         seedDocs.forEach(doc -> roomById.put(doc.summary().getMaPhongTro(), doc.summary()));
-        Map<String, List<Double>> vectorMap = new HashMap<>(loadValidVectors(allDocs));
+        Map<String, List<Double>> vectorMap = new HashMap<>(loadValidVectors(eligibleDocs));
         vectorMap.putAll(loadValidVectors(seedDocs));
         double[] userVector = buildUserVector(seedWeights, vectorMap);
         double avgPreferredPrice = computeWeightedPrice(seedWeights, roomById);
@@ -141,17 +152,18 @@ public class RoomRecommendationService {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
 
-        List<RoomSummaryResponse> candidates = allDocs.stream()
+        List<RoomSummaryResponse> candidates = eligibleDocs.stream()
                 .map(RoomDiscoveryService.Document::summary)
                 .filter(r -> !bookedIds.contains(r.getMaPhongTro()))
                 .toList();
 
-
         List<Double> userVecList = userVector != null ? toList(userVector) : null;
         List<RoomSummaryResponse> results = candidates.stream()
                 .map(c -> new ScoredRoom(c, scorePersonalized(
-                        c, userVecList, vectorMap.get(c.getMaPhongTro()), avgPreferredPrice, preferredTypes)))
+                        c, userVecList, vectorMap.get(c.getMaPhongTro()),
+                        avgPreferredPrice, preferredTypes, userLat, userLng)))
                 .sorted(Comparator.comparingDouble(ScoredRoom::score).reversed()
+                        .thenComparing(s -> s.room().getThoiGianDang(), Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(s -> s.room().getMaPhongTro()))
                 .limit(safeLimit)
                 .map(ScoredRoom::room)
@@ -174,31 +186,57 @@ public class RoomRecommendationService {
         return vectorScore + priceScore + typeScore + geoScore + repScore;
     }
 
+    private boolean isEligibleForRecommendation(RoomSummaryResponse room) {
+        return room != null
+                && room.getGiaThue() != null
+                && room.getGiaThue() > 0
+                && effectiveReputation(room) >= 81;
+    }
+
+    private int effectiveReputation(RoomSummaryResponse room) {
+        return Math.clamp(room.getDiemUyTinChuTro() != null ? room.getDiemUyTinChuTro() : 100, 0, 100);
+    }
+
     private double scorePersonalized(RoomSummaryResponse candidate, List<Double> userVec, List<Double> candVec,
-                                     double avgPrice, Set<String> preferredTypes) {
+                                     double avgPrice, Set<String> preferredTypes,
+                                     Double userLat, Double userLng) {
         double vectorScore = (userVec != null && candVec != null)
-                ? Math.max(0.0, embeddingService.cosineSimilarity(userVec, candVec)) * 0.55
+                ? Math.max(0.0, embeddingService.cosineSimilarity(userVec, candVec)) * 0.50
                 : 0.0;
         double priceScore = avgPrice > 0
                 ? computePriceAffinity(Math.round(avgPrice), candidate.getGiaThue()) * 0.20
                 : 0.10;
         double typeScore = preferredTypes.contains(candidate.getMaLpt()) ? 0.10 : 0.0;
-        double repScore = (Math.clamp(candidate.getDiemUyTinChuTro() != null ? candidate.getDiemUyTinChuTro() : 100, 0, 100) / 100.0) * 0.10;
-        double recencyScore = computeRecencyScore(candidate.getThoiGianDang()) * 0.05;
-        return vectorScore + priceScore + typeScore + repScore + recencyScore;
+        double repScore = (effectiveReputation(candidate) / 100.0) * 0.10;
+        double recency = computeRecencyScore(candidate.getThoiGianDang());
+        double locationAndRecencyScore = (userLat != null && userLng != null)
+                ? computeGeoProximityToPoint(userLat, userLng, candidate) * 0.06 + recency * 0.04
+                : recency * 0.10;
+        return vectorScore + priceScore + typeScore + repScore + locationAndRecencyScore;
     }
 
     private List<RoomSummaryResponse> getTopQualityRooms(List<RoomDiscoveryService.Document> allDocs,
                                                          Set<String> excludeIds, int limit) {
+        return getTopQualityRooms(allDocs, excludeIds, limit, null, null);
+    }
+
+    private List<RoomSummaryResponse> getTopQualityRooms(List<RoomDiscoveryService.Document> allDocs,
+                                                         Set<String> excludeIds, int limit,
+                                                         Double userLat, Double userLng) {
+        boolean hasUserCoords = userLat != null && userLng != null;
         return allDocs.stream()
                 .map(RoomDiscoveryService.Document::summary)
                 .filter(r -> !excludeIds.contains(r.getMaPhongTro()))
                 .map(r -> {
-                    double rep = Math.clamp(r.getDiemUyTinChuTro() != null ? r.getDiemUyTinChuTro() : 100, 0, 100) / 100.0;
+                    double rep = effectiveReputation(r) / 100.0;
                     double rec = computeRecencyScore(r.getThoiGianDang());
-                    return new ScoredRoom(r, rep * 0.70 + rec * 0.30);
+                    double score = hasUserCoords
+                            ? rep * 0.55 + rec * 0.25 + computeGeoProximityToPoint(userLat, userLng, r) * 0.20
+                            : rep * 0.70 + rec * 0.30;
+                    return new ScoredRoom(r, score);
                 })
                 .sorted(Comparator.comparingDouble(ScoredRoom::score).reversed()
+                        .thenComparing(s -> s.room().getThoiGianDang(), Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(s -> s.room().getMaPhongTro()))
                 .limit(limit)
                 .map(ScoredRoom::room)
@@ -272,20 +310,40 @@ public class RoomRecommendationService {
             if (a.getViDo() == null || a.getKinhDo() == null || b.getViDo() == null || b.getKinhDo() == null) {
                 return 0.0;
             }
-            double lat1 = Double.parseDouble(a.getViDo());
-            double lon1 = Double.parseDouble(a.getKinhDo());
-            double lat2 = Double.parseDouble(b.getViDo());
-            double lon2 = Double.parseDouble(b.getKinhDo());
-            double dLat = Math.toRadians(lat2 - lat1);
-            double dLon = Math.toRadians(lon2 - lon1);
-            double sinLat = Math.sin(dLat / 2);
-            double sinLon = Math.sin(dLon / 2);
-            double h = sinLat * sinLat + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * sinLon * sinLon;
-            double km = 6371.0 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+            double km = haversineKm(
+                    Double.parseDouble(a.getViDo()),
+                    Double.parseDouble(a.getKinhDo()),
+                    Double.parseDouble(b.getViDo()),
+                    Double.parseDouble(b.getKinhDo()));
             return Math.max(0.0, 1.0 - Math.min(1.0, km / 8.0));
         } catch (Exception ex) {
             return 0.0;
         }
+    }
+
+    private double computeGeoProximityToPoint(double userLat, double userLng, RoomSummaryResponse candidate) {
+        try {
+            if (candidate.getViDo() == null || candidate.getKinhDo() == null) {
+                return 0.0;
+            }
+            double km = haversineKm(
+                    userLat,
+                    userLng,
+                    Double.parseDouble(candidate.getViDo()),
+                    Double.parseDouble(candidate.getKinhDo()));
+            return Math.max(0.0, 1.0 - Math.min(1.0, km / 15.0));
+        } catch (Exception ex) {
+            return 0.0;
+        }
+    }
+
+    private double haversineKm(double lat1, double lon1, double lat2, double lon2) {
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double sinLat = Math.sin(dLat / 2);
+        double sinLon = Math.sin(dLon / 2);
+        double h = sinLat * sinLat + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * sinLon * sinLon;
+        return 6371.0 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
     }
 
     private double computeRecencyScore(LocalDateTime createdAt) {

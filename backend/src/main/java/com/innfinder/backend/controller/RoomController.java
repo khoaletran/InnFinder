@@ -40,6 +40,13 @@ public class RoomController {
         return ApiResponse.ok(roomService.getPopularAreas(), "Lấy khu vực phổ biến thành công");
     }
 
+    @Operation(summary = "Lấy danh sách phòng giá tốt", description = "Xếp hạng phòng đáng tiền dựa trên mặt bằng giá cùng loại phòng, đơn giá/m² và uy tín chủ trọ.")
+    @GetMapping("/best-value")
+    public ApiResponse<List<RoomSummaryResponse>> getBestValueRooms(
+            @RequestParam(value = "limit", defaultValue = "32") @Min(1) @Max(32) int limit) {
+        return ApiResponse.ok(roomService.getBestValueRooms(limit), "Lấy danh sách phòng giá tốt thành công");
+    }
+
     @Operation(summary = "Tìm kiếm phòng trọ bằng AI (Vector Embedding)", description = "Tìm kiếm ngữ nghĩa bằng ngôn ngữ tự nhiên sử dụng vector embeddings")
     @GetMapping("/ai-search")
     public ApiResponse<List<RoomSummaryResponse>> searchByAi(

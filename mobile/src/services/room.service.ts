@@ -23,6 +23,8 @@ export const roomService = {
   },
 
   getPopularAreas: () => axiosClient.get<unknown, { name: string; keyword: string; imageUrl: string; minPrice: number|null; roomCount: number }[]>("/api/rooms/popular-areas"),
+  getBestValueRooms: (limit = 8) =>
+    axiosClient.get<unknown, RoomSummaryResponse[]>("/api/rooms/best-value", { params: { limit } }),
   getRecommendations: (recentIds: string[], roomId?: string) =>
     axiosClient.get<unknown, RoomSummaryResponse[]>(roomId ? "/api/rooms/"+encodeURIComponent(roomId)+"/recommendations" : "/api/rooms/recommendations", {params:{recentIds:recentIds.join(",") || undefined,limit:8}}),
   // 2. Lấy chi tiết một phòng trọ theo ID

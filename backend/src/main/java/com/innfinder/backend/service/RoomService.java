@@ -107,10 +107,17 @@ public class RoomService {
     @Transactional(readOnly = true)
     public Page<RoomSummaryResponse> searchRooms(RoomFilterRequest filter) {
         String sortField = resolveSortField(filter.getSortBy());
-        Sort sort = Sort.by(
-                "ASC".equalsIgnoreCase(filter.getSortDirection()) ? Sort.Direction.ASC : Sort.Direction.DESC,
-                sortField
-        );
+        Sort.Direction direction = "ASC".equalsIgnoreCase(filter.getSortDirection())
+                ? Sort.Direction.ASC
+                : Sort.Direction.DESC;
+        Sort sort = ("thoiGianDang".equals(sortField) && direction == Sort.Direction.DESC)
+                ? Sort.by(
+                        Sort.Order.desc("thoiGianDang"),
+                        Sort.Order.desc("chuPhongTro.diemUyTin"),
+                        Sort.Order.asc("maPhongTro"))
+                : Sort.by(
+                        new Sort.Order(direction, sortField),
+                        Sort.Order.asc("maPhongTro"));
         Pageable pageable = PageRequest.of(
                 Math.max(0, filter.getPage()),
                 filter.getSize() > 0 ? filter.getSize() : 10,
@@ -120,6 +127,102 @@ public class RoomService {
         Specification<PhongTro> spec = PhongTroSpecification.buildFilter(effectiveFilter);
         Page<PhongTro> roomPage = phongTroRepository.findAll(spec, pageable);
         return mapRoomPageWithCovers(roomPage);
+    }
+
+    /**
+     * Trả về danh sách phòng "Giá tốt" (đáng tiền so với mặt bằng cùng loại phòng, đơn giá/m² và uy tín chủ trọ).
+     */
+    @Transactional(readOnly = true)
+    public List<RoomSummaryResponse> getBestValueRooms(int limit) {
+        int safeLimit = Math.clamp(limit, 1, 32);
+        RoomFilterRequest filter = new RoomFilterRequest();
+        filter.setMinGia(1L);
+        filter.setMinDienTich(1);
+        filter.setMinDiemUyTin(70);
+
+        List<PhongTro> candidates = phongTroRepository.findAll(
+                PhongTroSpecification.buildFilter(filter),
+                PageRequest.of(0, 200, Sort.by(Sort.Order.asc("giaThue"), Sort.Order.asc("maPhongTro")))
+        ).getContent().stream()
+                .filter(r -> r.getGiaThue() != null && r.getGiaThue() > 0
+                        && r.getDienTich() != null && r.getDienTich() > 0)
+                .toList();
+        if (candidates.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, Double> avgRentByType = new HashMap<>();
+        double totalPublicRent = 0.0;
+        long totalPublicCount = 0L;
+        List<Object[]> typeStats = phongTroRepository.sumAndCountPublicRentByRoomType();
+        if (typeStats != null) {
+            for (Object[] row : typeStats) {
+                if (row == null || row.length < 3 || row[0] == null || row[1] == null || row[2] == null) {
+                    continue;
+                }
+                String maLpt = String.valueOf(row[0]);
+                double sum = ((Number) row[1]).doubleValue();
+                long count = ((Number) row[2]).longValue();
+                if (count > 0 && sum > 0) {
+                    avgRentByType.put(maLpt, sum / count);
+                    totalPublicRent += sum;
+                    totalPublicCount += count;
+                }
+            }
+        }
+        double overallAvgRent = totalPublicCount > 0
+                ? totalPublicRent / totalPublicCount
+                : candidates.stream().mapToLong(PhongTro::getGiaThue).average().orElse(1.0);
+
+        double avgPricePerSqm = candidates.stream()
+                .mapToDouble(r -> r.getGiaThue() / (double) r.getDienTich())
+                .average()
+                .orElse(1.0);
+        if (avgPricePerSqm <= 0) {
+            avgPricePerSqm = 1.0;
+        }
+
+        record ScoredCandidate(PhongTro room, double score) {}
+        double finalAvgPricePerSqm = avgPricePerSqm;
+
+        List<PhongTro> ranked = candidates.stream()
+                .map(room -> {
+                    String maLpt = room.getLoaiPhong() != null ? room.getLoaiPhong().getMaLpt() : null;
+                    double avgTypeRent = (maLpt != null && avgRentByType.containsKey(maLpt))
+                            ? avgRentByType.get(maLpt)
+                            : overallAvgRent;
+                    double typeRatio = avgTypeRent > 0 ? room.getGiaThue() / avgTypeRent : 1.0;
+                    double typeValueScore = Math.clamp(1.0 - (typeRatio - 0.5), 0.0, 1.0);
+
+                    double ppsRatio = (room.getGiaThue() / (double) room.getDienTich()) / finalAvgPricePerSqm;
+                    double ppsScore = Math.clamp(1.0 - (ppsRatio - 0.5), 0.0, 1.0);
+
+                    Integer rawRep = room.getChuPhongTro() != null ? room.getChuPhongTro().getDiemUyTin() : null;
+                    double repScore = Math.clamp(rawRep != null ? rawRep : 100, 0, 100) / 100.0;
+
+                    double totalScore = 0.50 * typeValueScore + 0.30 * ppsScore + 0.20 * repScore;
+                    return new ScoredCandidate(room, totalScore);
+                })
+                .sorted(Comparator.comparingDouble(ScoredCandidate::score).reversed()
+                        .thenComparing(s -> s.room().getGiaThue())
+                        .thenComparing(s -> s.room().getMaPhongTro()))
+                .limit(safeLimit)
+                .map(ScoredCandidate::room)
+                .toList();
+
+        if (hinhAnhRepository == null) {
+            return ranked.stream().map(RoomSummaryResponse::fromEntity).toList();
+        }
+        List<String> roomIds = ranked.stream()
+                .map(PhongTro::getMaPhongTro)
+                .filter(Objects::nonNull)
+                .toList();
+        Map<String, String> coverMap = roomIds.isEmpty()
+                ? Map.of()
+                : hinhAnhRepository.findCoverImagesByRoomIds(roomIds);
+        return ranked.stream()
+                .map(room -> RoomSummaryResponse.fromEntity(room, coverMap.get(room.getMaPhongTro())))
+                .toList();
     }
 
     private Page<RoomSummaryResponse> mapRoomPageWithCovers(Page<PhongTro> roomPage) {

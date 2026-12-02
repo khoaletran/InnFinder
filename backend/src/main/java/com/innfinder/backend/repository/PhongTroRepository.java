@@ -98,7 +98,7 @@ public interface PhongTroRepository extends JpaRepository<PhongTro, String>, Jpa
             + "AND p.tamAn = false AND p.loaiPhong IS NOT NULL AND p.giaThue IS NOT NULL "
             + "GROUP BY p.loaiPhong.maLpt")
     List<Object[]> sumAndCountPublicRentByRoomType();
-    @Query("SELECT p.maPhongTro FROM PhongTro p WHERE p.trangThai = com.innfinder.backend.entity.enums.TrangThaiPhongTro.DA_DUYET AND p.tamAn = false AND (p.chuPhongTro.tamAnDen IS NULL OR p.chuPhongTro.tamAnDen <= CURRENT_TIMESTAMP) ORDER BY p.thoiGianDang DESC, p.maPhongTro")
+    @Query("SELECT p.maPhongTro FROM PhongTro p WHERE p.trangThai = com.innfinder.backend.entity.enums.TrangThaiPhongTro.DA_DUYET AND p.tamAn = false AND p.giaThue > 0 AND (p.chuPhongTro.tamAnDen IS NULL OR p.chuPhongTro.tamAnDen <= CURRENT_TIMESTAMP) AND (p.chuPhongTro.nguoiDung.trangThaiKhoa IS NULL OR p.chuPhongTro.nguoiDung.trangThaiKhoa = false) ORDER BY p.thoiGianDang DESC, p.maPhongTro")
     List<String> findRecommendationIds(org.springframework.data.domain.Pageable page);
 
     @Query(value = "SELECT ma_phong_tro, COUNT(*) FROM phong_yeu_thich GROUP BY ma_phong_tro", nativeQuery = true)

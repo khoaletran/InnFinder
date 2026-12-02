@@ -33,10 +33,11 @@ function Shelf({owner,roomId}:{owner:string;roomId?:string}){
   const personalized=tab==='Dành cho bạn';
   const query=useQuery({queryKey:['discovery-shelf',owner,roomId,tab,recent],enabled:recent!==null,queryFn:async()=>{
     if(personalized)return roomService.getRecommendations(recent??[],roomId);
-    return (await roomService.searchRooms({page:0,size:8,sortBy:tab==='Giá thấp'?'giaThue':'thoiGianDang',sortDirection:tab==='Giá thấp'?'ASC':'DESC'})).content;
+    if(tab==='Giá tốt')return roomService.getBestValueRooms(8);
+    return (await roomService.searchRooms({page:0,size:8,minGia:1,sortBy:'thoiGianDang',sortDirection:'DESC'})).content;
   }});
   return <View className="my-3 px-4"><Text className="text-lg font-bold">{roomId?'Phòng tương tự':'Khám phá phòng'}</Text>
-    {!roomId && <View className="flex-row flex-wrap gap-2">{['Dành cho bạn','Mới nhất','Giá thấp'].map(t=><Text key={t} onPress={()=>setTab(t)} style={{padding:8,color:t===tab?'#0f766e':'#475569',fontWeight:t===tab?'bold':'normal'}}>{t}</Text>)}</View>}
+    {!roomId && <View className="flex-row flex-wrap gap-2">{['Dành cho bạn','Mới nhất','Giá tốt'].map(t=><Text key={t} onPress={()=>setTab(t)} style={{padding:8,color:t===tab?'#0f766e':'#475569',fontWeight:t===tab?'bold':'normal'}}>{t}</Text>)}</View>}
     {query.isPending?<ActivityIndicator/>:query.isError?<Text onPress={()=>void query.refetch()}>Tải lại gợi ý</Text>:<ShelfList key={tab} rooms={query.data} width={Math.min(width-54,340)} source={personalized?(roomId?'detail_similar':'home_personalized'):undefined}/>}
   </View>;
 }

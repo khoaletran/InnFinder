@@ -16,6 +16,13 @@ export const roomService = {
   getPopularAreas: (): Promise<PopularAreaResponse[]> =>
     axiosClient.get<unknown, PopularAreaResponse[]>('/api/rooms/popular-areas'),
 
+  getBestValueRooms: async (limit = 32): Promise<RoomSummaryResponse[]> => {
+    const data = await axiosClient.get<unknown, RoomSummaryResponse[]>('/api/rooms/best-value', {
+      params: { limit },
+    });
+    return Array.isArray(data) ? data : [];
+  },
+
   searchRooms: async (
     filter: RoomFilterRequest = {},
   ): Promise<PageResponse<RoomSummaryResponse>> => {
@@ -91,13 +98,20 @@ export const roomService = {
 };
 
 export const recommendationService = {
-  getPersonalized: async (recentIds: string[], limit = 8): Promise<RoomSummaryResponse[]> => {
+  getPersonalized: async (
+    recentIds: string[],
+    limit = 8,
+    lat?: number,
+    lng?: number,
+  ): Promise<RoomSummaryResponse[]> => {
     const data = await axiosClient.get<unknown, RoomSummaryResponse[]>(
       '/api/rooms/recommendations',
       {
         params: {
           recentIds: recentIds.length > 0 ? recentIds.join(',') : undefined,
           limit,
+          lat,
+          lng,
         },
       },
     );

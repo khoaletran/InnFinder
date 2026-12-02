@@ -24,9 +24,11 @@ public class RoomRecommendationController {
     @GetMapping("/recommendations")
     public ApiResponse<List<RoomSummaryResponse>> getPersonalized(
             @RequestParam(value = "recentIds", required = false) List<String> recentIds,
-            @RequestParam(value = "limit", defaultValue = "8") @Min(1) @Max(32) int limit) {
+            @RequestParam(value = "limit", defaultValue = "8") @Min(1) @Max(32) int limit,
+            @RequestParam(value = "lat", required = false) Double lat,
+            @RequestParam(value = "lng", required = false) Double lng) {
         return ApiResponse.ok(
-                recommendationService.getPersonalizedRecommendations(recentIds, limit),
+                recommendationService.getPersonalizedRecommendations(recentIds, limit, lat, lng),
                 "Lấy danh sách phòng gợi ý thành công"
         );
     }

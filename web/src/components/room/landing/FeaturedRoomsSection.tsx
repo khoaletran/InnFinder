@@ -66,41 +66,44 @@ export const FeaturedRoomsSection: React.FC = () => {
   }, [measureIndicator]);
 
   const {
-    data: roomsPage,
+    data: fetchedRooms,
     isLoading,
     error,
     refetch,
-  } = useQuery({
-    queryKey: ['rooms', 'landing-featured', tab],
-    staleTime: 2 * 60 * 1000,
-    queryFn: () =>
-      roomService.searchRooms({
+  } = useQuery<RoomSummaryResponse[]>({
+    queryKey: [
+      'rooms',
+      'landing-featured',
+      tab,
+      tab === 'recommended' ? userId : 'all',
+      tab === 'recommended' ? recentIds.join(',') : '',
+      tab === 'recommended' ? userLat : undefined,
+      tab === 'recommended' ? userLng : undefined,
+    ],
+    staleTime: tab === 'recommended' ? 60_000 : 2 * 60 * 1000,
+    queryFn: async () => {
+      if (tab === 'recommended') {
+        return recommendationService.getPersonalized(recentIds, MAX_FEATURED_ROOMS, userLat, userLng);
+      }
+      if (tab === 'price') {
+        return roomService.getBestValueRooms(MAX_FEATURED_ROOMS);
+      }
+      const res = await roomService.searchRooms({
         page: 0,
         size: MAX_FEATURED_ROOMS,
-        minDiemUyTin: tab === 'recommended' ? 81 : undefined,
-        sortBy: tab === 'price' ? 'giaThue' : 'thoiGianDang',
-        sortDirection: tab === 'price' ? 'ASC' : 'DESC',
-      }),
-  });
-
-  const { data: personalizedRooms } = useQuery({
-    queryKey: ['rooms', 'recommendations', 'personalized', userId, recentIds.join(','), MAX_FEATURED_ROOMS],
-    queryFn: () => recommendationService.getPersonalized(recentIds, MAX_FEATURED_ROOMS),
-    enabled: tab === 'recommended',
-    staleTime: 60_000,
+        minGia: 1,
+        sortBy: 'thoiGianDang',
+        sortDirection: 'DESC',
+      });
+      return res.content || [];
+    },
   });
 
   const rooms = useMemo(() => {
-    const rawRooms = roomsPage?.content || [];
-    const baseRooms =
-      tab === 'recommended'
-        ? rawRooms.filter((room) => (room.diemUyTinChuTro ?? 0) > 80)
-        : rawRooms;
-
-    const recommendedRank = new Map<string, number>();
-    personalizedRooms?.forEach((room, index) => {
-      recommendedRank.set(room.maPhongTro, index);
-    });
+    const baseRooms = fetchedRooms ?? [];
+    if (tab !== 'new') {
+      return baseRooms.slice(0, MAX_FEATURED_ROOMS);
+    }
 
     const getRoomDistance = (room: RoomSummaryResponse): number => {
       if (userLat === undefined || userLng === undefined) return Number.POSITIVE_INFINITY;
@@ -123,42 +126,16 @@ export const FeaturedRoomsSection: React.FC = () => {
 
     return [...baseRooms]
       .sort((a, b) => {
-        if (tab === 'new') {
-          const timeDiff = getRoomTime(b) - getRoomTime(a);
-          if (timeDiff !== 0) return timeDiff;
-          return compareDistance(a, b);
-        }
-
-        if (tab === 'price') {
-          const priceDiff = (a.giaThue ?? 0) - (b.giaThue ?? 0);
-          if (priceDiff !== 0) return priceDiff;
-          return compareDistance(a, b);
-        }
-
-        const distA = getRoomDistance(a);
-        const distB = getRoomDistance(b);
-        const zoneA = Number.isFinite(distA) ? Math.floor(distA / 5) : Number.POSITIVE_INFINITY;
-        const zoneB = Number.isFinite(distB) ? Math.floor(distB / 5) : Number.POSITIVE_INFINITY;
-        if (zoneA !== zoneB) {
-          return zoneA - zoneB;
-        }
-
-        const rankA = recommendedRank.get(a.maPhongTro) ?? Number.POSITIVE_INFINITY;
-        const rankB = recommendedRank.get(b.maPhongTro) ?? Number.POSITIVE_INFINITY;
-        if (rankA !== rankB) {
-          return rankA - rankB;
-        }
-
-        const repDiff = (b.diemUyTinChuTro ?? 0) - (a.diemUyTinChuTro ?? 0);
+        const timeDiff = getRoomTime(b) - getRoomTime(a);
+        if (timeDiff !== 0) return timeDiff;
+        const repDiff = (b.diemUyTinChuTro ?? 100) - (a.diemUyTinChuTro ?? 100);
         if (repDiff !== 0) return repDiff;
-
         const distDiff = compareDistance(a, b);
         if (distDiff !== 0) return distDiff;
-
-        return getRoomTime(b) - getRoomTime(a);
+        return a.maPhongTro.localeCompare(b.maPhongTro);
       })
       .slice(0, MAX_FEATURED_ROOMS);
-  }, [roomsPage?.content, personalizedRooms, tab, userLat, userLng]);
+  }, [fetchedRooms, tab, userLat, userLng]);
 
   const totalPages = Math.max(1, Math.ceil(rooms.length / ROOMS_PER_PAGE));
   const safePage = Math.min(page, totalPages - 1);
