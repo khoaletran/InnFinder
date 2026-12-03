@@ -1,5 +1,8 @@
 package com.innfinder.backend.service;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.innfinder.backend.exception.AppException;
 import com.innfinder.backend.exception.ErrorCode;
@@ -7,6 +10,7 @@ import java.net.SocketTimeoutException;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -46,6 +50,32 @@ class GeminiClientTest {
                 .body("{\"error\":{\"details\":[{\"reason\":\"API_KEY_INVALID\"}]}}"));
         assertEquals(ErrorCode.AI_CREDENTIALS_INVALID,
                 assertThrows(AppException.class, () -> f.client().generate("hi", "hi", null)).getErrorCode());
+    }
+
+    @Test void logsOnlyRecognizedProviderStatusesAndIncludesModel() {
+        Logger logger = (Logger) LoggerFactory.getLogger(GeminiClient.class);
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        logger.addAppender(logs);
+        try {
+            for (String providerStatus : List.of("FAILED_PRECONDITION", "test-sensitive-status")) {
+                Fixture f = fixture();
+                f.server().expect(anything()).andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
+                        .body("""
+                                {"error":{"status":"%s","message":"test-sensitive-provider-message"}}
+                                """.formatted(providerStatus)));
+                assertThrows(AppException.class, () -> f.client().generate("instruction", "data", null));
+                f.server().verify();
+            }
+            List<String> messages = logs.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+            assertTrue(messages.stream().anyMatch(message ->
+                    message.contains("model=gemini-3.5-flash-lite") && message.contains("providerStatus=FAILED_PRECONDITION")));
+            assertTrue(messages.stream().anyMatch(message -> message.contains("providerStatus=UNKNOWN")));
+            assertFalse(messages.stream().anyMatch(message -> message.contains("test-sensitive")));
+        } finally {
+            logger.detachAppender(logs);
+            logs.stop();
+        }
     }
 
     @Test void socketTimeoutIsNotReportedAsInvalidKeyOrGenericDisconnect() {

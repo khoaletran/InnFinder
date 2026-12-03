@@ -95,8 +95,11 @@ public class GeminiClient {
             recordTracking(model, method, "ERROR", ex.getErrorCode().name(), elapsed(start), null);
             throw ex;
         } catch (RestClientResponseException ex) {
-            ErrorCode code = providerError(ex);
-            log.warn("Gemini {}: {} (HTTP {}, {} ms)", method, code.name(), ex.getStatusCode().value(), elapsed(start));
+            int httpStatus = ex.getStatusCode().value();
+            JsonNode error = readProviderError(ex);
+            ErrorCode code = providerError(httpStatus, error);
+            log.warn("Gemini {} model={}: {} (HTTP {}, providerStatus={}, {} ms)",
+                    method, model, code.name(), httpStatus, providerStatus(error), elapsed(start));
             recordTracking(model, method, "ERROR", code.name(), elapsed(start), null);
             throw new AppException(code);
         } catch (RestClientException ex) {
@@ -137,22 +140,35 @@ public class GeminiClient {
         } catch (Exception ignored) { }
     }
 
-    private ErrorCode providerError(RestClientResponseException ex) {
-        int status = ex.getStatusCode().value();
+    private JsonNode readProviderError(RestClientResponseException ex) {
+        try {
+            JsonNode response = mapper.readTree(ex.getResponseBodyAsString());
+            if (response != null) return response.path("error");
+        } catch (Exception ignored) { /* The HTTP status still provides a fallback. */ }
+        return mapper.missingNode();
+    }
+
+    // Provider descriptions can contain sensitive values. Only emit recognized status codes.
+    private static String providerStatus(JsonNode error) {
+        String status = error.path("status").asText();
+        return switch (status) {
+            case "INVALID_ARGUMENT", "FAILED_PRECONDITION", "UNAUTHENTICATED",
+                    "PERMISSION_DENIED", "RESOURCE_EXHAUSTED", "NOT_FOUND", "UNAVAILABLE" -> status;
+            default -> "UNKNOWN";
+        };
+    }
+
+    private static ErrorCode providerError(int status, JsonNode error) {
         if (status == 429) return ErrorCode.AI_QUOTA_EXCEEDED;
         if (status == 401) return ErrorCode.AI_CREDENTIALS_INVALID;
         if (status == 404) return ErrorCode.AI_MODEL_UNAVAILABLE;
         if (status == 408 || status == 504) return ErrorCode.AI_TIMEOUT;
-        // Read only known machine codes. Provider prose may contain credentials and is never logged or returned.
-        try {
-            JsonNode error = mapper.readTree(ex.getResponseBodyAsString()).path("error");
-            for (JsonNode detail : error.path("details")) {
-                if (List.of("API_KEY_INVALID", "API_KEY_EXPIRED", "API_KEY_NOT_FOUND").contains(detail.path("reason").asText())) {
-                    return ErrorCode.AI_CREDENTIALS_INVALID;
-                }
+        for (JsonNode detail : error.path("details")) {
+            if (List.of("API_KEY_INVALID", "API_KEY_EXPIRED", "API_KEY_NOT_FOUND").contains(detail.path("reason").asText())) {
+                return ErrorCode.AI_CREDENTIALS_INVALID;
             }
-            if ("UNAUTHENTICATED".equals(error.path("status").asText())) return ErrorCode.AI_CREDENTIALS_INVALID;
-        } catch (Exception ignored) { /* Status still provides a safe fallback. */ }
+        }
+        if ("UNAUTHENTICATED".equals(error.path("status").asText())) return ErrorCode.AI_CREDENTIALS_INVALID;
         if (status == 403) return ErrorCode.AI_ACCESS_DENIED;
         if (status == 400 || status == 422) return ErrorCode.AI_REQUEST_REJECTED;
         return ErrorCode.AI_UNAVAILABLE;
